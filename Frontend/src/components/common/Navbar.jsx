@@ -11,6 +11,7 @@ import {
   Bell,
   Menu,
   X,
+  Search,
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import Button from "./Button";
@@ -20,46 +21,6 @@ const Navbar = () => {
   const { user, role, isAuthenticated, logout } = useAuthStore();
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  // Get role badge color
-  const getRoleBadgeColor = () => {
-    switch (role) {
-      case "ADMIN":
-        return "bg-purple-100 text-purple-800";
-      case "TRAINER":
-        return "bg-blue-100 text-blue-800";
-      case "STUDENT":
-        return "bg-green-100 text-green-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  // Get role display name
-  const getRoleDisplayName = () => {
-    switch (role) {
-      case "ADMIN":
-        return "Administrator";
-      case "TRAINER":
-        return "Trainer";
-      case "STUDENT":
-        return "Student";
-      default:
-        return "User";
-    }
-  };
-
-  // Get user initials
-  const getUserInitials = () => {
-    if (!user) return "U";
-    const name = user.fullName || user.name || "";
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
-  };
 
   // Close dropdown when clicking outside
   React.useEffect(() => {
@@ -71,206 +32,161 @@ const Navbar = () => {
     return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
-  // Toggle dropdown
   const toggleProfileDropdown = (e) => {
     e.stopPropagation();
     setIsProfileDropdownOpen(!isProfileDropdownOpen);
   };
 
-  // Get navigation links based on role
-  const getNavLinks = () => {
-    if (!isAuthenticated || !role) return [];
-    switch (role) {
-      case "ADMIN":
-        return [
-          { href: "/admin", label: "Dashboard" },
-          { href: "/admin/users", label: "Users" },
-          { href: "/admin/courses", label: "Courses" },
-          { href: "/admin/batches", label: "Batches" },
-        ];
-      case "TRAINER":
-        return [
-          { href: "/trainer", label: "Dashboard" },
-          { href: "/trainer/students", label: "Students" },
-          { href: "/trainer/assignments", label: "Assignments" },
-          { href: "/trainer/attendance", label: "Attendance" },
-        ];
-      case "STUDENT":
-        return [
-          { href: "/student", label: "Dashboard" },
-          { href: "/student/courses", label: "Courses" },
-          { href: "/student/assignments", label: "Assignments" },
-          { href: "/student/attendance", label: "Attendance" },
-        ];
-      default:
-        return [];
-    }
+  const getRoleDisplayName = () => {
+    if (role === "ADMIN") return "Super Admin";
+    if (role === "TRAINER") return "Trainer";
+    if (role === "STUDENT") return "Student";
+    return "User";
   };
 
-  const navLinks = getNavLinks();
-
   return (
-    <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-30">
-      <div className="px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Left section - Logo/Brand */}
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="md:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-            </button>
-            <Link href="/" className="text-xl font-bold text-gray-900">
-              TIMS
-            </Link>
+    <header className="bg-white border-b border-gray-100 sticky top-0 z-30 px-4 md:px-6 py-3">
+      <div className="max-w-7xl mx-auto flex items-center justify-between">
+        
+        {/* Left section: Hamburger & Search Bar */}
+        <div className="flex items-center gap-4 flex-1">
+          {/* Hamburger Icon */}
+          <button
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200"
+          >
+            <Menu size={20} className="text-gray-800" />
+          </button>
 
-            {/* Navigation links (desktop only) */}
-            {isAuthenticated && navLinks.length > 0 && (
-              <nav className="hidden md:flex items-center gap-1 ml-8">
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                      pathname === link.href
-                        ? "bg-blue-50 text-blue-700"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
-                    }`}
-                  >
-                    {link.label}
-                  </Link>
-                ))}
-              </nav>
-            )}
-          </div>
-
-          {/* Right section - User profile */}
-          <div className="flex items-center gap-4">
-            {/* Notifications (hidden on mobile) */}
-            {isAuthenticated && (
-              <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors relative">
-                <Bell size={20} className="text-gray-600" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-              </button>
-            )}
-
-            {/* Profile dropdown */}
-            {isAuthenticated && user ? (
-              <div className="relative">
-                <button
-                  onClick={toggleProfileDropdown}
-                  className="flex items-center gap-3 p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                >
-                  {/* User avatar/initials */}
-                  <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-medium">
-                    {getUserInitials()}
-                  </div>
-
-                  {/* User info (hidden on mobile) */}
-                  <div className="hidden sm:flex flex-col items-start">
-                    <span className="text-sm font-medium text-gray-900">
-                      {user.fullName || user.name || "User"}
-                    </span>
-                    <span
-                      className={`text-xs font-medium px-2 py-0.5 rounded-full ${getRoleBadgeColor()}`}
-                    >
-                      {getRoleDisplayName()}
-                    </span>
-                  </div>
-
-                  {/* Chevron */}
-                  <ChevronDown
-                    size={16}
-                    className={`text-gray-500 transition-transform ${isProfileDropdownOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-
-                {/* Dropdown menu */}
-                {isProfileDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-72 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
-                    {/* User info header */}
-                    <div className="px-4 py-3 border-b border-gray-200">
-                      <p className="text-sm font-medium text-gray-900">
-                        {user.fullName || user.name || "User"}
-                      </p>
-                      <p className="text-xs text-gray-500 truncate">
-                        {user.email || ""}
-                      </p>
-                    </div>
-
-                    {/* Menu items */}
-                    <div className="py-1">
-                      <Link
-                        href="/profile"
-                        className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                        onClick={() => setIsProfileDropdownOpen(false)}
-                      >
-                        <User size={16} />
-                        My Profile
-                      </Link>
-                      <Link
-                        href="/settings"
-                        className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                        onClick={() => setIsProfileDropdownOpen(false)}
-                      >
-                        <Settings size={16} />
-                        Settings
-                      </Link>
-                    </div>
-
-                    {/* Divider */}
-                    <div className="border-t border-gray-200 my-1"></div>
-
-                    {/* Logout button */}
-                    <button
-                      onClick={() => {
-                        setIsProfileDropdownOpen(false);
-                        logout();
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
-                    >
-                      <LogOut size={16} />
-                      Logout
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              // If not authenticated, show login button
-              <Button variant="primary">
-                <Link href="/auth/login" className="text-white">
-                  Login
-                </Link>
-              </Button>
-            )}
+          {/* Search Bar (Centered context style) */}
+          <div className="hidden md:flex items-center bg-gray-50 border border-gray-100 rounded-xl px-3.5 py-2 w-full max-w-md focus-within:ring-2 focus-within:ring-pink-500/20 focus-within:border-pink-500/30 transition">
+            <Search size={16} className="text-gray-400 mr-2.5" />
+            <input
+              type="text"
+              placeholder="Search students, courses, batches..."
+              className="bg-transparent text-xs font-semibold text-gray-700 placeholder-gray-400 w-full outline-none"
+            />
+            <Search size={16} className="text-gray-400 ml-2.5 cursor-pointer hover:text-gray-600" />
           </div>
         </div>
 
-        {/* Mobile menu */}
-        {isMobileMenuOpen && (
-          <div className="md:hidden py-4 border-t border-gray-200">
-            {isAuthenticated && navLinks.length > 0 && (
-              <nav className="flex flex-col gap-1 mb-4">
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                      pathname === link.href
-                        ? "bg-blue-50 text-blue-700"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
-                    }`}
-                    onClick={() => setIsMobileMenuOpen(false)}
+        {/* Right section: Notifications & User Profile */}
+        <div className="flex items-center gap-5">
+          {/* Notifications Icon with Pink Badge */}
+          {isAuthenticated && (
+            <button className="p-2.5 hover:bg-gray-50 rounded-xl transition relative group">
+              <Bell size={20} className="text-gray-600 group-hover:text-gray-900 transition" />
+              <span className="absolute top-1.5 right-1.5 bg-pink-500 text-white text-[9px] font-black w-4.5 h-4.5 flex items-center justify-center rounded-full px-1 border-2 border-white shadow-sm">
+                12
+              </span>
+            </button>
+          )}
+
+          {/* Profile Dropdown Section */}
+          {isAuthenticated && user ? (
+            <div className="relative">
+              <button
+                onClick={toggleProfileDropdown}
+                className="flex items-center gap-3 p-1.5 hover:bg-gray-50 rounded-xl transition-all duration-200"
+              >
+                {/* User Avatar */}
+                <img
+                  src={
+                    user.avatar ||
+                    "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80"
+                  }
+                  alt={user.fullName || user.name || "User"}
+                  className="w-9 h-9 rounded-full object-cover border border-gray-100"
+                />
+
+                {/* User Text Details */}
+                <div className="hidden sm:flex flex-col items-start text-left leading-tight">
+                  <span className="text-xs font-bold text-gray-950">
+                    {user.fullName || user.name || "Admin User"}
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-semibold mt-0.5">
+                    {getRoleDisplayName()}
+                  </span>
+                </div>
+
+                {/* Chevron */}
+                <ChevronDown
+                  size={14}
+                  className={`text-gray-400 transition-transform duration-200 ${
+                    isProfileDropdownOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {/* Dropdown Menu Overlay */}
+              {isProfileDropdownOpen && (
+                <div className="absolute right-0 mt-2.5 w-64 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-50 animate-in fade-in-50 duration-200">
+                  <div className="px-4 py-3 border-b border-gray-50">
+                    <p className="text-xs font-bold text-gray-900">
+                      {user.fullName || user.name || "Admin User"}
+                    </p>
+                    <p className="text-[10px] text-gray-400 truncate mt-0.5">
+                      {user.email || "admin@tims.com"}
+                    </p>
+                  </div>
+
+                  <div className="py-1">
+                    <Link
+                      href="/profile"
+                      className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition"
+                      onClick={() => setIsProfileDropdownOpen(false)}
+                    >
+                      <User size={14} className="text-gray-400" />
+                      My Profile
+                    </Link>
+                    <Link
+                      href="/settings"
+                      className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition"
+                      onClick={() => setIsProfileDropdownOpen(false)}
+                    >
+                      <Settings size={14} className="text-gray-400" />
+                      Settings
+                    </Link>
+                  </div>
+
+                  <div className="border-t border-gray-50 my-1"></div>
+
+                  <button
+                    onClick={() => {
+                      setIsProfileDropdownOpen(false);
+                      logout();
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/50 transition"
                   >
-                    {link.label}
-                  </Link>
-                ))}
-              </nav>
-            )}
-          </div>
-        )}
+                    <LogOut size={14} className="text-rose-400" />
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Button variant="primary">
+              <Link href="/auth/login" className="text-white text-xs font-bold">
+                Login
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
+
+      {/* Mobile Drawer Navigation overlay */}
+      {isMobileMenuOpen && (
+        <div className="md:hidden py-4 border-t border-gray-50 px-2 animate-in slide-in-from-top duration-300">
+          <div className="flex items-center bg-gray-50 border border-gray-100 rounded-xl px-3 py-2.5 mb-3">
+            <Search size={16} className="text-gray-400 mr-2" />
+            <input
+              type="text"
+              placeholder="Search..."
+              className="bg-transparent text-xs font-semibold text-gray-700 placeholder-gray-400 w-full outline-none"
+            />
+          </div>
+        </div>
+      )}
     </header>
   );
 };
