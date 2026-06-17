@@ -1,410 +1,305 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Eye,
-  EyeOff,
-  GraduationCap,
-  Loader2,
-  Lock,
-  Mail,
-  ShieldCheck,
-  User,
-  Phone,
-} from "lucide-react";
-import useAuthStore from "@/store/authStore";
+import { useRouter } from "next/navigation";
+import { FcGoogle } from "react-icons/fc";
+import { FaApple, FaEye, FaEyeSlash } from "react-icons/fa";
+import api, { setAuthToken } from "../../../services/api";
 
-function SignupFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950">
-      <Loader2 className="animate-spin text-primary-500" size={36} />
-    </div>
-  );
-}
+const slides = [
+  {
+    image: "https://images.unsplash.com/photo-1681164315051-add1906a9b07?q=80&w=1139&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    heading: "Expert Curated Courses",
+    subtext: "Learn from the best instructors handpicked for quality and excellence"
+  },
+  {
+    image: "https://images.unsplash.com/photo-1661555144338-093c85f8c588?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    heading: "Track Your Progress",
+    subtext: "Stay on top of your learning journey with real-time progress tracking"
+  },
+  {
+    image: "https://images.unsplash.com/photo-1756885427018-86c8c5969c5b?q=80&w=1111&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    heading: "Earn Certificates",
+    subtext: "Get recognized for your skills with industry-accepted certificates"
+  }
+];
 
-function SignupForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const signupUser = useAuthStore((s) => s.signupUser);
-  const hydrateFromStorage = useAuthStore((s) => s.hydrateFromStorage);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const isSubmitting = useAuthStore((s) => s.isSubmitting);
-  const error = useAuthStore((s) => s.error);
-  const lastMessage = useAuthStore((s) => s.lastMessage);
-  const clearError = useAuthStore((s) => s.clearError);
-  const getHomePath = useAuthStore((s) => s.getHomePath);
-
+const Signup = () => {
+  const [currentImgIndex, setCurrentImgIndex] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [role, setRole] = useState("STUDENT");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState("STUDENT");
+  const [agreed, setAgreed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [localError, setLocalError] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const redirectParam = searchParams.get("redirect");
-
-  useEffect(() => {
-    hydrateFromStorage();
-  }, [hydrateFromStorage]);
+  const router = useRouter();
 
   useEffect(() => {
-    if (isAuthenticated) {
-      router.replace(redirectParam || getHomePath());
+    const timer = setInterval(() => {
+      setCurrentImgIndex((prev) => (prev + 1) % slides.length);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleSignup = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    if (!name.trim() || !email.trim() || !password || !phone.trim() || !confirmPassword) {
+      setError("All fields are required");
+      setLoading(false);
+      return;
     }
-  }, [isAuthenticated, redirectParam, getHomePath, router]);
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    clearError();
-    setLocalError("");
-
+    
     if (password !== confirmPassword) {
-      setLocalError("Passwords do not match");
+      setError("Passwords do not match");
+      setLoading(false);
+      return;
+    }
+
+    if (!agreed) {
+      setError("You must agree to the Terms & Conditions");
+      setLoading(false);
       return;
     }
 
     try {
-      const result = await signupUser({ name, email, phone, password, role });
+      const response = await api.post("/auth/register", {
+        name,
+        email,
+        phone,
+        password,
+        role,
+      });
 
-      router.replace(redirectParam || result.redirectTo || getHomePath());
-    } catch {
-      // Error surfaced via auth store
+      if (response.data?.token) {
+        setAuthToken(response.data.token, response.data.user?.role);
+        const role = response.data?.user?.role?.toLowerCase() || "student";
+        router.replace(`/${role}`);
+      }
+    } catch (err) {
+      setError(
+        err.message || "An error occurred during signup."
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-950">
-      <div className="grid min-h-screen lg:grid-cols-2">
-        {/* Brand panel */}
-        <div className="relative hidden overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(129,140,248,0.22),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(16,185,129,0.12),transparent_40%)]" />
+    <div className="w-screen h-screen overflow-hidden flex">
 
-          <div className="relative">
-            <div className="inline-flex items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500 text-white shadow-lg shadow-indigo-500/30">
-                <GraduationCap size={24} />
-              </div>
-              <div>
-                <p className="text-lg font-bold text-white">TIMS</p>
-                <p className="text-xs text-slate-300">
-                  Training & Internship Management
-                </p>
-              </div>
-            </div>
-          </div>
+      {/* Left Panel (Form) */}
+      <div className="w-full md:w-1/2 h-screen overflow-y-auto flex flex-col justify-center px-8 md:px-16 bg-[#fff5f5]">
+        <div className="max-w-md mx-auto w-full py-8">
 
-          <div className="relative space-y-6">
-            <h1 className="max-w-md text-4xl font-bold leading-tight text-white">
-              Join TIMS and start your learning journey.
-            </h1>
-            <p className="max-w-lg text-sm leading-7 text-slate-300">
-              Create your account to access courses, batches, and personalized
-              training resources.
+          <div className="mb-8">
+            <h2 className="text-3xl font-bold text-[#111111] mb-2 tracking-wide" style={{ fontFamily: "'Syne', 'Plus Jakarta Sans', sans-serif" }}>
+              Create an account
+            </h2>
+            <div className="h-[2px] w-10 bg-brand mb-4"></div>
+            <p className="text-[#555555]">
+              Already have an account?{" "}
+              <Link href="/auth/login" className="text-brand hover:underline focus:outline-none font-medium cursor-pointer">
+                Log in
+              </Link>
             </p>
-
-            <div className="flex flex-wrap gap-3">
-              {[
-                "Role-based access",
-                "JWT secured sessions",
-                "Live analytics",
-              ].map((item) => (
-                <span
-                  key={item}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-medium text-slate-200"
-                >
-                  <ShieldCheck size={14} className="text-emerald-300" />
-                  {item}
-                </span>
-              ))}
-            </div>
           </div>
 
-          <p className="relative text-xs text-slate-500">
-            © {new Date().getFullYear()} TIMS. All rights reserved.
-          </p>
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm text-center">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSignup} className="space-y-4">
+            <div>
+              <input
+                type="text"
+                placeholder="Full Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+              />
+            </div>
+
+            <div>
+              <input
+                type="email"
+                placeholder="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+              />
+            </div>
+            
+            <div>
+              <input
+                type="text"
+                placeholder="Phone number"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+              />
+            </div>
+            
+            <div>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all"
+              >
+                <option value="STUDENT">Student</option>
+                <option value="TRAINER">Trainer</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+            </div>
+
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 pr-12 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#111111] transition-colors focus:outline-none cursor-pointer"
+              >
+                {showPassword ? <FaEyeSlash size={20} /> : <FaEye size={20} />}
+              </button>
+            </div>
+            
+            <div className="relative">
+              <input
+                type={showConfirmPassword ? 'text' : 'password'}
+                placeholder="Confirm Password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 pr-12 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#111111] transition-colors focus:outline-none cursor-pointer"
+              >
+                {showConfirmPassword ? <FaEyeSlash size={20} /> : <FaEye size={20} />}
+              </button>
+            </div>
+
+            <div className="pt-1">
+              <label className="flex items-start gap-3 cursor-pointer group">
+                <div className="relative flex items-center justify-center mt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                    className="peer appearance-none w-5 h-5 border-2 border-[#e0e0e0] rounded bg-white checked:bg-brand checked:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none transition-all cursor-pointer"
+                  />
+                  <svg className="absolute w-3 h-3 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M1 5L4.5 8.5L13 1" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
+                <span className="text-sm text-[#555555] group-hover:text-[#111111] transition-colors">
+                  I agree to the <a href="#" className="text-brand hover:underline">Terms & Conditions</a>
+                </span>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-brand text-white font-semibold py-3.5 rounded-xl hover:bg-[#e02e26] transition-all shadow-[0_4px_20px_rgba(252,54,45,0.4)] hover:shadow-[0_6px_25px_rgba(252,54,45,0.6)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white focus:ring-brand active:scale-[0.98] cursor-pointer mt-4 disabled:opacity-50"
+            >
+              {loading ? 'Registering...' : 'Continue'}
+            </button>
+          </form>
+
+          <div className="my-8 flex items-center gap-4">
+            <div className="flex-1 h-px bg-[#e0e0e0]"></div>
+            <span className="text-sm text-[#9ca3af] whitespace-nowrap">Or register with</span>
+            <div className="flex-1 h-px bg-[#e0e0e0]"></div>
+          </div>
+
+          <div className="flex gap-4">
+            <button type="button" className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-[#111111] py-3.5 rounded-xl border border-[#e0e0e0] transition-colors focus:outline-none focus:border-brand cursor-pointer">
+              <FcGoogle size={20} />
+              <span className="font-medium text-sm">Google</span>
+            </button>
+            <button type="button" className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-[#111111] py-3.5 rounded-xl border border-[#e0e0e0] transition-colors focus:outline-none focus:border-brand cursor-pointer">
+              <FaApple size={20} />
+              <span className="font-medium text-sm">Apple</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      {/* Right Panel (Image) */}
+      <div className="hidden md:flex w-1/2 h-screen relative overflow-hidden flex-col justify-between">
+        {/* Background Images with Fade */}
+        {slides.map((slide, index) => (
+          <div
+            key={index}
+            className={`absolute inset-0 transition-opacity duration-700 ${index === currentImgIndex ? 'opacity-100' : 'opacity-0'}`}
+            style={{ backgroundImage: `url('${slide.image}')`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+          ></div>
+        ))}
+
+        <div className="absolute inset-0 bg-black/30 z-0" />
+
+        <div className="relative z-10 flex justify-between items-center w-full p-10">
+          <h1 className="text-3xl font-black text-white tracking-tighter">
+            AMU<span className="text-brand">.</span>
+          </h1>
+          <Link href="/" className="px-5 py-2.5 bg-white/80 hover:bg-white backdrop-blur-md text-[#111111] text-sm font-medium rounded-full transition-colors border border-[#e0e0e0] cursor-pointer">
+            Back to website &rarr;
+          </Link>
         </div>
 
-        {/* Signup form */}
-        <div className="flex items-center justify-center px-6 py-12 sm:px-10">
-          <div className="w-full max-w-md">
-            <div className="mb-8 lg:hidden">
-              <div className="inline-flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white">
-                  <GraduationCap size={22} />
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-white">TIMS</p>
-                  <p className="text-xs text-slate-400">Create your account</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl shadow-black/20 backdrop-blur sm:p-10">
-              <div className="mb-8">
-                <h2 className="text-2xl font-bold text-white">
-                  Create account
+        <div className="relative z-10 mt-auto pb-8 p-10">
+          <div className="relative h-24 mb-6">
+            {slides.map((slide, index) => (
+              <div
+                key={index}
+                className={`absolute bottom-0 left-0 transition-opacity duration-700 ${index === currentImgIndex ? 'opacity-100' : 'opacity-0'}`}
+              >
+                <h2 className="text-3xl font-bold text-white tracking-wide" style={{ fontFamily: "'Syne', 'Plus Jakarta Sans', sans-serif" }}>
+                  {slide.heading}
                 </h2>
-                <p className="mt-2 text-sm text-slate-400">
-                  Fill in your details to get started.
+                <p className="text-white/80 text-sm mt-2 max-w-sm">
+                  {slide.subtext}
                 </p>
               </div>
+            ))}
+          </div>
 
-              {lastMessage && !error && (
-                <div className="mb-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-                  {lastMessage}
-                </div>
-              )}
-
-              {(error || localError) && (
-                <div className="mb-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-                  {localError || error}
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-5">
-                <div>
-                  <label
-                    htmlFor="name"
-                    className="mb-2 block text-sm font-medium text-slate-300"
-                  >
-                    Full name
-                  </label>
-                  <div className="relative">
-                    <User
-                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                      size={18}
-                    />
-
-                    <input
-                      id="name"
-                      name="name"
-                      type="text"
-                      autoComplete="name"
-                      required
-                      minLength={2}
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="John Doe"
-                      className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="email"
-                    className="mb-2 block text-sm font-medium text-slate-300"
-                  >
-                    Email address
-                  </label>
-                  <div className="relative">
-                    <Mail
-                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                      size={18}
-                    />
-
-                    <input
-                      id="email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@company.com"
-                      className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="phone"
-                    className="mb-2 block text-sm font-medium text-slate-300"
-                  >
-                    Phone number (optional)
-                  </label>
-                  <div className="relative">
-                    <Phone
-                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                      size={18}
-                    />
-
-                    <input
-                      id="phone"
-                      name="phone"
-                      type="tel"
-                      autoComplete="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 9876543210"
-                      className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="role"
-                    className="mb-2 block text-sm font-medium text-slate-300"
-                  >
-                    Role
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="role"
-                      name="role"
-                      value={role}
-                      onChange={(e) => setRole(e.target.value)}
-                      className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 py-3 pl-4 pr-10 text-sm text-white outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30 appearance-none"
-                    >
-                      <option value="STUDENT">Student</option>
-                      <option value="TRAINER">Trainer</option>
-                      <option value="ADMIN">Admin</option>
-                    </select>
-                    <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-500">
-                      <svg
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 9l-7 7-7-7"
-                        />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="password"
-                    className="mb-2 block text-sm font-medium text-slate-300"
-                  >
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock
-                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                      size={18}
-                    />
-
-                    <input
-                      id="password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      required
-                      minLength={8}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 py-3 pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-800 hover:text-slate-300"
-                      aria-label={
-                        showPassword ? "Hide password" : "Show password"
-                      }
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="confirmPassword"
-                    className="mb-2 block text-sm font-medium text-slate-300"
-                  >
-                    Confirm password
-                  </label>
-                  <div className="relative">
-                    <Lock
-                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                      size={18}
-                    />
-
-                    <input
-                      id="confirmPassword"
-                      name="confirmPassword"
-                      type={showConfirmPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      required
-                      minLength={8}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 py-3 pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-800 hover:text-slate-300"
-                      aria-label={
-                        showConfirmPassword ? "Hide password" : "Show password"
-                      }
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff size={18} />
-                      ) : (
-                        <Eye size={18} />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-primary-600/25 transition hover:bg-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      Creating account...
-                    </>
-                  ) : (
-                    "Create account"
-                  )}
-                </button>
-              </form>
-
-              <p className="mt-8 text-center text-sm text-slate-500">
-                Already have an account?{" "}
-                <Link
-                  href="/auth/login"
-                  className="font-medium text-primary-400 transition hover:text-primary-300"
-                >
-                  Sign in
-                </Link>
-              </p>
-            </div>
+          {/* Carousel Indicators */}
+          <div className="flex gap-2 items-center">
+            {slides.map((_, index) => (
+              <button
+                type="button"
+                key={index}
+                onClick={() => setCurrentImgIndex(index)}
+                className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer focus:outline-none ${index === currentImgIndex ? 'w-8 bg-brand' : 'w-2 bg-white/30'}`}
+              ></button>
+            ))}
           </div>
         </div>
       </div>
+
     </div>
   );
-}
+};
 
-export default function SignupPage() {
-  return (
-    <Suspense fallback={<SignupFallback />}>
-      <SignupForm />
-    </Suspense>
-  );
-}
+export default Signup;

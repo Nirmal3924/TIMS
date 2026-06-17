@@ -1,295 +1,232 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Eye,
-  EyeOff,
-  GraduationCap,
-  Loader2,
-  Lock,
-  Mail,
-  ShieldCheck,
-} from "lucide-react";
-import useAuthStore from "@/store/authStore";
+import { useRouter } from "next/navigation";
+import { FcGoogle } from "react-icons/fc";
+import { FaApple, FaEye, FaEyeSlash } from "react-icons/fa";
+import api, { setAuthToken } from "../../../services/api";
 
-function LoginFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950">
-      <Loader2 className="animate-spin text-primary-500" size={36} />
-    </div>
-  );
-}
+const slides = [
+  {
+    image: "https://images.unsplash.com/photo-1681164315051-add1906a9b07?q=80&w=1139&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    heading: "Expert Curated Courses",
+    subtext: "Learn from the best instructors handpicked for quality and excellence"
+  },
+  {
+    image: "https://images.unsplash.com/photo-1661555144338-093c85f8c588?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    heading: "Track Your Progress",
+    subtext: "Stay on top of your learning journey with real-time progress tracking"
+  },
+  {
+    image: "https://images.unsplash.com/photo-1756885427018-86c8c5969c5b?q=80&w=1111&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    heading: "Earn Certificates",
+    subtext: "Get recognized for your skills with industry-accepted certificates"
+  }
+];
 
-function LoginForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const login = useAuthStore((s) => s.login);
-  const hydrateFromStorage = useAuthStore((s) => s.hydrateFromStorage);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const isSubmitting = useAuthStore((s) => s.isSubmitting);
-  const error = useAuthStore((s) => s.error);
-  const clearError = useAuthStore((s) => s.clearError);
-  const getHomePath = useAuthStore((s) => s.getHomePath);
-
+const Login = () => {
+  const [currentImgIndex, setCurrentImgIndex] = useState(0);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const redirectParam = searchParams.get("redirect");
-  const reason = searchParams.get("reason");
-
-  useEffect(() => {
-    hydrateFromStorage();
-  }, [hydrateFromStorage]);
+  const router = useRouter();
 
   useEffect(() => {
-    if (isAuthenticated) {
-      router.replace(redirectParam || getHomePath());
+    const timer = setInterval(() => {
+      setCurrentImgIndex((prev) => (prev + 1) % slides.length);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    if (!email.trim() || !password) {
+      setError("Email and password are required");
+      setLoading(false);
+      return;
     }
-  }, [isAuthenticated, redirectParam, getHomePath, router]);
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    clearError();
 
     try {
-      const result = await login({ email, password });
-
-      if (rememberMe && typeof window !== "undefined") {
-        localStorage.setItem("tims_remember_email", email.trim().toLowerCase());
-      } else if (typeof window !== "undefined") {
-        localStorage.removeItem("tims_remember_email");
+      const response = await api.post("/auth/login", { email, password });
+      if (response.data?.token) {
+        setAuthToken(response.data.token);
+        const role = response.data?.user?.role?.toLowerCase() || "student";
+        router.replace(`/${role}`);
       }
-
-      router.replace(redirectParam || result.redirectTo || getHomePath());
-    } catch {
-      // Error surfaced via auth store
+    } catch (err) {
+      setError(
+        err.message || "An error occurred during login. Please try again."
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const saved = localStorage.getItem("tims_remember_email");
-    if (saved) setEmail(saved);
-  }, []);
-
   return (
-    <div className="min-h-screen bg-slate-950">
-      <div className="grid min-h-screen lg:grid-cols-2">
-        {/* Brand panel */}
-        <div className="relative hidden overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(129,140,248,0.22),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(16,185,129,0.12),transparent_40%)]" />
+    <div className="w-screen h-screen overflow-hidden flex">
 
-          <div className="relative">
-            <div className="inline-flex items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500 text-white shadow-lg shadow-indigo-500/30">
-                <GraduationCap size={24} />
-              </div>
-              <div>
-                <p className="text-lg font-bold text-white">TIMS</p>
-                <p className="text-xs text-slate-300">
-                  Training & Internship Management
-                </p>
-              </div>
-            </div>
-          </div>
+      {/* Left Panel (Form) */}
+      <div className="w-full md:w-1/2 h-screen overflow-y-auto flex flex-col justify-center px-8 md:px-16 bg-[#fff5f5]">
+        <div className="max-w-md mx-auto w-full">
 
-          <div className="relative space-y-6">
-            <h1 className="max-w-md text-4xl font-bold leading-tight text-white">
-              Manage training, batches, and growth in one place.
-            </h1>
-            <p className="max-w-lg text-sm leading-7 text-slate-300">
-              Secure access for administrators, trainers, and students. Sign in
-              to open your personalized dashboard.
+          <div className="mb-8">
+            <h2 className="text-3xl font-bold text-[#111111] mb-2 tracking-wide" style={{ fontFamily: "'Syne', 'Plus Jakarta Sans', sans-serif" }}>
+              Welcome back
+            </h2>
+            <div className="h-[2px] w-10 bg-brand mb-4"></div>
+            <p className="text-[#555555]">
+              Don't have an account?{" "}
+              <Link href="/auth/signup" className="text-brand hover:underline focus:outline-none font-medium cursor-pointer">
+                Sign up
+              </Link>
             </p>
-
-            <div className="flex flex-wrap gap-3">
-              {[
-                "Role-based access",
-                "JWT secured sessions",
-                "Live analytics",
-              ].map((item) => (
-                <span
-                  key={item}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-medium text-slate-200"
-                >
-                  <ShieldCheck size={14} className="text-emerald-300" />
-                  {item}
-                </span>
-              ))}
-            </div>
           </div>
 
-          <p className="relative text-xs text-slate-500">
-            © {new Date().getFullYear()} TIMS. All rights reserved.
-          </p>
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm text-center">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <input
+                type="email"
+                placeholder="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+              />
+            </div>
+
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 pr-12 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#111111] transition-colors focus:outline-none cursor-pointer"
+              >
+                {showPassword ? <FaEyeSlash size={20} /> : <FaEye size={20} />}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <label className="flex items-center gap-3 cursor-pointer group">
+                <div className="relative flex items-center justify-center mt-0.5">
+                  <input
+                    type="checkbox"
+                    className="peer appearance-none w-5 h-5 border-2 border-[#e0e0e0] rounded bg-white checked:bg-brand checked:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none transition-all cursor-pointer"
+                  />
+                  <svg className="absolute w-3 h-3 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M1 5L4.5 8.5L13 1" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
+                <span className="text-sm text-[#555555] group-hover:text-[#111111] transition-colors">
+                  Remember me
+                </span>
+              </label>
+              <a href="#" className="text-sm text-brand hover:underline font-medium">
+                Forgot password?
+              </a>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-brand text-white font-semibold py-3.5 rounded-xl hover:bg-[#e02e26] transition-all shadow-[0_4px_20px_rgba(252,54,45,0.4)] hover:shadow-[0_6px_25px_rgba(252,54,45,0.6)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white focus:ring-brand active:scale-[0.98] cursor-pointer mt-4 disabled:opacity-50"
+            >
+              {loading ? 'Signing in...' : 'Log in'}
+            </button>
+          </form>
+
+          <div className="my-8 flex items-center gap-4">
+            <div className="flex-1 h-px bg-[#e0e0e0]"></div>
+            <span className="text-sm text-[#9ca3af] whitespace-nowrap">Or log in with</span>
+            <div className="flex-1 h-px bg-[#e0e0e0]"></div>
+          </div>
+
+          <div className="flex gap-4">
+            <button type="button" className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-[#111111] py-3.5 rounded-xl border border-[#e0e0e0] transition-colors focus:outline-none focus:border-brand cursor-pointer">
+              <FcGoogle size={20} />
+              <span className="font-medium text-sm">Google</span>
+            </button>
+            <button type="button" className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-[#111111] py-3.5 rounded-xl border border-[#e0e0e0] transition-colors focus:outline-none focus:border-brand cursor-pointer">
+              <FaApple size={20} />
+              <span className="font-medium text-sm">Apple</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      {/* Right Panel (Image) */}
+      <div className="hidden md:flex w-1/2 h-screen relative overflow-hidden flex-col justify-between">
+        {/* Background Images with Fade */}
+        {slides.map((slide, index) => (
+          <div
+            key={index}
+            className={`absolute inset-0 transition-opacity duration-700 ${index === currentImgIndex ? 'opacity-100' : 'opacity-0'}`}
+            style={{ backgroundImage: `url('${slide.image}')`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+          ></div>
+        ))}
+
+        <div className="absolute inset-0 bg-black/30 z-0" />
+
+        <div className="relative z-10 flex justify-between items-center w-full p-10">
+          <h1 className="text-3xl font-black text-white tracking-tighter">
+            AMU<span className="text-brand">.</span>
+          </h1>
+          <Link href="/" className="px-5 py-2.5 bg-white/80 hover:bg-white backdrop-blur-md text-[#111111] text-sm font-medium rounded-full transition-colors border border-[#e0e0e0] cursor-pointer">
+            Back to website &rarr;
+          </Link>
         </div>
 
-        {/* Login form */}
-        <div className="flex items-center justify-center px-6 py-12 sm:px-10">
-          <div className="w-full max-w-md">
-            <div className="mb-8 lg:hidden">
-              <div className="inline-flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white">
-                  <GraduationCap size={22} />
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-white">TIMS</p>
-                  <p className="text-xs text-slate-400">Sign in to continue</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl shadow-black/20 backdrop-blur sm:p-10">
-              <div className="mb-8">
-                <h2 className="text-2xl font-bold text-white">Welcome back</h2>
-                <p className="mt-2 text-sm text-slate-400">
-                  Enter your credentials to access your account.
+        <div className="relative z-10 mt-auto pb-8 p-10">
+          <div className="relative h-24 mb-6">
+            {slides.map((slide, index) => (
+              <div
+                key={index}
+                className={`absolute bottom-0 left-0 transition-opacity duration-700 ${index === currentImgIndex ? 'opacity-100' : 'opacity-0'}`}
+              >
+                <h2 className="text-3xl font-bold text-white tracking-wide" style={{ fontFamily: "'Syne', 'Plus Jakarta Sans', sans-serif" }}>
+                  {slide.heading}
+                </h2>
+                <p className="text-white/80 text-sm mt-2 max-w-sm">
+                  {slide.subtext}
                 </p>
               </div>
+            ))}
+          </div>
 
-              {reason && (
-                <div className="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-                  Your session expired or you need to sign in to continue.
-                </div>
-              )}
-
-              {error && (
-                <div className="mb-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-                  {error}
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-5">
-                <div>
-                  <label
-                    htmlFor="email"
-                    className="mb-2 block text-sm font-medium text-slate-300"
-                  >
-                    Email address
-                  </label>
-                  <div className="relative">
-                    <Mail
-                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                      size={18}
-                    />
-
-                    <input
-                      id="email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@company.com"
-                      className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <label
-                      htmlFor="password"
-                      className="block text-sm font-medium text-slate-300"
-                    >
-                      Password
-                    </label>
-                    <Link
-                      href="/auth/forgot-password"
-                      className="text-xs font-medium text-primary-400 transition hover:text-primary-300"
-                    >
-                      Forgot password?
-                    </Link>
-                  </div>
-                  <div className="relative">
-                    <Lock
-                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-                      size={18}
-                    />
-
-                    <input
-                      id="password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      required
-                      minLength={8}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 py-3 pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-800 hover:text-slate-300"
-                      aria-label={
-                        showPassword ? "Hide password" : "Show password"
-                      }
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <input
-                    id="remember"
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-600 bg-slate-950 text-primary-600 focus:ring-primary-500"
-                  />
-
-                  <label htmlFor="remember" className="text-sm text-slate-400">
-                    Remember my email on this device
-                  </label>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-primary-600/25 transition hover:bg-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      Signing in...
-                    </>
-                  ) : (
-                    "Sign in"
-                  )}
-                </button>
-              </form>
-
-              <p className="mt-8 text-center text-sm text-slate-500">
-                Don&apos;t have an account?{" "}
-                <Link
-                  href="/auth/signup"
-                  className="font-medium text-primary-400 transition hover:text-primary-300"
-                >
-                  Create account
-                </Link>
-              </p>
-            </div>
+          {/* Carousel Indicators */}
+          <div className="flex gap-2 items-center">
+            {slides.map((_, index) => (
+              <button
+                type="button"
+                key={index}
+                onClick={() => setCurrentImgIndex(index)}
+                className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer focus:outline-none ${index === currentImgIndex ? 'w-8 bg-brand' : 'w-2 bg-white/30'}`}
+              ></button>
+            ))}
           </div>
         </div>
       </div>
+
     </div>
   );
-}
+};
 
-export default function LoginPage() {
-  return (
-    <Suspense fallback={<LoginFallback />}>
-      <LoginForm />
-    </Suspense>
-  );
-}
+export default Login;
