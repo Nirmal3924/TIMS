@@ -1,7 +1,7 @@
 const { getPrisma } = require('../config/db');
 const { verifyAccessToken } = require('../helpers/token.helper');
 
-const VALID_ROLES = Object.freeze(['ADMIN', 'TRAINER', 'STUDENT']);
+const VALID_ROLES = Object.freeze(['ADMIN', 'TRAINER', 'STUDENT', 'HR']);
 
 // ============================================
 // HELPERS
@@ -223,7 +223,7 @@ const requireTrainer = authorize('TRAINER');
 const requireStudent = authorize('STUDENT');
 const requireTrainerOrAdmin = authorize('TRAINER', 'ADMIN');
 const requireStudentOrTrainer = authorize('STUDENT', 'TRAINER');
-const requireAnyAuthenticatedRole = authorize('ADMIN', 'TRAINER', 'STUDENT');
+const requireAnyAuthenticatedRole = authorize('ADMIN', 'TRAINER', 'STUDENT', 'HR');
 
 /**
  * Optional auth — attaches user when token is valid but does not block guests.

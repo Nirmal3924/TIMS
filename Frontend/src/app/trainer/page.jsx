@@ -1,15 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import TrainerDashboard from "@/pages/trainer/TrainerDashboard";
 
-export default function TrainerDashboard() {
-  const router = useRouter();
-
-  useEffect(() => {
-    // Redirect to projects page by default
-    router.replace("/trainer/projects");
-  }, [router]);
-
-  return null;
+export default function Page() {
+  return <TrainerDashboard />;
 }

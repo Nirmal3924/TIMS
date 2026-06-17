@@ -266,6 +266,7 @@ function SignupForm() {
                     >
                       <option value="STUDENT">Student</option>
                       <option value="TRAINER">Trainer</option>
+                      <option value="HR">HR Manager</option>
                       <option value="ADMIN">Admin</option>
                     </select>
                     <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-500">
