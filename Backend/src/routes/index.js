@@ -19,6 +19,7 @@ const courseRoutes = require('./course.routes');
 const feeRoutes = require('./fee.routes');
 const attendanceRoutes = require('./attendance.routes');
 const projectRoutes = require('./project.routes');
+const hrRoutes = require('./hr.routes');
 // const certificateRoutes = require('./certificate.routes'); // Not implemented yet
 // const reportRoutes = require('./report.routes'); // Not implemented yet
 
@@ -94,6 +95,12 @@ const centralRouteRegistry = [
     label: 'projects',
     module: 'Project Management',
     routes: projectRoutes,
+  },
+  {
+    path: '/hr',
+    label: 'hr',
+    module: 'HR Controller',
+    routes: hrRoutes,
   },
   // {
   //   path: '/certificates',

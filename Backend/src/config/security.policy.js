@@ -44,6 +44,10 @@ const MODULE_POLICIES = Object.freeze({
     roles: ['ADMIN', 'TRAINER'],
     description: 'Analytics and operational reports',
   },
+  hr: {
+    roles: ['ADMIN'],
+    description: 'HR controller operations',
+  },
 });
 
 const DEFAULT_POLICY = Object.freeze({

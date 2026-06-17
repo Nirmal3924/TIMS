@@ -52,6 +52,21 @@ const register = async (data) => {
     isActive: true,
   });
 
+  // Create HR profile mapping if role is HR
+  if (user.role === 'HR') {
+    const prisma = require('../config/db').getPrisma();
+    await prisma.hrProfile.create({
+      data: {
+        hrId: `HR-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+        fullName: name || 'HR Manager',
+        email: email,
+        phone: phone || '',
+        department: 'Talent Operations',
+        userId: user.id,
+      }
+    });
+  }
+
   // Generate tokens
   const tokens = generateTokens(user);
 

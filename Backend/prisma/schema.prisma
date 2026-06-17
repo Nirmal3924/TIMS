@@ -16,6 +16,7 @@ datasource db {
 
 enum Role {
   ADMIN
+  HR        // Explicit role allocation enabled globally
   TRAINER
   STUDENT
 }
@@ -52,21 +53,22 @@ enum CertificateStatus {
 // ============================================
 
 model User {
-  id          String     @id @default(uuid())
-  email       String     @unique
-  password    String
-  role        Role       @default(STUDENT)
-  name        String?
-  phone       String?
-  avatar      String?
-  isActive    Boolean    @default(true)
-  lastLogin   DateTime?  @map("last_login")
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  id         String    @id @default(uuid())
+  email      String    @unique
+  password   String
+  role       Role      @default(STUDENT)
+  name       String?
+  phone      String?
+  avatar     String?
+  isActive   Boolean   @default(true)
+  lastLogin  DateTime? @map("last_login")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
-  student     Student?
-  trainer     Trainer?
-  
+  student    Student?
+  trainer    Trainer?
+  hrProfile  HrProfile? // Establishes clean 1:1 structural bounds with HR Identity
+
   // Relations
   notifications Notification[]
   
@@ -74,32 +76,54 @@ model User {
 }
 
 // ============================================
+// HR PERFORMANCE MANAGEMENT (NEW ADDITION)
+// ============================================
+
+model HrProfile {
+  id           String    @id @default(uuid())
+  hrId         String    @unique @map("hr_id") // Unique institutional ID e.g., "HR-2026-001"
+  fullName     String    @map("full_name")
+  email        String    @unique
+  phone        String
+  department   String    @default("Talent Operations")
+  status       String    @default("Active") // Active, Suspended
+  joiningDate  DateTime  @map("joining_date") @default(now())
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  userId       String    @unique @map("user_id")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("hr_profiles")
+}
+
+// ============================================
 // STUDENT MANAGEMENT
 // ============================================
 
 model Student {
-  id            String   @id @default(uuid())
-  studentId     String   @unique @map("student_id")
-  fullName      String   @map("full_name")
-  email         String   @unique
-  phone         String
-  college       String
-  course        String
-  batch         String
-  status        String   @default("Active")
-  joiningDate   DateTime @map("joining_date") @default(now())
-  endDate       DateTime? @map("end_date")
-  photo         String?
-  address       String?
-  city          String?
-  state         String?
-  pincode       String?
+  id               String   @id @default(uuid())
+  studentId        String   @unique @map("student_id")
+  fullName         String   @map("full_name")
+  email            String   @unique
+  phone            String
+  college          String
+  course           String
+  batch            String
+  status           String   @default("Active")
+  joiningDate      DateTime @map("joining_date") @default(now())
+  endDate          DateTime? @map("end_date")
+  photo            String?
+  address          String?
+  city             String?
+  state            String?
+  pincode          String?
   emergencyContact String? @map("emergency_contact")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  userId        String?  @unique @map("user_id")
-  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId           String?  @unique @map("user_id")
+  user             User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Relations
   attendances   Attendance[]
@@ -118,30 +142,30 @@ model Student {
 // ============================================
 
 model Trainer {
-  id            String   @id @default(uuid())
-  trainerId     String   @unique @map("trainer_id")
-  fullName      String   @map("full_name")
-  email         String   @unique
-  phone         String
-  specialization String  @map("specialization")
-  experience    Int      @default(0)
-  qualification String?
-  bio           String?
-  photo         String?
-  status        String   @default("Active")
-  joiningDate   DateTime @map("joining_date") @default(now())
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id             String   @id @default(uuid())
+  trainerId      String   @unique @map("trainer_id")
+  fullName       String   @map("full_name")
+  email          String   @unique
+  phone          String
+  specialization String   @map("specialization")
+  experience     Int      @default(0)
+  qualification  String?
+  bio            String?
+  photo          String?
+  status         String   @default("Active")
+  joiningDate    DateTime @map("joining_date") @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  userId        String?  @unique @map("user_id")
-  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String?  @unique @map("user_id")
+  user           User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Relations
-  batches       Batch[]
-  evaluations   Evaluation[]
-  enrollments   Enrollment[]
-  assignments   Assignment[]
-  feedbacks     Feedback[]
+  batches      Batch[]
+  evaluations  Evaluation[]
+  enrollments  Enrollment[]
+  assignments  Assignment[]
+  feedbacks    Feedback[]
   
   @@map("trainers")
 }
@@ -155,7 +179,7 @@ model Course {
   name          String   @unique
   code          String   @unique
   description   String?
-  duration      String?  // e.g., "3 months"
+  duration      String?  
   durationWeeks Int?     @map("duration_weeks")
   price         Float?
   syllabus      String?
@@ -165,35 +189,35 @@ model Course {
   updatedAt     DateTime @updatedAt
 
   // Relations
-  batches       Batch[]
-  projects      Project[]
-  enrollments   Enrollment[]
+  batches     Batch[]
+  projects    Project[]
+  enrollments Enrollment[]
   
   @@map("courses")
 }
 
 model Batch {
-  id            String   @id @default(uuid())
-  batchCode     String   @unique @map("batch_code")
-  courseId      String   @map("course_id")
-  course        Course   @relation(fields: [courseId], references: [id])
-  trainerId     String?  @map("trainer_id")
-  trainer       Trainer? @relation(fields: [trainerId], references: [id])
-  startDate     DateTime @map("start_date")
-  endDate       DateTime @map("end_date")
-  status        String   @default("Active") // Active, Completed, Cancelled
-  maxStudents   Int      @map("max_students") @default(30)
-  currentStudents Int    @map("current_students") @default(0)
-  timing        String?  // e.g., "9 AM - 12 PM"
-  daysOfWeek    String   @map("days_of_week") // e.g., "Mon,Wed,Fri"
-  roomNumber    String?  @map("room_number")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id              String   @id @default(uuid())
+  batchCode       String   @unique @map("batch_code")
+  courseId        String   @map("course_id")
+  course          Course   @relation(fields: [courseId], references: [id])
+  trainerId       String?  @map("trainer_id")
+  trainer         Trainer? @relation(fields: [trainerId], references: [id])
+  startDate       DateTime @map("start_date")
+  endDate         DateTime @map("end_date")
+  status          String   @default("Active") 
+  maxStudents     Int      @map("max_students") @default(30)
+  currentStudents Int      @map("current_students") @default(0)
+  timing          String?  
+  daysOfWeek      String   @map("days_of_week") 
+  roomNumber      String?  @map("room_number")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   // Relations
-  attendances   Attendance[]
-  enrollments   Enrollment[]
-  assignments   Assignment[]
+  attendances Attendance[]
+  enrollments Enrollment[]
+  assignments Assignment[]
   
   @@map("batches")
 }
@@ -203,19 +227,19 @@ model Batch {
 // ============================================
 
 model Attendance {
-  id            String           @id @default(uuid())
-  studentId     String           @map("student_id")
-  student       Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  batchId       String           @map("batch_id")
-  batch         Batch            @relation(fields: [batchId], references: [id])
-  date          DateTime         @default(now())
-  status        AttendanceStatus @default(PRESENT)
-  checkInTime   DateTime?        @map("check_in_time")
-  checkOutTime  DateTime?        @map("check_out_time")
-  remarks       String?
-  markedBy      String?          @map("marked_by") // Trainer ID or Admin ID
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  id           String           @id @default(uuid())
+  studentId    String           @map("student_id")
+  student      Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  batchId      String           @map("batch_id")
+  batch        Batch            @relation(fields: [batchId], references: [id])
+  date         DateTime         @default(now())
+  status       AttendanceStatus @default(PRESENT)
+  checkInTime  DateTime?        @map("check_in_time")
+  checkOutTime DateTime?        @map("check_out_time")
+  remarks      String?
+  markedBy     String?          @map("marked_by") 
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   @@unique([studentId, date])
   @@map("attendances")
@@ -226,22 +250,22 @@ model Attendance {
 // ============================================
 
 model Fee {
-  id            String     @id @default(uuid())
-  studentId     String     @map("student_id")
-  student       Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  feeType       String     @map("fee_type") // Tuition, Registration, Exam, etc.
-  amount        Float
-  paidAmount    Float      @map("paid_amount") @default(0)
-  remainingAmount Float    @map("remaining_amount")
-  dueDate       DateTime   @map("due_date")
-  status        FeeStatus  @default(PENDING)
-  paymentMethod String?    @map("payment_method") // Cash, Card, UPI, Bank Transfer
-  transactionId String?    @map("transaction_id")
-  receiptNumber String?    @map("receipt_number")
-  remarks       String?
-  paidAt        DateTime?  @map("paid_at")
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id              String    @id @default(uuid())
+  studentId       String    @map("student_id")
+  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feeType         String    @map("fee_type") 
+  amount          Float
+  paidAmount      Float     @map("paid_amount") @default(0)
+  remainingAmount Float     @map("remaining_amount")
+  dueDate         DateTime  @map("due_date")
+  status          FeeStatus @default(PENDING)
+  paymentMethod   String?   @map("payment_method") 
+  transactionId   String?   @map("transaction_id")
+  receiptNumber   String?   @map("receipt_number")
+  remarks         String?
+  paidAt          DateTime? @map("paid_at")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@map("fees")
 }
@@ -251,43 +275,43 @@ model Fee {
 // ============================================
 
 model Project {
-  id            String        @id @default(uuid())
-  studentId     String        @map("student_id")
-  student       Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  courseId      String?       @map("course_id")
-  course        Course?       @relation(fields: [courseId], references: [id])
-  title         String
-  description   String?
-  technology    String?       // Tech stack used
-  githubUrl     String?       @map("github_url")
-  liveUrl       String?       @map("live_url")
-  submissionDate DateTime     @map("submission_date") @default(now())
-  status        ProjectStatus @default(PENDING)
-  marks         Float?        // Out of 100
-  feedback      String?
-  evaluatedBy   String?       @map("evaluated_by") // Trainer ID
-  evaluatedAt   DateTime?     @map("evaluated_at")
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id             String        @id @default(uuid())
+  studentId      String        @map("student_id")
+  student        Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId       String?       @map("course_id")
+  course         Course?       @relation(fields: [courseId], references: [id])
+  title          String
+  description    String?
+  technology     String?       
+  githubUrl      String?       @map("github_url")
+  liveUrl        String?       @map("live_url")
+  submissionDate DateTime      @map("submission_date") @default(now())
+  status         ProjectStatus @default(PENDING)
+  marks          Float?        
+  feedback       String?
+  evaluatedBy    String?       @map("evaluated_by") 
+  evaluatedAt    DateTime?     @map("evaluated_at")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   // Relations
-  evaluations   Evaluation[]
+  evaluations Evaluation[]
   
   @@map("projects")
 }
 
 model Evaluation {
-  id            String        @id @default(uuid())
-  trainerId     String        @map("trainer_id")
-  trainer       Trainer       @relation(fields: [trainerId], references: [id])
-  projectId     String        @map("project_id")
-  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  criteria      String        // e.g., "Code Quality", "Functionality"
-  marks         Float         // Out of 100
-  weightage     Float         @default(1.0) // Weightage for final score
-  comments      String?
-  evaluatedAt   DateTime      @map("evaluated_at") @default(now())
-  createdAt     DateTime      @default(now())
+  id          String   @id @default(uuid())
+  trainerId   String   @map("trainer_id")
+  trainer     Trainer  @relation(fields: [trainerId], references: [id])
+  projectId   String   @map("project_id")
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  criteria    String   
+  marks       Float    
+  weightage   Float    @default(1.0) 
+  comments    String?
+  evaluatedAt DateTime @map("evaluated_at") @default(now())
+  createdAt   DateTime @default(now())
 
   @@map("evaluations")
 }
@@ -297,19 +321,19 @@ model Evaluation {
 // ============================================
 
 model Certificate {
-  id            String           @id @default(uuid())
-  studentId     String           @map("student_id")
-  student       Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  certificateNo String           @unique @map("certificate_no")
+  id            String            @id @default(uuid())
+  studentId     String            @map("student_id")
+  student       Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  certificateNo String            @unique @map("certificate_no")
   course        String
   batch         String
-  issueDate     DateTime         @map("issue_date") @default(now())
-  validUntil    DateTime?        @map("valid_until")
+  issueDate     DateTime          @map("issue_date") @default(now())
+  validUntil    DateTime?         @map("valid_until")
   status        CertificateStatus @default(PENDING)
-  pdfUrl        String?          @map("pdf_url")
+  pdfUrl        String?           @map("pdf_url")
   remarks       String?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   @@map("certificates")
 }
@@ -319,16 +343,16 @@ model Certificate {
 // ============================================
 
 model Notification {
-  id            String     @id @default(uuid())
-  userId        String     @map("user_id")
-  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title         String
-  message       String
-  type          String     // info, warning, success, error
-  isRead        Boolean    @default(false)
-  link          String?    // Optional link to navigate
-  metadata      String?    // JSON string for additional data
-  createdAt     DateTime   @default(now())
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   
+  isRead    Boolean  @default(false)
+  link      String?  
+  metadata  String?  
+  createdAt DateTime @default(now())
 
   @@map("notifications")
 }
@@ -338,28 +362,28 @@ model Notification {
 // ============================================
 
 model Setting {
-  id            String     @id @default(uuid())
-  key           String     @unique
-  value         String
-  description   String?
-  category      String?    // general, email, payment, etc.
-  isPublic      Boolean    @default(false)
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String
+  description String?
+  category    String?  
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@map("settings")
 }
 
 model AuditLog {
-  id            String     @id @default(uuid())
-  userId        String?    @map("user_id")
-  action        String     // CREATE, UPDATE, DELETE, LOGIN, LOGOUT
-  entityType    String     @map("entity_type") // Student, Trainer, Batch, etc.
-  entityId      String?    @map("entity_id")
-  changes       String?    // JSON string of changes
-  ipAddress     String?    @map("ip_address")
-  userAgent     String?    @map("user_agent")
-  createdAt     DateTime   @default(now())
+  id         String   @id @default(uuid())
+  userId     String?  @map("user_id")
+  action     String   
+  entityType String   @map("entity_type") 
+  entityId   String?  
+  changes    String?  
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now())
 
   @@map("audit_logs")
 }
@@ -369,24 +393,24 @@ model AuditLog {
 // ============================================
 
 model Enrollment {
-  id            String     @id @default(uuid())
-  studentId     String     @map("student_id")
-  student       Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  courseId      String     @map("course_id")
-  course        Course     @relation(fields: [courseId], references: [id])
-  batchId       String?    @map("batch_id")
-  batch         Batch?     @relation(fields: [batchId], references: [id])
-  trainerId     String?    @map("trainer_id")
-  trainer       Trainer?   @relation(fields: [trainerId], references: [id])
+  id             String    @id @default(uuid())
+  studentId      String    @map("student_id")
+  student        Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId       String    @map("course_id")
+  course         Course    @relation(fields: [courseId], references: [id])
+  batchId        String?   @map("batch_id")
+  batch          Batch?    @relation(fields: [batchId], references: [id])
+  trainerId      String?   @map("trainer_id")
+  trainer        Trainer?  @relation(fields: [trainerId], references: [id])
   enrollmentDate DateTime  @map("enrollment_date") @default(now())
-  status        String     @default("Active") // Active, Completed, Dropped, Suspended
-  progress      Float      @default(0.0) // Percentage 0-100
-  grade         String?    // A, B, C, D, F
-  remarks       String?
-  completedAt   DateTime?  @map("completed_at")
-  droppedAt     DateTime?  @map("dropped_at")
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  status         String    @default("Active") 
+  progress       Float     @default(0.0) 
+  grade          String?   
+  remarks        String?
+  completedAt    DateTime? @map("completed_at")
+  droppedAt      DateTime? @map("dropped_at")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@unique([studentId, courseId, batchId])
   @@map("enrollments")
@@ -397,43 +421,43 @@ model Enrollment {
 // ============================================
 
 model Assignment {
-  id            String        @id @default(uuid())
-  batchId       String        @map("batch_id")
-  batch         Batch         @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  trainerId     String        @map("trainer_id")
-  trainer       Trainer       @relation(fields: [trainerId], references: [id])
+  id            String     @id @default(uuid())
+  batchId       String     @map("batch_id")
+  batch         Batch      @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  trainerId     String     @map("trainer_id")
+  trainer       Trainer    @relation(fields: [trainerId], references: [id])
   title         String
   description   String?
   instructions  String?
-  attachmentUrl String?       @map("attachment_url")
-  maxMarks      Float         @map("max_marks") @default(100)
-  dueDate       DateTime      @map("due_date")
-  status        String        @default("Active") // Active, Closed, Archived
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  attachmentUrl String?    @map("attachment_url")
+  maxMarks      Float      @map("max_marks") @default(100)
+  dueDate       DateTime   @map("due_date")
+  status        String     @default("Active") 
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   // Relations
-  submissions   Submission[]
+  submissions Submission[]
   
   @@map("assignments")
 }
 
 model Submission {
-  id            String        @id @default(uuid())
-  assignmentId  String        @map("assignment_id")
-  assignment    Assignment    @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  studentId     String        @map("student_id")
-  student       Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  submissionUrl String?       @map("submission_url") // GitHub, Drive, etc.
-  attachmentUrl String?       @map("attachment_url")
-  submittedAt   DateTime      @map("submitted_at") @default(now())
-  status        String        @default("Submitted") // Submitted, Graded, Late, Missing
+  id            String     @id @default(uuid())
+  assignmentId  String     @map("assignment_id")
+  assignment    Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId     String     @map("student_id")
+  student       Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  submissionUrl String?    @map("submission_url") 
+  attachmentUrl String?    @map("attachment_url")
+  submittedAt   DateTime   @map("submitted_at") @default(now())
+  status        String     @default("Submitted") 
   marks         Float?
   feedback      String?
-  gradedBy      String?       @map("graded_by") // Trainer ID
-  gradedAt      DateTime?     @map("graded_at")
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  gradedBy      String?    @map("graded_by") 
+  gradedAt      DateTime?  @map("graded_at")
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   @@unique([assignmentId, studentId])
   @@map("submissions")
@@ -444,23 +468,23 @@ model Submission {
 // ============================================
 
 model Feedback {
-  id            String        @id @default(uuid())
-  studentId     String        @map("student_id")
-  student       Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  trainerId     String?       @map("trainer_id")
-  trainer       Trainer?      @relation(fields: [trainerId], references: [id], onDelete: Cascade)
-  courseId      String?       @map("course_id")
-  batchId       String?       @map("batch_id")
-  type          String        // Course Feedback, Trainer Feedback, General
-  rating        Float         // 1-5 stars
-  title         String?
-  comment       String?
-  isAnonymous   Boolean       @default(false)
-  isRead        Boolean       @default(false)
-  response      String?       // Trainer/Admin response
-  respondedAt   DateTime?     @map("responded_at")
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id          String   @id @default(uuid())
+  studentId   String   @map("student_id")
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  trainerId   String?  @map("trainer_id")
+  trainer     Trainer? @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  courseId    String?  @map("course_id")
+  batchId     String?  @map("batch_id")
+  type        String   
+  rating      Float    
+  title       String?
+  comment     String?
+  isAnonymous Boolean  @default(false)
+  isRead      Boolean  @default(false)
+  response    String?  
+  respondedAt DateTime? @map("responded_at")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@map("feedbacks")
 }

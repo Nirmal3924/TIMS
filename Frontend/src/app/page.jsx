@@ -147,6 +147,11 @@ const roleShortcuts = {
       description: "Certificates",
     },
   ],
+  HR: [
+    { name: 'HR Overview', href: '/hr', icon: ShieldCheck, color: 'from-blue-500 to-indigo-600', desc: 'Faculty allocation monitoring logs' },
+    { name: 'Trainers Registry', href: '/hr/trainers', icon: UserCheck, color: 'from-violet-500 to-purple-600', desc: 'Onboard faculty members & profiles' },
+    { name: 'Clearance Approvals', href: '/hr/approvals', icon: ClipboardList, color: 'from-amber-500 to-orange-600', desc: 'Audit student certificate compliance' },
+  ],
 };
 
 // System features grid
@@ -678,6 +683,8 @@ export default function HomePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {shortcuts.map((shortcut, index) => {
                     const Icon = shortcut.icon;
+                    const shortcutGradient = shortcut.gradient || shortcut.color || "from-blue-500 to-indigo-600";
+                    const shortcutDescription = shortcut.description || shortcut.desc || "";
                     return (
                       <Link
                         key={index}
@@ -688,12 +695,12 @@ export default function HomePage() {
                           <div
                             className="absolute inset-0 bg-gradient-to-br opacity-0 group-hover:opacity-100 transition-opacity duration-300"
                             style={{
-                              background: `linear-gradient(135deg, ${shortcut.gradient.split(" ")[0].replace("from-", "")}15, ${shortcut.gradient.split(" ")[1]?.replace("to-", "")}15)`,
+                              background: `linear-gradient(135deg, ${shortcutGradient.split(" ")[0].replace("from-", "")}15, ${shortcutGradient.split(" ")[1]?.replace("to-", "")}15)`,
                             }}
                           />
                           <div className="relative flex items-start gap-4">
                             <div
-                              className={`p-4 rounded-2xl bg-gradient-to-br ${shortcut.gradient} shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 flex-shrink-0`}
+                              className={`p-4 rounded-2xl bg-gradient-to-br ${shortcutGradient} shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 flex-shrink-0`}
                             >
                               <Icon size={28} className="text-white" />
                             </div>
@@ -702,7 +709,7 @@ export default function HomePage() {
                                 {shortcut.name}
                               </h3>
                               <p className="text-sm text-gray-600 leading-relaxed">
-                                {shortcut.description}
+                                {shortcutDescription}
                               </p>
                             </div>
                             <ArrowUpRight

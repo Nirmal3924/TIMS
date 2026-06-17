@@ -379,6 +379,10 @@ const useAuthStore = create((set, get) => ({
       return get().role === "STUDENT";
     }
 
+    if (path.startsWith("/hr")) {
+      return get().role === "HR";
+    }
+
     return true;
   },
 }));
