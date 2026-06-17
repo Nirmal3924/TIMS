@@ -1,0 +1,139 @@
+const authService = require('../services/auth.service');
+const userRepository = require('../repositories/user.repository');
+
+// Register a new user
+exports.register = async (req, res) => {
+  try {
+    const result = await authService.register(req.body);
+    res.status(201).json({
+      success: true,
+      message: 'User registered successfully',
+      ...result,
+      token: result.tokens?.accessToken,
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message || 'Registration failed',
+      type: 'REGISTER_ERROR',
+    });
+  }
+};
+
+// Login user
+exports.login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    const result = await authService.login(email, password);
+    res.status(200).json({
+      success: true,
+      message: 'Login successful',
+      ...result,
+      token: result.tokens?.accessToken,
+    });
+  } catch (error) {
+    res.status(401).json({
+      success: false,
+      message: error.message || 'Login failed',
+      type: 'LOGIN_ERROR',
+    });
+  }
+};
+
+// Get current user
+exports.getCurrentUser = async (req, res) => {
+  try {
+    const user = await userRepository.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+        type: 'USER_NOT_FOUND',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+        role: user.role,
+        isActive: user.isActive,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get user',
+      type: 'GET_USER_ERROR',
+    });
+  }
+};
+
+// Update profile
+exports.updateProfile = async (req, res) => {
+  try {
+    const user = await userRepository.update(req.user.id, req.body);
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+        role: user.role,
+        isActive: user.isActive,
+      },
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message || 'Profile update failed',
+      type: 'UPDATE_PROFILE_ERROR',
+    });
+  }
+};
+
+// Logout (client-side, just return success)
+exports.logout = async (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Logged out successfully',
+  });
+};
+
+// Placeholder for other methods
+exports.forgotPassword = async (req, res) => {
+  res.status(501).json({
+    success: false,
+    message: 'Forgot password not implemented yet',
+    type: 'NOT_IMPLEMENTED',
+  });
+};
+
+exports.resetPassword = async (req, res) => {
+  res.status(501).json({
+    success: false,
+    message: 'Reset password not implemented yet',
+    type: 'NOT_IMPLEMENTED',
+  });
+};
+
+exports.refreshToken = async (req, res) => {
+  res.status(501).json({
+    success: false,
+    message: 'Refresh token not implemented yet',
+    type: 'NOT_IMPLEMENTED',
+  });
+};
+
+exports.changePassword = async (req, res) => {
+  res.status(501).json({
+    success: false,
+    message: 'Change password not implemented yet',
+    type: 'NOT_IMPLEMENTED',
+  });
+};

@@ -1,0 +1,151 @@
+require('dotenv').config();
+const { PrismaClient } = require('@prisma/client');
+const bcrypt = require('bcryptjs');
+
+const prisma = new PrismaClient();
+
+async function main() {
+  console.log('Seeding database...');
+
+  // Hash passwords
+  const password = await bcrypt.hash('password123', 10);
+
+  // 1. Create Admin User
+  const adminUser = await prisma.user.upsert({
+    where: { email: 'admin@tims.com' },
+    update: {},
+    create: {
+      email: 'admin@tims.com',
+      password,
+      role: 'ADMIN',
+      name: 'System Admin',
+      phone: '+91-9999999999',
+    },
+  });
+
+  console.log('✅ Admin created: admin@tims.com / password123');
+
+  // 2. Create Trainer
+  const trainerUser = await prisma.user.upsert({
+    where: { email: 'trainer@tims.com' },
+    update: {},
+    create: {
+      email: 'trainer@tims.com',
+      password,
+      role: 'TRAINER',
+      name: 'John Trainer',
+      phone: '+91-8888888888',
+    },
+  });
+
+  const trainer = await prisma.trainer.upsert({
+    where: { email: 'trainer@tims.com' },
+    update: {},
+    create: {
+      trainerId: 'TRN-001',
+      fullName: 'John Trainer',
+      email: 'trainer@tims.com',
+      phone: '+91-8888888888',
+      specialization: 'Full Stack Web Development',
+      experience: 5,
+      userId: trainerUser.id,
+    },
+  });
+
+  console.log('✅ Trainer created: trainer@tims.com / password123');
+
+  // 3. Create Course
+  const course = await prisma.course.upsert({
+    where: { code: 'FSD-2024' },
+    update: {},
+    create: {
+      name: 'Full Stack Web Development',
+      code: 'FSD-2024',
+      description: 'Complete full stack development course (MERN stack)',
+      duration: '6 Months',
+      durationWeeks: 24,
+      price: 25000,
+    },
+  });
+
+  console.log('✅ Course created');
+
+  // 4. Create Batch
+  const batch = await prisma.batch.upsert({
+    where: { batchCode: 'FSD-2024-01' },
+    update: {},
+    create: {
+      batchCode: 'FSD-2024-01',
+      courseId: course.id,
+      trainerId: trainer.id,
+      startDate: new Date('2024-01-01'),
+      endDate: new Date('2024-06-30'),
+      maxStudents: 30,
+      currentStudents: 0,
+      daysOfWeek: 'Mon,Wed,Fri',
+      timing: '9:00 AM - 12:00 PM',
+    },
+  });
+
+  console.log('✅ Batch created');
+
+  // 5. Create Student
+  const studentUser = await prisma.user.upsert({
+    where: { email: 'student@tims.com' },
+    update: {},
+    create: {
+      email: 'student@tims.com',
+      password,
+      role: 'STUDENT',
+      name: 'Jane Student',
+      phone: '+91-7777777777',
+    },
+  });
+
+  const student = await prisma.student.upsert({
+    where: { email: 'student@tims.com' },
+    update: {},
+    create: {
+      studentId: 'STD-001',
+      fullName: 'Jane Student',
+      email: 'student@tims.com',
+      phone: '+91-7777777777',
+      college: 'ABC College of Engineering',
+      course: 'Full Stack Web Development',
+      batch: 'FSD-2024-01',
+      joiningDate: new Date('2024-01-01'),
+      userId: studentUser.id,
+    },
+  });
+
+  console.log('✅ Student created: student@tims.com / password123');
+
+  // 6. Create Enrollment
+  await prisma.enrollment.upsert({
+    where: { studentId_courseId_batchId: { studentId: student.id, courseId: course.id, batchId: batch.id } },
+    update: {},
+    create: {
+      studentId: student.id,
+      courseId: course.id,
+      batchId: batch.id,
+      trainerId: trainer.id,
+    },
+  });
+
+  console.log('✅ Enrollment created');
+
+  console.log('\n🎉 Database seeded successfully!');
+  console.log('\n--- Login Credentials ---');
+  console.log('Admin: admin@tims.com / password123');
+  console.log('Trainer: trainer@tims.com / password123');
+  console.log('Student: student@tims.com / password123');
+}
+
+main()
+  .catch((e) => {
+    console.error('Error during seeding:', e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
