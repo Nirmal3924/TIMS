@@ -1,52 +1,27 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FcGoogle } from "react-icons/fc";
-import { FaApple, FaEye, FaEyeSlash } from "react-icons/fa";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
+import { motion } from "framer-motion";
 import api, { setAuthToken } from "../../../services/api";
-
-const slides = [
-  {
-    image: "https://images.unsplash.com/photo-1681164315051-add1906a9b07?q=80&w=1139&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-    heading: "Expert Curated Courses",
-    subtext: "Learn from the best instructors handpicked for quality and excellence"
-  },
-  {
-    image: "https://images.unsplash.com/photo-1661555144338-093c85f8c588?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-    heading: "Track Your Progress",
-    subtext: "Stay on top of your learning journey with real-time progress tracking"
-  },
-  {
-    image: "https://images.unsplash.com/photo-1756885427018-86c8c5969c5b?q=80&w=1111&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-    heading: "Earn Certificates",
-    subtext: "Get recognized for your skills with industry-accepted certificates"
-  }
-];
+import PremiumBackground from "../../../components/PremiumBackground";
 
 const Signup = () => {
-  const [currentImgIndex, setCurrentImgIndex] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState("STUDENT");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [agreed, setAgreed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const router = useRouter();
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentImgIndex((prev) => (prev + 1) % slides.length);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, []);
 
   const handleSignup = async (e) => {
     e.preventDefault();
@@ -65,12 +40,6 @@ const Signup = () => {
       return;
     }
 
-    if (!agreed) {
-      setError("You must agree to the Terms & Conditions");
-      setLoading(false);
-      return;
-    }
-
     try {
       const response = await api.post("/auth/register", {
         name,
@@ -82,8 +51,8 @@ const Signup = () => {
 
       if (response.data?.token) {
         setAuthToken(response.data.token, response.data.user?.role);
-        const role = response.data?.user?.role?.toLowerCase() || "student";
-        router.replace(`/${role}`);
+        const userRole = response.data?.user?.role?.toLowerCase() || "student";
+        router.replace(`/${userRole}`);
       }
     } catch (err) {
       setError(
@@ -95,210 +64,155 @@ const Signup = () => {
   };
 
   return (
-    <div className="w-screen h-screen overflow-hidden flex">
+    <PremiumBackground>
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full bg-white/70 backdrop-blur-xl border border-white/20 rounded-[24px] shadow-2xl p-6 sm:px-8 sm:py-6 relative"
+      >
+        <div className="mb-5 text-center relative z-10">
+          <Link href="/" className="inline-block mb-3 group cursor-pointer">
+            <h1 className="text-xl font-black tracking-tighter text-[#0f172a] group-hover:text-[#3B82F6] transition-colors duration-300">
+              TIMS<span className="text-[#3B82F6]">.</span>
+            </h1>
+          </Link>
+          
+          <h2 className="text-2xl font-bold text-[#0f172a] mb-1.5 tracking-tight">
+            Create Your Account
+          </h2>
+          <p className="text-[#64748b] text-sm font-medium">
+            Already have an account?{" "}
+            <Link href="/auth/login" className="text-[#3B82F6] hover:text-[#2563EB] font-semibold transition-colors cursor-pointer">
+              Log in
+            </Link>
+          </p>
+        </div>
 
-      {/* Left Panel (Form) */}
-      <div className="w-full md:w-1/2 h-screen overflow-y-auto flex flex-col justify-center px-8 md:px-16 bg-[#fff5f5]">
-        <div className="max-w-md mx-auto w-full py-8">
+        {error && (
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="mb-4 p-3 rounded-xl bg-red-50/80 backdrop-blur-sm border border-red-100 text-red-600 text-xs text-center font-medium shadow-sm relative z-10"
+          >
+            {error}
+          </motion.div>
+        )}
 
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold text-[#111111] mb-2 tracking-wide" style={{ fontFamily: "'Syne', 'Plus Jakarta Sans', sans-serif" }}>
-              Create an account
-            </h2>
-            <div className="h-[2px] w-10 bg-brand mb-4"></div>
-            <p className="text-[#555555]">
-              Already have an account?{" "}
-              <Link href="/auth/login" className="text-brand hover:underline focus:outline-none font-medium cursor-pointer">
-                Log in
-              </Link>
-            </p>
-          </div>
-
-          {error && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm text-center">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSignup} className="space-y-4">
-            <div>
+        <form onSubmit={handleSignup} className="space-y-3.5 relative z-10">
+          <div className="flex gap-3">
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Full Name</label>
               <input
                 type="text"
-                placeholder="Full Name"
+                placeholder="John Doe"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+                className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
               />
             </div>
 
-            <div>
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Email address</label>
               <input
                 type="email"
-                placeholder="Email address"
+                placeholder="name@company.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+                className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
               />
             </div>
-            
-            <div>
+          </div>
+
+          <div className="flex gap-3">
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Phone</label>
               <input
                 type="text"
-                placeholder="Phone number"
+                placeholder="1234567890"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
+                className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
               />
             </div>
             
-            <div>
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Role</label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all"
+                className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all font-medium hover:bg-white/90 text-sm"
               >
                 <option value="STUDENT">Student</option>
                 <option value="TRAINER">Trainer</option>
                 <option value="ADMIN">Admin</option>
               </select>
             </div>
-
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 pr-12 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#111111] transition-colors focus:outline-none cursor-pointer"
-              >
-                {showPassword ? <FaEyeSlash size={20} /> : <FaEye size={20} />}
-              </button>
-            </div>
-            
-            <div className="relative">
-              <input
-                type={showConfirmPassword ? 'text' : 'password'}
-                placeholder="Confirm Password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full bg-[#f5f5f5] text-[#111111] px-4 py-3.5 pr-12 border-b-2 border-gray-200 focus:border-brand focus:ring-0 outline-none transition-all placeholder:text-[#9ca3af]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#111111] transition-colors focus:outline-none cursor-pointer"
-              >
-                {showConfirmPassword ? <FaEyeSlash size={20} /> : <FaEye size={20} />}
-              </button>
-            </div>
-
-            <div className="pt-1">
-              <label className="flex items-start gap-3 cursor-pointer group">
-                <div className="relative flex items-center justify-center mt-0.5">
-                  <input
-                    type="checkbox"
-                    checked={agreed}
-                    onChange={(e) => setAgreed(e.target.checked)}
-                    className="peer appearance-none w-5 h-5 border-2 border-[#e0e0e0] rounded bg-white checked:bg-brand checked:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none transition-all cursor-pointer"
-                  />
-                  <svg className="absolute w-3 h-3 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M1 5L4.5 8.5L13 1" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </div>
-                <span className="text-sm text-[#555555] group-hover:text-[#111111] transition-colors">
-                  I agree to the <a href="#" className="text-brand hover:underline">Terms & Conditions</a>
-                </span>
-              </label>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-brand text-white font-semibold py-3.5 rounded-xl hover:bg-[#e02e26] transition-all shadow-[0_4px_20px_rgba(252,54,45,0.4)] hover:shadow-[0_6px_25px_rgba(252,54,45,0.6)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white focus:ring-brand active:scale-[0.98] cursor-pointer mt-4 disabled:opacity-50"
-            >
-              {loading ? 'Registering...' : 'Continue'}
-            </button>
-          </form>
-
-          <div className="my-8 flex items-center gap-4">
-            <div className="flex-1 h-px bg-[#e0e0e0]"></div>
-            <span className="text-sm text-[#9ca3af] whitespace-nowrap">Or register with</span>
-            <div className="flex-1 h-px bg-[#e0e0e0]"></div>
           </div>
 
-          <div className="flex gap-4">
-            <button type="button" className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-[#111111] py-3.5 rounded-xl border border-[#e0e0e0] transition-colors focus:outline-none focus:border-brand cursor-pointer">
-              <FcGoogle size={20} />
-              <span className="font-medium text-sm">Google</span>
-            </button>
-            <button type="button" className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-[#111111] py-3.5 rounded-xl border border-[#e0e0e0] transition-colors focus:outline-none focus:border-brand cursor-pointer">
-              <FaApple size={20} />
-              <span className="font-medium text-sm">Apple</span>
-            </button>
-          </div>
-
-        </div>
-      </div>
-
-      {/* Right Panel (Image) */}
-      <div className="hidden md:flex w-1/2 h-screen relative overflow-hidden flex-col justify-between">
-        {/* Background Images with Fade */}
-        {slides.map((slide, index) => (
-          <div
-            key={index}
-            className={`absolute inset-0 transition-opacity duration-700 ${index === currentImgIndex ? 'opacity-100' : 'opacity-0'}`}
-            style={{ backgroundImage: `url('${slide.image}')`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-          ></div>
-        ))}
-
-        <div className="absolute inset-0 bg-black/30 z-0" />
-
-        <div className="relative z-10 flex justify-between items-center w-full p-10">
-          <h1 className="text-3xl font-black text-white tracking-tighter">
-            AMU<span className="text-brand">.</span>
-          </h1>
-          <Link href="/" className="px-5 py-2.5 bg-white/80 hover:bg-white backdrop-blur-md text-[#111111] text-sm font-medium rounded-full transition-colors border border-[#e0e0e0] cursor-pointer">
-            Back to website &rarr;
-          </Link>
-        </div>
-
-        <div className="relative z-10 mt-auto pb-8 p-10">
-          <div className="relative h-24 mb-6">
-            {slides.map((slide, index) => (
-              <div
-                key={index}
-                className={`absolute bottom-0 left-0 transition-opacity duration-700 ${index === currentImgIndex ? 'opacity-100' : 'opacity-0'}`}
-              >
-                <h2 className="text-3xl font-bold text-white tracking-wide" style={{ fontFamily: "'Syne', 'Plus Jakarta Sans', sans-serif" }}>
-                  {slide.heading}
-                </h2>
-                <p className="text-white/80 text-sm mt-2 max-w-sm">
-                  {slide.subtext}
-                </p>
+          <div className="flex gap-3">
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Password</label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 pr-10 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#64748b] transition-colors focus:outline-none cursor-pointer"
+                >
+                  {showPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
+                </button>
               </div>
-            ))}
+            </div>
+
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Confirm Password</label>
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 pr-10 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#64748b] transition-colors focus:outline-none cursor-pointer"
+                >
+                  {showConfirmPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* Carousel Indicators */}
-          <div className="flex gap-2 items-center">
-            {slides.map((_, index) => (
-              <button
-                type="button"
-                key={index}
-                onClick={() => setCurrentImgIndex(index)}
-                className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer focus:outline-none ${index === currentImgIndex ? 'w-8 bg-brand' : 'w-2 bg-white/30'}`}
-              ></button>
-            ))}
-          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-[#0f172a] text-white font-semibold py-3 rounded-lg hover:bg-[#1e293b] transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-[#0f172a]/20 active:scale-[0.98] cursor-pointer mt-2 disabled:opacity-70 disabled:hover:translate-y-0 disabled:active:scale-100 text-sm"
+          >
+            {loading ? 'Creating account...' : 'Create account'}
+          </button>
+        </form>
+
+        <div className="my-5 flex items-center gap-4 relative z-10">
+          <div className="flex-1 h-px bg-gradient-to-r from-transparent to-gray-200"></div>
+          <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Or continue with</span>
+          <div className="flex-1 h-px bg-gradient-to-l from-transparent to-gray-200"></div>
         </div>
-      </div>
 
-    </div>
+        <button type="button" className="relative z-10 w-full flex items-center justify-center gap-2.5 bg-white hover:bg-[#f8fafc] text-[#0f172a] py-3 rounded-lg border border-gray-200 transition-all focus:outline-none focus:ring-4 focus:ring-gray-100 hover:shadow-sm cursor-pointer font-semibold text-sm">
+          <FcGoogle size={20} />
+          <span>Sign up with Google</span>
+        </button>
+      </motion.div>
+    </PremiumBackground>
   );
 };
 
