@@ -12,6 +12,8 @@ import {
   Menu,
   X,
   Search,
+  Sun,
+  Moon,
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import Button from "./Button";
@@ -21,6 +23,25 @@ const Navbar = () => {
   const { user, role, isAuthenticated, logout } = useAuthStore();
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      setIsDarkMode(document.documentElement.classList.contains("dark"));
+    }
+  }, []);
+
+  const toggleDarkMode = () => {
+    const nextDark = !isDarkMode;
+    setIsDarkMode(nextDark);
+    if (typeof window !== "undefined") {
+      if (nextDark) {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+    }
+  };
 
   // Close dropdown when clicking outside
   React.useEffect(() => {
@@ -72,6 +93,17 @@ const Navbar = () => {
 
         {/* Right section: Notifications & User Profile */}
         <div className="flex items-center gap-5">
+          {/* Dark Mode Toggle */}
+          {isAuthenticated && (
+            <button
+              onClick={toggleDarkMode}
+              className="p-2.5 hover:bg-gray-50 rounded-xl transition text-gray-600 hover:text-gray-900"
+              aria-label="Toggle dark mode"
+            >
+              {isDarkMode ? <Sun size={20} className="text-yellow-500" /> : <Moon size={20} />}
+            </button>
+          )}
+
           {/* Notifications Icon with Pink Badge */}
           {isAuthenticated && (
             <button className="p-2.5 hover:bg-gray-50 rounded-xl transition relative group">
@@ -84,7 +116,11 @@ const Navbar = () => {
 
           {/* Profile Dropdown Section */}
           {isAuthenticated && user ? (
-            <div className="relative">
+            <div 
+              className="relative"
+              onMouseEnter={() => setIsProfileDropdownOpen(true)}
+              onMouseLeave={() => setIsProfileDropdownOpen(false)}
+            >
               <button
                 onClick={toggleProfileDropdown}
                 className="flex items-center gap-3 p-1.5 hover:bg-gray-50 rounded-xl transition-all duration-200"

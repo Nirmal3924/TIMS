@@ -21,6 +21,14 @@ import {
   Home,
   HelpCircle,
   Sparkles,
+  User,
+  MessageSquare,
+  Bell,
+  Settings,
+  LogOut,
+  FileText,
+  Headphones,
+  ChevronDown,
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 
@@ -85,9 +93,29 @@ const navigationConfig = {
       icon: LayoutDashboard,
     },
     {
+      name: "My Profile",
+      href: "/trainer/profile",
+      icon: User,
+    },
+    {
+      name: "My Batches",
+      href: "/trainer/batches",
+      icon: GraduationCap,
+    },
+    {
+      name: "My Students",
+      href: "/trainer/students",
+      icon: Users,
+    },
+    {
       name: "Attendance",
       href: "/trainer/attendance",
       icon: Calendar,
+    },
+    {
+      name: "Assignments",
+      href: "/trainer/assignments",
+      icon: ClipboardList,
     },
     {
       name: "Projects",
@@ -95,14 +123,45 @@ const navigationConfig = {
       icon: Star,
     },
     {
-      name: "Batches",
-      href: "/trainer/batches",
-      icon: GraduationCap,
+      name: "Study Material",
+      href: "/trainer/study-material",
+      icon: FileText,
     },
     {
-      name: "Students",
-      href: "/trainer/students",
-      icon: Users,
+      name: "Assessments",
+      href: "/trainer/assessments",
+      icon: FileBarChart,
+    },
+    {
+      name: "Marks & Grades",
+      href: "/trainer/grades",
+      icon: Award,
+    },
+    {
+      name: "Announcements",
+      href: "/trainer/announcements",
+      icon: Bell,
+    },
+    {
+      name: "Messages",
+      href: "/trainer/messages",
+      icon: MessageSquare,
+    },
+    {
+      name: "My Schedule",
+      href: "/trainer/schedule",
+      icon: Calendar,
+    },
+    {
+      name: "Settings",
+      href: "/trainer/settings",
+      icon: Settings,
+    },
+    {
+      name: "Logout",
+      href: "#",
+      icon: LogOut,
+      isLogout: true,
     },
   ],
   STUDENT: [
@@ -112,24 +171,148 @@ const navigationConfig = {
       icon: LayoutDashboard,
     },
     {
-      name: "My Attendance",
+      name: "My Profile",
+      href: "/student/profile",
+      icon: User,
+    },
+    {
+      name: "My Courses",
+      href: "/student/courses",
+      icon: BookOpen,
+    },
+    {
+      name: "My Batch",
+      href: "/student/batch",
+      icon: GraduationCap,
+    },
+    {
+      name: "Attendance",
       href: "/student/attendance",
       icon: Calendar,
     },
     {
-      name: "My Projects",
-      href: "/student/projects",
+      name: "Assignments",
+      href: "/student/assignments",
       icon: ClipboardList,
     },
     {
-      name: "My Fees",
+      name: "Projects",
+      href: "/student/projects",
+      icon: Sparkles,
+    },
+    {
+      name: "Study Material",
+      href: "/student/study-material",
+      icon: FileText,
+    },
+    {
+      name: "Assessments",
+      href: "/student/assessments",
+      icon: FileBarChart,
+    },
+    {
+      name: "Fees & Payments",
       href: "/student/fees",
       icon: IndianRupee,
     },
     {
-      name: "My Certificates",
+      name: "Certificates",
       href: "/student/certificates",
       icon: Award,
+    },
+    {
+      name: "Notifications",
+      href: "/student/notifications",
+      icon: Bell,
+    },
+    {
+      name: "Messages",
+      href: "/student/messages",
+      icon: MessageSquare,
+    },
+    {
+      name: "My Schedule",
+      href: "/student/schedule",
+      icon: Calendar,
+    },
+    {
+      name: "Settings",
+      href: "/student/settings",
+      icon: Settings,
+    },
+    {
+      name: "Logout",
+      href: "#",
+      icon: LogOut,
+      isLogout: true,
+    },
+  ],
+  HR: [
+    {
+      name: "Dashboard",
+      href: "/hr",
+      icon: LayoutDashboard,
+    },
+    {
+      name: "Student Enrollments",
+      href: "/hr/enrollments",
+      icon: UserCheck,
+    },
+    {
+      name: "Student Management",
+      href: "/hr/students",
+      icon: Users,
+    },
+    {
+      name: "Course Allocation",
+      href: "/hr/courses",
+      icon: BookOpen,
+    },
+    {
+      name: "Batch Allocation",
+      href: "/hr/batches",
+      icon: GraduationCap,
+    },
+    {
+      name: "Document Verification",
+      href: "/hr/documents",
+      icon: ClipboardList,
+    },
+    {
+      name: "Fee Collection",
+      href: "/hr/fees",
+      icon: IndianRupee,
+    },
+    {
+      name: "Communication",
+      href: "/hr/communication",
+      icon: MessageSquare,
+    },
+    {
+      name: "ID Card Management",
+      href: "/hr/id-cards",
+      icon: User,
+    },
+    {
+      name: "Leave Requests",
+      href: "/hr/leaves",
+      icon: Calendar,
+    },
+    {
+      name: "Reports",
+      href: "/hr/reports",
+      icon: FileBarChart,
+    },
+    {
+      name: "Settings",
+      href: "/hr/settings",
+      icon: Settings,
+    },
+    {
+      name: "Logout",
+      href: "#",
+      icon: LogOut,
+      isLogout: true,
     },
   ],
 };
@@ -137,9 +320,23 @@ const navigationConfig = {
 const Sidebar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const pathname = usePathname();
   const role = useAuthStore((state) => state.role);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const logout = useAuthStore((state) => state.logout);
+  const user = useAuthStore((state) => state.user);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      const container = document.getElementById("sidebar-profile-card-container");
+      if (container && !container.contains(e.target)) {
+        setIsProfileDropdownOpen(false);
+      }
+    };
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, []);
 
   // Check if screen is mobile size
   useEffect(() => {
@@ -230,7 +427,14 @@ const Sidebar = () => {
                     <li key={`nav-${index}`}>
                       <Link
                         href={item.href}
-                        onClick={closeSidebar}
+                        onClick={(e) => {
+                          if (item.isLogout) {
+                            e.preventDefault();
+                            logout();
+                          } else {
+                            closeSidebar();
+                          }
+                        }}
                         className={`flex items-center p-3 rounded-xl transition-all duration-200 group font-semibold text-sm
                           ${
                             isActive
@@ -258,49 +462,183 @@ const Sidebar = () => {
             </nav>
           </div>
 
-          {/* Sidebar Footer (Upgrade & Support) */}
-          <div className="p-4 space-y-4 border-t border-gray-50">
-            {/* Upgrade Card */}
-            {isOpen && (
-              <div className="p-4 bg-gradient-to-br from-pink-50/70 to-purple-50/60 border border-pink-100/30 rounded-2xl relative overflow-hidden group shadow-sm">
-                <div className="space-y-2 relative z-10">
-                  <h4 className="text-xs font-black text-gray-950">
-                    Upgrade To Pro
-                  </h4>
-                  <p className="text-[10px] text-gray-500 leading-normal font-semibold">
-                    Unlock advanced features and analytics.
-                  </p>
-                  <button className="w-full py-1.5 px-3 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white rounded-xl text-[10px] font-extrabold shadow-sm transition">
-                    Upgrade Now
-                  </button>
+          {/* Sidebar Footer */}
+          <div className="p-4 space-y-3.5 border-t border-gray-50 bg-white">
+            {/* Need Help? Card */}
+            {isOpen ? (
+              <a
+                href="#"
+                className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md hover:border-pink-100 transition duration-200"
+              >
+                <div className="p-2.5 bg-pink-50 rounded-xl text-pink-500 flex items-center justify-center">
+                  <Headphones size={20} className="stroke-[2.5]" />
                 </div>
-                {/* Background decorative circles */}
-                <div className="absolute -right-6 -bottom-6 w-20 h-20 rounded-full bg-pink-200/20 group-hover:scale-110 transition duration-300" />
-                <div className="absolute -left-6 -top-6 w-16 h-16 rounded-full bg-purple-200/10 group-hover:scale-110 transition duration-300" />
+                <div>
+                  <h4 className="text-xs font-black text-gray-900 leading-tight">
+                    Need Help?
+                  </h4>
+                  <p className="text-[10px] text-gray-400 font-bold mt-0.5 leading-none">
+                    Contact Support
+                  </p>
+                </div>
+              </a>
+            ) : (
+              <div className="flex justify-center">
+                <a
+                  href="#"
+                  className="p-2.5 bg-pink-50 text-pink-500 rounded-xl hover:bg-pink-100 transition"
+                  title="Need Help?"
+                >
+                  <Headphones size={20} className="stroke-[2.5]" />
+                </a>
               </div>
             )}
 
-            {/* Help & Support */}
-            <div className={`flex items-center gap-2.5 ${!isOpen && "md:justify-center"}`}>
-              <div className="p-2 bg-gray-50 rounded-xl text-gray-400">
-                <HelpCircle size={18} />
-              </div>
-              {isOpen && (
-                <div>
-                  <a href="#" className="text-[11px] font-extrabold text-gray-800 hover:underline">
-                    Need Help?
-                  </a>
-                  <p className="text-[9px] text-gray-400 font-semibold leading-none">
-                    Contact Support
-                  </p>
+            {/* Profile Card Container */}
+            <div id="sidebar-profile-card-container" className="relative">
+              {isOpen ? (
+                <div 
+                  onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+                  className="flex items-center justify-between p-2.5 bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md transition duration-200 cursor-pointer relative"
+                >
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={
+                        user?.avatar ||
+                        "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80"
+                      }
+                      alt={user?.fullName || "User"}
+                      className="w-10 h-10 rounded-full object-cover border border-gray-50 shadow-sm"
+                    />
+                    <div className="flex flex-col items-start leading-tight">
+                      <span className="text-xs font-black text-gray-900 truncate max-w-[120px]">
+                        {user?.fullName || user?.name || "Nirmal Kumar"}
+                      </span>
+                      <span className="text-[10px] text-gray-400 font-bold mt-0.5 leading-none">
+                        {role === "ADMIN" ? "Admin" : role === "TRAINER" ? "Trainer" : role === "HR" ? "HR Manager" : "Student"}
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronDown size={14} className="text-gray-400 mr-1" />
+
+                  {/* Dropdown Menu Overlay */}
+                  {isProfileDropdownOpen && (
+                    <div 
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute bottom-full left-0 right-0 mb-2 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-50 animate-in fade-in-50 duration-200"
+                    >
+                      <div className="px-4 py-2 border-b border-gray-50">
+                        <p className="text-xs font-bold text-gray-900 truncate">
+                          {user?.fullName || user?.name || "Nirmal Kumar"}
+                        </p>
+                        <p className="text-[9px] text-gray-400 truncate mt-0.5">
+                          {user?.email || "nirmal@tims.com"}
+                        </p>
+                      </div>
+
+                      <div className="py-1">
+                        <Link
+                          href={role === "ADMIN" ? "/admin/profile" : role === "TRAINER" ? "/trainer/profile" : role === "HR" ? "/hr/profile" : "/student/profile"}
+                          className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition"
+                          onClick={() => setIsProfileDropdownOpen(false)}
+                        >
+                          <User size={14} className="text-gray-400" />
+                          My Profile
+                        </Link>
+                        <Link
+                          href={role === "ADMIN" ? "/admin/settings" : role === "TRAINER" ? "/trainer/settings" : role === "HR" ? "/hr/settings" : "/student/settings"}
+                          className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition"
+                          onClick={() => setIsProfileDropdownOpen(false)}
+                        >
+                          <Settings size={14} className="text-gray-400" />
+                          Settings
+                        </Link>
+                      </div>
+
+                      <div className="border-t border-gray-50 my-1"></div>
+                      
+                      <button
+                        onClick={() => {
+                          setIsProfileDropdownOpen(false);
+                          logout();
+                        }}
+                        className="w-full flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/50 transition text-left"
+                      >
+                        <LogOut size={14} className="text-rose-400" />
+                        Logout
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div 
+                  className="flex justify-center relative cursor-pointer"
+                  onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+                >
+                  <img
+                    src={
+                      user?.avatar ||
+                      "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80"
+                    }
+                    alt={user?.fullName || "User"}
+                    className="w-9 h-9 rounded-full object-cover border border-gray-50 shadow-sm"
+                    title={user?.fullName || "User"}
+                  />
+
+                  {isProfileDropdownOpen && (
+                    <div 
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute bottom-full left-10 w-48 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-50 animate-in fade-in-50 duration-200"
+                    >
+                      <div className="px-4 py-2 border-b border-gray-50">
+                        <p className="text-xs font-bold text-gray-900 truncate">
+                          {user?.fullName || user?.name || "Nirmal Kumar"}
+                        </p>
+                      </div>
+
+                      <div className="py-1">
+                        <Link
+                          href={role === "ADMIN" ? "/admin/profile" : role === "TRAINER" ? "/trainer/profile" : role === "HR" ? "/hr/profile" : "/student/profile"}
+                          className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition"
+                          onClick={() => setIsProfileDropdownOpen(false)}
+                        >
+                          <User size={14} className="text-gray-400" />
+                          Profile
+                        </Link>
+                        <Link
+                          href={role === "ADMIN" ? "/admin/settings" : role === "TRAINER" ? "/trainer/settings" : role === "HR" ? "/hr/settings" : "/student/settings"}
+                          className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition"
+                          onClick={() => setIsProfileDropdownOpen(false)}
+                        >
+                          <Settings size={14} className="text-gray-400" />
+                          Settings
+                        </Link>
+                      </div>
+
+                      <div className="border-t border-gray-50 my-1"></div>
+
+                      <button
+                        onClick={() => {
+                          setIsProfileDropdownOpen(false);
+                          logout();
+                        }}
+                        className="w-full flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/50 transition text-left"
+                      >
+                        <LogOut size={14} className="text-rose-400" />
+                        Logout
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
             {/* Copyright Label */}
-            <p className={`text-[10px] text-gray-400 font-semibold ${!isOpen && "md:hidden"}`}>
-              © 2025 TIMS {role && `| ${role.charAt(0).toUpperCase() + role.slice(1).toLowerCase()}`}
-            </p>
+            {isOpen && (
+              <p className="text-[9px] text-gray-400 font-bold text-center mt-1">
+                © 2026 TIMS
+              </p>
+            )}
           </div>
         </div>
       </aside>

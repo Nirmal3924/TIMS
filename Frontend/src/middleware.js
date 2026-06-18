@@ -12,15 +12,16 @@ const LEGACY_TOKEN_COOKIE = "token";
 
 const LOGIN_PATH = "/auth/login";
 
-const VALID_ROLES = ["ADMIN", "TRAINER", "STUDENT"];
+const VALID_ROLES = ["ADMIN", "TRAINER", "STUDENT", "HR"];
 
 const ROLE_HOME = {
   ADMIN: "/admin",
   TRAINER: "/trainer",
   STUDENT: "/student",
+  HR: "/hr",
 };
 
-const PROTECTED_PREFIXES = ["/admin", "/trainer", "/student"];
+const PROTECTED_PREFIXES = ["/admin", "/trainer", "/student", "/hr"];
 
 const PUBLIC_AUTH_PREFIX = "/auth";
 
@@ -180,5 +181,5 @@ export function middleware(request) {
 // ============================================
 
 export const config = {
-  matcher: ["/", "/admin/:path*", "/trainer/:path*", "/student/:path*"],
+  matcher: ["/", "/admin/:path*", "/trainer/:path*", "/student/:path*", "/hr/:path*"],
 };
