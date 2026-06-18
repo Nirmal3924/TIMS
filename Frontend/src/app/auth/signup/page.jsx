@@ -33,7 +33,7 @@ const Signup = () => {
       setLoading(false);
       return;
     }
-    
+
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       setLoading(false);
@@ -77,7 +77,7 @@ const Signup = () => {
               TIMS<span className="text-[#3B82F6]">.</span>
             </h1>
           </Link>
-          
+
           <h2 className="text-2xl font-bold text-[#0f172a] mb-1.5 tracking-tight">
             Create Your Account
           </h2>
@@ -90,7 +90,7 @@ const Signup = () => {
         </div>
 
         {error && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             className="mb-4 p-3 rounded-xl bg-red-50/80 backdrop-blur-sm border border-red-100 text-red-600 text-xs text-center font-medium shadow-sm relative z-10"
@@ -135,7 +135,7 @@ const Signup = () => {
                 className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
               />
             </div>
-            
+
             <div className="space-y-1 w-1/2">
               <label className="text-xs font-semibold text-[#0f172a]">Role</label>
               <select
