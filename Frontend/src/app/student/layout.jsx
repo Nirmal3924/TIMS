@@ -1,7 +1,21 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import Sidebar from "@/components/common/Sidebar";
 import Navbar from "@/components/common/Navbar";
 
 export default function StudentLayout({ children }) {
+  const pathname = usePathname();
+  const isPortal = pathname === "/student" || pathname === "/student/";
+
+  if (isPortal) {
+    return (
+      <div className="min-h-screen bg-slate-50/50">
+        <main className="w-full">{children}</main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Sidebar />
@@ -12,3 +26,4 @@ export default function StudentLayout({ children }) {
     </div>
   );
 }
+

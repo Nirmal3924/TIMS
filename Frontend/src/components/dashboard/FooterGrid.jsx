@@ -15,7 +15,7 @@ import {
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
-export default function FooterGrid({ mounted }) {
+export default function FooterGrid({ mounted, onCreateCourse, onCreateBatch }) {
   // System Live Active Users Sparkline Options
   const activeUsersSparkOptions = {
     chart: {
@@ -64,11 +64,13 @@ export default function FooterGrid({ mounted }) {
               label: "Create Course",
               icon: <BookOpen size={18} className="text-emerald-500" />,
               bg: "bg-emerald-50/80 hover:bg-emerald-100/60",
+              onClick: onCreateCourse,
             },
             {
               label: "Create Batch",
               icon: <Plus size={18} className="text-purple-500" />,
               bg: "bg-purple-50/80 hover:bg-purple-100/60",
+              onClick: onCreateBatch,
             },
             {
               label: "Upload Material",
@@ -83,6 +85,7 @@ export default function FooterGrid({ mounted }) {
           ].map((action, index) => (
             <button
               key={index}
+              onClick={action.onClick}
               className={`flex flex-col items-center justify-center p-3.5 rounded-xl border border-gray-100/60 shadow-sm transition-all duration-300 hover:scale-[1.03] group ${action.bg}`}
             >
               <div className="p-2 bg-white rounded-lg shadow-sm border border-gray-100/40 mb-2 group-hover:scale-110 transition duration-300">
