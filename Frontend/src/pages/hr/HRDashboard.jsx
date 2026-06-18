@@ -1,3 +1,24 @@
+import React, { useState, useEffect } from "react";
+import {
+  CheckCircle2,
+  X,
+  Sparkles,
+  Search,
+  Plus,
+  Clock,
+  FileText,
+  IndianRupee,
+  UserCheck,
+  ArrowUpRight,
+  GraduationCap,
+  Users,
+  ShieldCheck,
+  Mail,
+  Send,
+  Phone,
+  AlertCircle,
+  Volume2
+} from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import useStudentStore from "@/store/studentStore";
 import useBatchStore from "@/store/batchStore";
