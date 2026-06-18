@@ -96,6 +96,15 @@ api.interceptors.response.use(
         });
 
       case 401:
+        // Check if the request was to the login endpoint
+        if (error.config?.url?.includes('/auth/login')) {
+          console.error("❌ [401] Unauthorized (Login):", data?.message || "Invalid credentials");
+          return Promise.reject({
+            message: data?.message || "Invalid email or password",
+            type: "LOGIN_ERROR",
+          });
+        }
+
         // Unauthorized - Token expired or invalid
         console.error("❌ [401] Unauthorized:", "Session expired");
         // Clear token and redirect to login

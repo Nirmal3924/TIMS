@@ -1,150 +1,118 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Eye,
-  EyeOff,
-  GraduationCap,
-  Loader2,
-  Lock,
-  Mail,
-  ShieldCheck,
-  User,
-  Phone,
-} from "lucide-react";
-import useAuthStore from "@/store/authStore";
+import { useRouter } from "next/navigation";
+import { FcGoogle } from "react-icons/fc";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
+import { motion } from "framer-motion";
+import api, { setAuthToken } from "../../../services/api";
+import PremiumBackground from "../../../components/PremiumBackground";
 
-function SignupFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950">
-      <Loader2 className="animate-spin text-primary-500" size={36} />
-    </div>
-  );
-}
-
-function SignupForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const signupUser = useAuthStore((s) => s.signupUser);
-  const hydrateFromStorage = useAuthStore((s) => s.hydrateFromStorage);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const isSubmitting = useAuthStore((s) => s.isSubmitting);
-  const error = useAuthStore((s) => s.error);
-  const lastMessage = useAuthStore((s) => s.lastMessage);
-  const clearError = useAuthStore((s) => s.clearError);
-  const getHomePath = useAuthStore((s) => s.getHomePath);
-
+const Signup = () => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [role, setRole] = useState("STUDENT");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState("STUDENT");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [localError, setLocalError] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const redirectParam = searchParams.get("redirect");
+  const router = useRouter();
 
-  useEffect(() => {
-    hydrateFromStorage();
-  }, [hydrateFromStorage]);
+  const handleSignup = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      router.replace(redirectParam || getHomePath());
+    if (!name.trim() || !email.trim() || !password || !phone.trim() || !confirmPassword) {
+      setError("All fields are required");
+      setLoading(false);
+      return;
     }
-  }, [isAuthenticated, redirectParam, getHomePath, router]);
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    clearError();
-    setLocalError("");
-
+    
     if (password !== confirmPassword) {
-      setLocalError("Passwords do not match");
+      setError("Passwords do not match");
+      setLoading(false);
       return;
     }
 
     try {
-      const result = await signupUser({ name, email, phone, password, role });
+      const response = await api.post("/auth/register", {
+        name,
+        email,
+        phone,
+        password,
+        role,
+      });
 
-      router.replace(redirectParam || result.redirectTo || getHomePath());
-    } catch {
-      // Error surfaced via auth store
+      if (response.data?.token) {
+        setAuthToken(response.data.token, response.data.user?.role);
+        const userRole = response.data?.user?.role?.toLowerCase() || "student";
+        router.replace(`/${userRole}`);
+      }
+    } catch (err) {
+      setError(
+        err.message || "An error occurred during signup."
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-950">
-      <div className="grid min-h-screen lg:grid-cols-2">
-        {/* Brand panel */}
-        <div className="relative hidden overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(129,140,248,0.22),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(16,185,129,0.12),transparent_40%)]" />
-
-          <div className="relative">
-            <div className="inline-flex items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500 text-white shadow-lg shadow-indigo-500/30">
-                <GraduationCap size={24} />
-              </div>
-              <div>
-                <p className="text-lg font-bold text-white">TIMS</p>
-                <p className="text-xs text-slate-300">
-                  Training & Internship Management
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative space-y-6">
-            <h1 className="max-w-md text-4xl font-bold leading-tight text-white">
-              Join TIMS and start your learning journey.
+    <PremiumBackground>
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full bg-white/70 backdrop-blur-xl border border-white/20 rounded-[24px] shadow-2xl p-6 sm:px-8 sm:py-6 relative"
+      >
+        <div className="mb-5 text-center relative z-10">
+          <Link href="/" className="inline-block mb-3 group cursor-pointer">
+            <h1 className="text-xl font-black tracking-tighter text-[#0f172a] group-hover:text-[#3B82F6] transition-colors duration-300">
+              TIMS<span className="text-[#3B82F6]">.</span>
             </h1>
-            <p className="max-w-lg text-sm leading-7 text-slate-300">
-              Create your account to access courses, batches, and personalized
-              training resources.
-            </p>
-
-            <div className="flex flex-wrap gap-3">
-              {[
-                "Role-based access",
-                "JWT secured sessions",
-                "Live analytics",
-              ].map((item) => (
-                <span
-                  key={item}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-medium text-slate-200"
-                >
-                  <ShieldCheck size={14} className="text-emerald-300" />
-                  {item}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <p className="relative text-xs text-slate-500">
-            © {new Date().getFullYear()} TIMS. All rights reserved.
+          </Link>
+          
+          <h2 className="text-2xl font-bold text-[#0f172a] mb-1.5 tracking-tight">
+            Create Your Account
+          </h2>
+          <p className="text-[#64748b] text-sm font-medium">
+            Already have an account?{" "}
+            <Link href="/auth/login" className="text-[#3B82F6] hover:text-[#2563EB] font-semibold transition-colors cursor-pointer">
+              Log in
+            </Link>
           </p>
         </div>
 
-        {/* Signup form */}
-        <div className="flex items-center justify-center px-6 py-12 sm:px-10">
-          <div className="w-full max-w-md">
-            <div className="mb-8 lg:hidden">
-              <div className="inline-flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white">
-                  <GraduationCap size={22} />
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-white">TIMS</p>
-                  <p className="text-xs text-slate-400">Create your account</p>
-                </div>
-              </div>
+        {error && (
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="mb-4 p-3 rounded-xl bg-red-50/80 backdrop-blur-sm border border-red-100 text-red-600 text-xs text-center font-medium shadow-sm relative z-10"
+          >
+            {error}
+          </motion.div>
+        )}
+
+        <form onSubmit={handleSignup} className="space-y-3.5 relative z-10">
+          <div className="flex gap-3">
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Full Name</label>
+              <input
+                type="text"
+                placeholder="John Doe"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
+              />
             </div>
 
+<<<<<<< HEAD
             <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl shadow-black/20 backdrop-blur sm:p-10">
               <div className="mb-8">
                 <h2 className="text-2xl font-bold text-white">
@@ -394,18 +362,110 @@ function SignupForm() {
                   Sign in
                 </Link>
               </p>
+=======
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Email address</label>
+              <input
+                type="email"
+                placeholder="name@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
+              />
+>>>>>>> praveen
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
-export default function SignupPage() {
-  return (
-    <Suspense fallback={<SignupFallback />}>
-      <SignupForm />
-    </Suspense>
+          <div className="flex gap-3">
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Phone</label>
+              <input
+                type="text"
+                placeholder="1234567890"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
+              />
+            </div>
+            
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Role</label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all font-medium hover:bg-white/90 text-sm"
+              >
+                <option value="STUDENT">Student</option>
+                <option value="TRAINER">Trainer</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Password</label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 pr-10 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#64748b] transition-colors focus:outline-none cursor-pointer"
+                >
+                  {showPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1 w-1/2">
+              <label className="text-xs font-semibold text-[#0f172a]">Confirm Password</label>
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full bg-white/60 text-[#0f172a] px-3.5 py-2.5 pr-10 rounded-lg border border-gray-200/80 focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 outline-none transition-all placeholder:text-[#94a3b8] font-medium hover:bg-white/90 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#64748b] transition-colors focus:outline-none cursor-pointer"
+                >
+                  {showConfirmPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-[#0f172a] text-white font-semibold py-3 rounded-lg hover:bg-[#1e293b] transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-[#0f172a]/20 active:scale-[0.98] cursor-pointer mt-2 disabled:opacity-70 disabled:hover:translate-y-0 disabled:active:scale-100 text-sm"
+          >
+            {loading ? 'Creating account...' : 'Create account'}
+          </button>
+        </form>
+
+        <div className="my-5 flex items-center gap-4 relative z-10">
+          <div className="flex-1 h-px bg-gradient-to-r from-transparent to-gray-200"></div>
+          <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Or continue with</span>
+          <div className="flex-1 h-px bg-gradient-to-l from-transparent to-gray-200"></div>
+        </div>
+
+        <button type="button" className="relative z-10 w-full flex items-center justify-center gap-2.5 bg-white hover:bg-[#f8fafc] text-[#0f172a] py-3 rounded-lg border border-gray-200 transition-all focus:outline-none focus:ring-4 focus:ring-gray-100 hover:shadow-sm cursor-pointer font-semibold text-sm">
+          <FcGoogle size={20} />
+          <span>Sign up with Google</span>
+        </button>
+      </motion.div>
+    </PremiumBackground>
   );
-}
+};
+
+export default Signup;
