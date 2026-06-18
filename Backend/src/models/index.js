@@ -1,7 +1,7 @@
 const { Sequelize, DataTypes } = require('sequelize');
 
-// Force using postgres dialect regardless of DATABASE_URL (since we're using Prisma for user data anyway)
-const sequelize = new Sequelize('postgresql://postgres:qwer@localhost:5432/company', {
+// Use environment variable DATABASE_URL for Postgres connection
+const sequelize = new Sequelize(process.env.DATABASE_URL || 'postgresql://postgres:qwer@localhost:5432/company', {
   dialect: 'postgres',
   logging: process.env.NODE_ENV === 'development' ? console.log : false,
   define: {
