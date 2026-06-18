@@ -72,7 +72,12 @@ function SignupForm() {
     try {
       const result = await signupUser({ name, email, phone, password, role });
 
-      router.replace(redirectParam || result.redirectTo || getHomePath());
+      // Check if account is pending approval
+      if (result.raw?.pendingApproval || result.user?.status === "PENDING") {
+        router.replace("/auth/pending-approval");
+      } else {
+        router.replace(redirectParam || result.redirectTo || getHomePath());
+      }
     } catch {
       // Error surfaced via auth store
     }
@@ -266,7 +271,11 @@ function SignupForm() {
                     >
                       <option value="STUDENT">Student</option>
                       <option value="TRAINER">Trainer</option>
+<<<<<<< HEAD
                       <option value="HR">Hr</option>
+=======
+                      <option value="HR">HR Manager</option>
+>>>>>>> nirmal
                       <option value="ADMIN">Admin</option>
                     </select>
                     <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-500">

@@ -19,6 +19,13 @@ enum Role {
   HR        // Explicit role allocation enabled globally
   TRAINER
   STUDENT
+  HR
+}
+
+enum UserStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum AttendanceStatus {
@@ -53,6 +60,7 @@ enum CertificateStatus {
 // ============================================
 
 model User {
+<<<<<<< HEAD
   id         String    @id @default(uuid())
   email      String    @unique
   password   String
@@ -69,6 +77,28 @@ model User {
   trainer    Trainer?
   hrProfile  HrProfile? // Establishes clean 1:1 structural bounds with HR Identity
 
+=======
+  id              String      @id @default(uuid())
+  email           String      @unique
+  password        String
+  role            Role        @default(STUDENT)
+  name            String?
+  phone           String?
+  avatar          String?
+  isActive        Boolean     @default(true)
+  status          UserStatus  @default(APPROVED)
+  isApproved      Boolean     @default(true)
+  approvedBy      String?     @map("approved_by")
+  approvedAt      DateTime?   @map("approved_at")
+  rejectionReason String?     @map("rejection_reason")
+  lastLogin       DateTime?   @map("last_login")
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  student         Student?
+  trainer         Trainer?
+  
+>>>>>>> nirmal
   // Relations
   notifications Notification[]
   

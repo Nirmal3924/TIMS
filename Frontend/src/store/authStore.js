@@ -360,6 +360,8 @@ const useAuthStore = create((set, get) => ({
 
   isStudent: () => get().role === "STUDENT",
 
+  isHR: () => get().role === "HR",
+
   canAccessPath: (pathname = "") => {
     if (!get().isAuthenticated) {
       return false;

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 "use client";
 
 import { useState, useEffect } from "react";
@@ -163,6 +164,18 @@ export default function HRLayout({ children }) {
         <div className={`flex-1 min-w-0 transition-all duration-300 ${isMobile ? "p-4" : "p-8 lg:pl-80 lg:pr-8 lg:py-8"}`}>
           {children}
         </div>
+=======
+import Sidebar from "@/components/common/Sidebar";
+import Navbar from "@/components/common/Navbar";
+
+export default function HRLayout({ children }) {
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Sidebar />
+      <div className="transition-all duration-300 md:ml-20 lg:ml-64">
+        <Navbar />
+        <main className="p-4 md:p-6 lg:p-8">{children}</main>
+>>>>>>> nirmal
       </div>
     </div>
   );

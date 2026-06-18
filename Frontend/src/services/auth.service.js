@@ -74,6 +74,7 @@ export const ROLE_HOME_PATHS = {
   HR: "/hr",
   TRAINER: "/trainer",
   STUDENT: "/student",
+  HR: "/hr",
 };
 
 // ============================================
