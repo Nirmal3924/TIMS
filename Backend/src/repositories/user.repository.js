@@ -1,5 +1,5 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const { getPrisma } = require('../config/db');
+const prisma = getPrisma();
 
 class UserRepository {
   async create(data) {

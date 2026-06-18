@@ -96,6 +96,23 @@ api.interceptors.response.use(
         });
 
       case 401:
+        // Check if the request is to a public auth endpoint
+        const isPublicAuth =
+          error.config?.url &&
+          (error.config.url.includes("/auth/login") ||
+            error.config.url.includes("/auth/register") ||
+            error.config.url.includes("/auth/forgot-password") ||
+            error.config.url.includes("/auth/reset-password"));
+
+        if (isPublicAuth) {
+          console.error("❌ [401] Authentication Failed:", data?.message || "Unauthorized");
+          return Promise.reject({
+            message: data?.message || "Invalid credentials",
+            type: "AUTH_ERROR",
+            data: data,
+          });
+        }
+
         // Unauthorized - Token expired or invalid
         console.error("❌ [401] Unauthorized:", "Session expired");
         // Clear token and redirect to login
@@ -110,7 +127,7 @@ api.interceptors.response.use(
           }
         }
         return Promise.reject({
-          message: "Session expired. Please login again.",
+          message: data?.message || "Session expired. Please login again.",
           type: "AUTH_ERROR",
         });
 
