@@ -71,6 +71,7 @@ export const AUTH_ENDPOINTS = {
 
 export const ROLE_HOME_PATHS = {
   ADMIN: "/admin",
+  HR: "/hr",
   TRAINER: "/trainer",
   STUDENT: "/student",
   HR: "/hr",

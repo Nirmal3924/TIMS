@@ -1,7 +1,7 @@
 const { Sequelize, DataTypes } = require('sequelize');
 
-const databaseUrl = process.env.DATABASE_URL || 'postgresql://postgres:qwer@localhost:5432/company';
-const sequelize = new Sequelize(databaseUrl, {
+// Force using postgres dialect regardless of DATABASE_URL (since we're using Prisma for user data anyway)
+const sequelize = new Sequelize('postgresql://postgres:qwer@localhost:5432/company', {
   dialect: 'postgres',
   logging: process.env.NODE_ENV === 'development' ? console.log : false,
   define: {
@@ -59,6 +59,18 @@ const Trainer = sequelize.define('Trainer', {
   joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
   userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
 }, { tableName: 'trainers' });
+
+const HrProfile = sequelize.define('HrProfile', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  hrId: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'hr_id' },
+  fullName: { type: DataTypes.STRING, allowNull: false, field: 'full_name' },
+  email: { type: DataTypes.STRING, unique: true, allowNull: false },
+  phone: { type: DataTypes.STRING, allowNull: false },
+  department: { type: DataTypes.STRING, defaultValue: 'Talent Operations' },
+  status: { type: DataTypes.STRING, defaultValue: 'Active' },
+  joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
+  userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
+}, { tableName: 'hr_profiles' });
 
 const Course = sequelize.define('Course', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -268,6 +280,9 @@ Student.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 User.hasOne(Trainer, { foreignKey: 'userId', as: 'trainer', onDelete: 'CASCADE' });
 Trainer.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
+User.hasOne(HrProfile, { foreignKey: 'userId', as: 'hrProfile', onDelete: 'CASCADE' });
+HrProfile.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications', onDelete: 'CASCADE' });
 Notification.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
@@ -336,6 +351,7 @@ module.exports = {
   User,
   Student,
   Trainer,
+  HrProfile,
   Course,
   Batch,
   Attendance,

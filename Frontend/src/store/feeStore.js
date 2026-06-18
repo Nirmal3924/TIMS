@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import api from "@/services/api";
 
 // ============================================
 // HELPERS
@@ -530,6 +531,89 @@ const useFeeStore = create((set, get) => ({
   setError: (error) => set({ error }),
   setSubmitError: (submitError) => set({ submitError }),
   clearError: () => set({ error: null, submitError: null }),
+
+  // ============================================
+  // API INTEGRATIONS
+  // ============================================
+
+  fetchFees: async (page = 1) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await api.get(`/fees?page=${page}&limit=${get().pagination.limit}`);
+      const data = response.data?.data || {};
+      get().setFeePageData({
+        fees: data.rows || [],
+        total: data.count || 0,
+        page,
+      });
+    } catch (err) {
+      set({ error: err.message || "Failed to load fee records", isLoading: false });
+    }
+  },
+
+  fetchStats: async () => {
+    try {
+      const response = await api.get("/fees/stats");
+      const stats = response.data?.data || {};
+      get().setStats(stats);
+    } catch (err) {
+      console.error("Failed to load fee statistics", err);
+    }
+  },
+
+  createFee: async (payload) => {
+    set({ isSubmitting: true, submitError: null });
+    try {
+      const response = await api.post("/fees", payload);
+      const newFee = response.data?.data;
+      get().addFee(newFee);
+      set({ isSubmitting: false });
+      return newFee;
+    } catch (err) {
+      set({ submitError: err.message || "Failed to create fee record", isSubmitting: false });
+      throw err;
+    }
+  },
+
+  recordPayment: async (feeId, paymentDraft) => {
+    set({ isSubmitting: true, submitError: null });
+    try {
+      const response = await api.post(`/fees/${feeId}/payment`, paymentDraft);
+      const updatedFee = response.data?.data;
+      get().updateFeeInStore(feeId, updatedFee);
+      set({ isSubmitting: false });
+      return updatedFee;
+    } catch (err) {
+      set({ submitError: err.message || "Failed to record payment", isSubmitting: false });
+      throw err;
+    }
+  },
+
+  updateFee: async (feeId, payload) => {
+    set({ isSubmitting: true, submitError: null });
+    try {
+      const response = await api.put(`/fees/${feeId}`, payload);
+      const updatedFee = response.data?.data;
+      get().updateFeeInStore(feeId, updatedFee);
+      set({ isSubmitting: false });
+      return updatedFee;
+    } catch (err) {
+      set({ submitError: err.message || "Failed to update fee record", isSubmitting: false });
+      throw err;
+    }
+  },
+
+  deleteFee: async (feeId) => {
+    set({ isDeleting: true, error: null });
+    try {
+      await api.delete(`/fees/${feeId}`);
+      get().removeFeeFromStore(feeId);
+      set({ isDeleting: false });
+    } catch (err) {
+      set({ error: err.message || "Failed to delete fee record", isDeleting: false });
+      throw err;
+    }
+  },
 
   reset: () => set(initialState),
 }));

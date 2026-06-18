@@ -11,6 +11,7 @@ const {
 // ROUTE MODULE IMPORTS
 // ============================================
 const authRoutes = require('./auth.routes');
+const adminRoutes = require('./admin.routes');
 const studentRoutes = require('./student.routes');
 // const studentPortalRoutes = require('./studentPortal.routes'); // Not used
 const trainerRoutes = require('./trainer.routes');
@@ -19,6 +20,12 @@ const courseRoutes = require('./course.routes');
 const feeRoutes = require('./fee.routes');
 const attendanceRoutes = require('./attendance.routes');
 const projectRoutes = require('./project.routes');
+<<<<<<< HEAD
+const hrRoutes = require('./hr.routes');
+=======
+const assignmentRoutes = require('./assignment.routes');
+const settingRoutes = require('./setting.routes');
+>>>>>>> nirmal
 // const certificateRoutes = require('./certificate.routes'); // Not implemented yet
 // const reportRoutes = require('./report.routes'); // Not implemented yet
 
@@ -52,6 +59,12 @@ const centralRouteRegistry = [
     label: 'auth',
     module: 'Authentication',
     routes: authRoutes,
+  },
+  {
+    path: '/admin',
+    label: 'admin',
+    module: 'Admin Management',
+    routes: adminRoutes,
   },
   {
     path: '/students',
@@ -94,6 +107,25 @@ const centralRouteRegistry = [
     label: 'projects',
     module: 'Project Management',
     routes: projectRoutes,
+  },
+  {
+<<<<<<< HEAD
+    path: '/hr',
+    label: 'hr',
+    module: 'HR Controller',
+    routes: hrRoutes,
+=======
+    path: '/assignments',
+    label: 'assignments',
+    module: 'Assignment Management',
+    routes: assignmentRoutes,
+  },
+  {
+    path: '/settings',
+    label: 'settings',
+    module: 'System Settings',
+    routes: settingRoutes,
+>>>>>>> nirmal
   },
   // {
   //   path: '/certificates',

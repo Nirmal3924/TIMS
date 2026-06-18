@@ -1,3 +1,4 @@
+const bcrypt = require('bcryptjs');
 const authService = require('../services/auth.service');
 const userRepository = require('../repositories/user.repository');
 
@@ -131,9 +132,44 @@ exports.refreshToken = async (req, res) => {
 };
 
 exports.changePassword = async (req, res) => {
-  res.status(501).json({
-    success: false,
-    message: 'Change password not implemented yet',
-    type: 'NOT_IMPLEMENTED',
-  });
+  try {
+    const { currentPassword, newPassword } = req.body;
+    
+    // Fetch user with password field
+    const user = await userRepository.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+        type: 'USER_NOT_FOUND',
+      });
+    }
+
+    // Verify current password
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        message: 'Incorrect current password',
+        type: 'INCORRECT_PASSWORD',
+      });
+    }
+
+    // Hash and save new password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+    
+    await userRepository.update(req.user.id, { password: hashedPassword });
+
+    res.status(200).json({
+      success: true,
+      message: 'Password updated successfully',
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Password update failed',
+      type: 'CHANGE_PASSWORD_ERROR',
+    });
+  }
 };
