@@ -38,7 +38,7 @@ const passwordField = Joi.string().min(8).max(128).required().messages({
 });
 
 const roleField = Joi.string()
-  .valid('ADMIN', 'TRAINER', 'STUDENT', 'admin', 'trainer', 'student')
+  .valid('ADMIN', 'TRAINER', 'STUDENT', 'HR', 'admin', 'trainer', 'student', 'hr')
   .insensitive()
   .default('STUDENT');
 
