@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { FcGoogle } from "react-icons/fc";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { motion } from "framer-motion";
-import api, { setAuthToken } from "../../../services/api";
+import authService from "../../../services/auth.service";
+import useAuthStore from "../../../store/authStore";
 import PremiumBackground from "../../../components/PremiumBackground";
 
 const Signup = () => {
@@ -20,46 +21,38 @@ const Signup = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
+  
   const router = useRouter();
+  const signupUser = useAuthStore((state) => state.signup);
+  const clearError = useAuthStore((state) => state.clearError);
 
-  const handleSignup = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    clearError();
     setError("");
 
     if (!name.trim() || !email.trim() || !password || !phone.trim() || !confirmPassword) {
       setError("All fields are required");
-      setLoading(false);
       return;
     }
 
     if (password !== confirmPassword) {
       setError("Passwords do not match");
-      setLoading(false);
       return;
     }
 
     try {
-      const response = await api.post("/auth/register", {
-        name,
-        email,
-        phone,
-        password,
-        role,
-      });
+      const result = await signupUser({ name, email, phone, password, role });
 
-      if (response.data?.token) {
-        setAuthToken(response.data.token, response.data.user?.role);
-        const userRole = response.data?.user?.role?.toLowerCase() || "student";
-        router.replace(`/${userRole}`);
+      if (result?.pendingApproval || result?.user?.status === "PENDING") {
+        router.replace("/auth/pending-approval");
+      } else {
+        const redirectParam = new URLSearchParams(window.location.search).get("redirect");
+        const userRole = result?.user?.role?.toLowerCase() || "student";
+        router.replace(redirectParam || `/${userRole}`);
       }
     } catch (err) {
-      setError(
-        err.message || "An error occurred during signup."
-      );
-    } finally {
-      setLoading(false);
+      setError(err.message || "An error occurred during signup.");
     }
   };
 
@@ -83,7 +76,10 @@ const Signup = () => {
           </h2>
           <p className="text-[#64748b] text-sm font-medium">
             Already have an account?{" "}
-            <Link href="/auth/login" className="text-[#3B82F6] hover:text-[#2563EB] font-semibold transition-colors cursor-pointer">
+            <Link
+              href="/auth/login"
+              className="text-[#3B82F6] hover:text-[#2563EB] font-semibold transition-colors cursor-pointer"
+            >
               Log in
             </Link>
           </p>
@@ -99,7 +95,7 @@ const Signup = () => {
           </motion.div>
         )}
 
-        <form onSubmit={handleSignup} className="space-y-3.5 relative z-10">
+        <form onSubmit={handleSubmit} className="space-y-3.5 relative z-10">
           <div className="flex gap-3">
             <div className="space-y-1 w-1/2">
               <label className="text-xs font-semibold text-[#0f172a]">Full Name</label>
@@ -145,6 +141,7 @@ const Signup = () => {
               >
                 <option value="STUDENT">Student</option>
                 <option value="TRAINER">Trainer</option>
+                <option value="HR">HR Manager</option>
                 <option value="ADMIN">Admin</option>
               </select>
             </div>
@@ -155,7 +152,7 @@ const Signup = () => {
               <label className="text-xs font-semibold text-[#0f172a]">Password</label>
               <div className="relative">
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -175,7 +172,7 @@ const Signup = () => {
               <label className="text-xs font-semibold text-[#0f172a]">Confirm Password</label>
               <div className="relative">
                 <input
-                  type={showConfirmPassword ? 'text' : 'password'}
+                  type={showConfirmPassword ? "text" : "password"}
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -197,7 +194,7 @@ const Signup = () => {
             disabled={loading}
             className="w-full bg-[#0f172a] text-white font-semibold py-3 rounded-lg hover:bg-[#1e293b] transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-[#0f172a]/20 active:scale-[0.98] cursor-pointer mt-2 disabled:opacity-70 disabled:hover:translate-y-0 disabled:active:scale-100 text-sm"
           >
-            {loading ? 'Creating account...' : 'Create account'}
+            {loading ? "Creating account..." : "Create account"}
           </button>
         </form>
 
@@ -207,7 +204,10 @@ const Signup = () => {
           <div className="flex-1 h-px bg-gradient-to-l from-transparent to-gray-200"></div>
         </div>
 
-        <button type="button" className="relative z-10 w-full flex items-center justify-center gap-2.5 bg-white hover:bg-[#f8fafc] text-[#0f172a] py-3 rounded-lg border border-gray-200 transition-all focus:outline-none focus:ring-4 focus:ring-gray-100 hover:shadow-sm cursor-pointer font-semibold text-sm">
+        <button
+          type="button"
+          className="relative z-10 w-full flex items-center justify-center gap-2.5 bg-white hover:bg-[#f8fafc] text-[#0f172a] py-3 rounded-lg border border-gray-200 transition-all focus:outline-none focus:ring-4 focus:ring-gray-100 hover:shadow-sm cursor-pointer font-semibold text-sm"
+        >
           <FcGoogle size={20} />
           <span>Sign up with Google</span>
         </button>

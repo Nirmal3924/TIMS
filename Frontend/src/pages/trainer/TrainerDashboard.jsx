@@ -45,10 +45,18 @@ const GithubIcon = ({ className = "w-4 h-4" }) => (
   </svg>
 );
 
+import useAuthStore from "@/store/authStore";
+import useBatchStore from "@/store/batchStore";
+import useProjectStore from "@/store/projectStore";
+
 export default function TrainerDashboard() {
   const [mounted, setMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState("");
+
+  const { user } = useAuthStore();
+  const { batches: storeBatches, fetchBatches, fetchBatchesByTrainer } = useBatchStore();
+  const { projects: storeProjects, fetchProjects, evaluateProject } = useProjectStore();
   
   // Tab states
   const [performanceTab, setPerformanceTab] = useState("top"); // "top" | "attention" | "attendance"
@@ -71,16 +79,7 @@ export default function TrainerDashboard() {
   const [newAssignment, setNewAssignment] = useState({ title: "", batch: "MERN_FS_06", deadline: "" });
   const [newMaterial, setNewMaterial] = useState({ title: "", type: "PDF", link: "" });
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const triggerToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(""), 4000);
-  };
-
-  // Mock Data
+  // Mock Data definitions
   const [batches, setBatches] = useState([
     {
       id: "MERN_FS_06",
@@ -123,6 +122,52 @@ export default function TrainerDashboard() {
       color: "from-amber-100/50 to-amber-200/40 border-amber-200 text-amber-700"
     }
   ]);
+
+  useEffect(() => {
+    setMounted(true);
+    // Fetch live data
+    const loadTrainerData = async () => {
+      try {
+        if (user?.id) {
+          await fetchBatchesByTrainer(user.id);
+        } else {
+          await fetchBatches(1);
+        }
+        await fetchProjects(1);
+      } catch (err) {
+        console.warn("Backend fetch failed, using premium mock fallback:", err);
+      }
+    };
+    loadTrainerData();
+  }, [user]);
+
+  // Sync store data to view if available
+  useEffect(() => {
+    if (storeBatches && storeBatches.length > 0) {
+      const colors = [
+        "from-rose-100/50 to-rose-200/40 border-rose-200 text-rose-700",
+        "from-emerald-100/50 to-emerald-200/40 border-emerald-200 text-emerald-700",
+        "from-purple-100/50 to-purple-200/40 border-purple-200 text-purple-700",
+        "from-amber-100/50 to-amber-200/40 border-amber-200 text-amber-700"
+      ];
+      const mappedBatches = storeBatches.map((b, idx) => ({
+        id: b.batchCode || b.id || `BATCH_${idx}`,
+        name: b.name || `Batch ${b.batchCode || idx}`,
+        course: b.course?.name || "Offline Classroom Training",
+        students: b.studentCount || b.students?.length || 15,
+        attendance: b.averageAttendance || 85,
+        progress: b.syllabusProgress || 50,
+        pendingAssignments: b.pendingAssignmentsCount || 3,
+        color: colors[idx % colors.length]
+      }));
+      setBatches(mappedBatches);
+    }
+  }, [storeBatches]);
+
+  const triggerToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(""), 4000);
+  };
 
   const [classesToday, setClassesToday] = useState([
     {
@@ -806,7 +851,7 @@ export default function TrainerDashboard() {
               Trainer Portal Active
             </span>
             <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight leading-tight">
-              Good Morning, John 👋
+              Good Morning, {user?.fullName || user?.name || "Trainer"} 👋
             </h1>
             <p className="mt-2 text-xs md:text-sm font-semibold text-gray-600 leading-relaxed">
               Manage your classes, students, and assignments efficiently.

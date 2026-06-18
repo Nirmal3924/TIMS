@@ -36,6 +36,14 @@ const MODULE_POLICIES = Object.freeze({
     roles: ['ADMIN', 'TRAINER', 'STUDENT'],
     description: 'Projects — submissions and evaluations',
   },
+  assignments: {
+    roles: ['ADMIN', 'TRAINER', 'STUDENT'],
+    description: 'Assignments — published tasks & evaluations',
+  },
+  settings: {
+    roles: ['ADMIN'],
+    description: 'Settings — administration variables and database configurations',
+  },
   certificates: {
     roles: ['ADMIN', 'TRAINER'],
     description: 'Certificate issuance and audit',
@@ -43,6 +51,10 @@ const MODULE_POLICIES = Object.freeze({
   reports: {
     roles: ['ADMIN', 'TRAINER'],
     description: 'Analytics and operational reports',
+  },
+  hr: {
+    roles: ['ADMIN'],
+    description: 'HR controller operations',
   },
 });
 

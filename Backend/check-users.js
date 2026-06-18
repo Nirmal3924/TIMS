@@ -9,7 +9,7 @@ async function main() {
   
   console.log('\nUsers:');
   users.forEach(user => {
-    console.log(`- ${user.name} (${user.email}) - ${user.role}`);
+    console.log(`- ${user.name} (${user.email}) - ${user.role} - ${user.status} - Approved: ${user.isApproved}`);
   });
 }
 
