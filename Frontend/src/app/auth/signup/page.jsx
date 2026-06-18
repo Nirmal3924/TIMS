@@ -23,7 +23,7 @@ const Signup = () => {
   const [loading, setLoading] = useState(false);
   
   const router = useRouter();
-  const signupUser = useAuthStore((state) => state.signup);
+  const signupUser = useAuthStore((state) => state.signupUser);
   const clearError = useAuthStore((state) => state.clearError);
 
   const handleSubmit = async (e) => {

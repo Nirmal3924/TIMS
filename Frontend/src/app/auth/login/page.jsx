@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { FcGoogle } from "react-icons/fc";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { motion } from "framer-motion";
-import api, { setAuthToken } from "../../../services/api";
+import useAuthStore from "../../../store/authStore";
 import PremiumBackground from "../../../components/PremiumBackground";
 
 const Login = () => {
@@ -17,11 +17,14 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
 
   const router = useRouter();
+  const loginUser = useAuthStore((state) => state.loginUser);
+  const clearError = useAuthStore((state) => state.clearError);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError("");
+    clearError();
 
     if (!email.trim() || !password) {
       setError("Email and password are required");
@@ -30,11 +33,10 @@ const Login = () => {
     }
 
     try {
-      const response = await api.post("/auth/login", { email, password });
-      if (response.data?.token) {
-        setAuthToken(response.data.token);
-        const role = response.data?.user?.role?.toLowerCase() || "student";
-        router.replace(`/${role}`);
+      const result = await loginUser({ email, password });
+      if (result?.token) {
+        const userRole = result?.user?.role?.toLowerCase() || "student";
+        router.replace(`/${userRole}`);
       }
     } catch (err) {
       setError(
