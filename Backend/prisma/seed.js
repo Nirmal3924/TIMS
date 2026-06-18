@@ -10,7 +10,7 @@ async function main() {
   // Hash passwords
   const password = await bcrypt.hash('password123', 10);
 
-  // 1. Create Admin User
+  // 1. Create Admin User (APPROVED)
   const adminUser = await prisma.user.upsert({
     where: { email: 'admin@tims.com' },
     update: {},
@@ -20,12 +20,15 @@ async function main() {
       role: 'ADMIN',
       name: 'System Admin',
       phone: '+91-9999999999',
+      status: 'APPROVED',
+      isApproved: true,
+      approvedAt: new Date(),
     },
   });
 
   console.log('✅ Admin created: admin@tims.com / password123');
 
-  // 2. Create Trainer
+  // 2. Create Trainer (PENDING)
   const trainerUser = await prisma.user.upsert({
     where: { email: 'trainer@tims.com' },
     update: {},
@@ -35,9 +38,30 @@ async function main() {
       role: 'TRAINER',
       name: 'John Trainer',
       phone: '+91-8888888888',
+      status: 'PENDING',
+      isApproved: false,
     },
   });
 
+  // 3. Create HR (PENDING)
+  const hrUser = await prisma.user.upsert({
+    where: { email: 'hr@tims.com' },
+    update: {},
+    create: {
+      email: 'hr@tims.com',
+      password,
+      role: 'HR',
+      name: 'Jane HR',
+      phone: '+91-6666666666',
+      status: 'PENDING',
+      isApproved: false,
+    },
+  });
+
+  console.log('✅ Trainer created: trainer@tims.com / password123 (Pending approval)');
+  console.log('✅ HR created: hr@tims.com / password123 (Pending approval)');
+
+  // 4. Create Trainer Profile
   const trainer = await prisma.trainer.upsert({
     where: { email: 'trainer@tims.com' },
     update: {},
@@ -52,9 +76,7 @@ async function main() {
     },
   });
 
-  console.log('✅ Trainer created: trainer@tims.com / password123');
-
-  // 3. Create Course
+  // 5. Create Course
   const course = await prisma.course.upsert({
     where: { code: 'FSD-2024' },
     update: {},
@@ -70,7 +92,7 @@ async function main() {
 
   console.log('✅ Course created');
 
-  // 4. Create Batch
+  // 6. Create Batch
   const batch = await prisma.batch.upsert({
     where: { batchCode: 'FSD-2024-01' },
     update: {},
@@ -89,7 +111,7 @@ async function main() {
 
   console.log('✅ Batch created');
 
-  // 5. Create Student
+  // 7. Create Student
   const studentUser = await prisma.user.upsert({
     where: { email: 'student@tims.com' },
     update: {},
@@ -99,6 +121,9 @@ async function main() {
       role: 'STUDENT',
       name: 'Jane Student',
       phone: '+91-7777777777',
+      status: 'APPROVED',
+      isApproved: true,
+      approvedAt: new Date(),
     },
   });
 
@@ -120,7 +145,7 @@ async function main() {
 
   console.log('✅ Student created: student@tims.com / password123');
 
-  // 6. Create Enrollment
+  // 8. Create Enrollment
   await prisma.enrollment.upsert({
     where: { studentId_courseId_batchId: { studentId: student.id, courseId: course.id, batchId: batch.id } },
     update: {},
@@ -137,7 +162,8 @@ async function main() {
   console.log('\n🎉 Database seeded successfully!');
   console.log('\n--- Login Credentials ---');
   console.log('Admin: admin@tims.com / password123');
-  console.log('Trainer: trainer@tims.com / password123');
+  console.log('Trainer: trainer@tims.com / password123 (Pending approval)');
+  console.log('HR: hr@tims.com / password123 (Pending approval)');
   console.log('Student: student@tims.com / password123');
 }
 

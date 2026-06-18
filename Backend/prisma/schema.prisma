@@ -18,6 +18,13 @@ enum Role {
   ADMIN
   TRAINER
   STUDENT
+  HR
+}
+
+enum UserStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum AttendanceStatus {
@@ -52,20 +59,25 @@ enum CertificateStatus {
 // ============================================
 
 model User {
-  id          String     @id @default(uuid())
-  email       String     @unique
-  password    String
-  role        Role       @default(STUDENT)
-  name        String?
-  phone       String?
-  avatar      String?
-  isActive    Boolean    @default(true)
-  lastLogin   DateTime?  @map("last_login")
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  id              String      @id @default(uuid())
+  email           String      @unique
+  password        String
+  role            Role        @default(STUDENT)
+  name            String?
+  phone           String?
+  avatar          String?
+  isActive        Boolean     @default(true)
+  status          UserStatus  @default(APPROVED)
+  isApproved      Boolean     @default(true)
+  approvedBy      String?     @map("approved_by")
+  approvedAt      DateTime?   @map("approved_at")
+  rejectionReason String?     @map("rejection_reason")
+  lastLogin       DateTime?   @map("last_login")
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
-  student     Student?
-  trainer     Trainer?
+  student         Student?
+  trainer         Trainer?
   
   // Relations
   notifications Notification[]

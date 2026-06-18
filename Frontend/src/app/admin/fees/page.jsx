@@ -319,6 +319,12 @@ export default function FeesPage() {
     isDeleteModalOpen,
     isPaymentModalOpen,
     paymentDraft,
+    fetchFees,
+    fetchStats,
+    recordPayment,
+    createFee,
+    deleteFee,
+    updateFee,
     setFees,
     setFilters,
     setSelectedFee,
@@ -352,10 +358,9 @@ export default function FeesPage() {
   const [paymentAmount, setPaymentAmount] = useState("");
 
   useEffect(() => {
-    if (!fees.length) {
-      setFees(demoFees);
-    }
-  }, [fees.length, setFees]);
+    fetchFees(1);
+    fetchStats();
+  }, [fetchFees, fetchStats]);
 
   const filteredFees = useMemo(() => {
     const search = (filters.search || "").trim().toLowerCase();
@@ -521,26 +526,35 @@ export default function FeesPage() {
     openPaymentModal(fee);
   };
 
-  const handlePaymentSubmit = () => {
+  const handlePaymentSubmit = async () => {
     const amount = Number(paymentAmount || 0);
     if (!amount) {
       return;
     }
 
-    if (selectedFees.length > 1) {
-      applyPaymentToSelection(amount);
-    } else if (selectedFeePreview) {
-      recordPaymentInStore(selectedFeePreview.id, amount);
-    }
+    try {
+      if (selectedFees.length > 1) {
+        // Multi payment apply
+        applyPaymentToSelection(amount);
+      } else if (selectedFeePreview) {
+        await recordPayment(selectedFeePreview.id, {
+          amount,
+          paymentMethod: paymentDraft.paymentMethod || "UPI",
+          transactionId: paymentDraft.transactionId || "",
+          receiptNumber: paymentDraft.receiptNumber || "",
+          remarks: paymentDraft.remarks || "",
+          paidAt: paymentDraft.paidAt || new Date().toISOString()
+        });
+      }
 
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
       closePaymentModal();
       setPaymentAmount("");
       resetPaymentDraft();
       clearSelectedFees();
-    }, 150);
+      fetchStats();
+    } catch (err) {
+      console.error("Payment submission failure:", err);
+    }
   };
 
   const activeStatusLabel = statusConfig[activeStatus]?.label || "All Records";
@@ -579,8 +593,8 @@ export default function FeesPage() {
             <button
               type="button"
               onClick={() => {
-                setLoading(true);
-                setTimeout(() => setLoading(false), 150);
+                fetchFees(1);
+                fetchStats();
               }}
               className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:shadow-sm"
             >
@@ -1041,13 +1055,14 @@ export default function FeesPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setDeleting(true);
-                removeFeeFromStore(selectedFee.id);
-                setTimeout(() => {
-                  setDeleting(false);
+              onClick={async () => {
+                try {
+                  await deleteFee(selectedFee.id);
                   closeDeleteModal();
-                }, 150);
+                  fetchStats();
+                } catch (err) {
+                  console.error("Delete failure:", err);
+                }
               }}
               className="rounded-2xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
             >

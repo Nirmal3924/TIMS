@@ -32,12 +32,18 @@ const generateTokens = (user) => {
 // Register a new user
 const register = async (data) => {
   const { email, password, name, phone, role } = data;
+  const userRole = role?.toUpperCase() || 'STUDENT';
 
   // Check if user already exists
   const existingUser = await userRepository.findByEmail(email);
   if (existingUser) {
     throw new Error('User with this email already exists');
   }
+
+  // Determine default status based on role
+  const needsApproval = userRole === 'TRAINER' || userRole === 'HR';
+  const status = needsApproval ? 'PENDING' : 'APPROVED';
+  const isApproved = !needsApproval;
 
   // Hash password
   const hashedPassword = await hashPassword(password);
@@ -48,14 +54,32 @@ const register = async (data) => {
     password: hashedPassword,
     name,
     phone,
-    role: role?.toUpperCase() || 'STUDENT',
+    role: userRole,
     isActive: true,
+    status,
+    isApproved,
   });
 
-  // Generate tokens
-  const tokens = generateTokens(user);
+  // If user needs approval, don't generate tokens yet
+  if (needsApproval) {
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+        role: user.role,
+        status: user.status,
+        isApproved: user.isApproved,
+        isActive: user.isActive,
+      },
+      pendingApproval: true,
+      message: 'Your account has been submitted for approval. Please wait for administrator approval.',
+    };
+  }
 
-  // Update last login
+  // Generate tokens for approved users
+  const tokens = generateTokens(user);
   await userRepository.updateLastLogin(user.id);
 
   return {
@@ -65,6 +89,8 @@ const register = async (data) => {
       name: user.name,
       phone: user.phone,
       role: user.role,
+      status: user.status,
+      isApproved: user.isApproved,
       isActive: user.isActive,
     },
     tokens,
@@ -90,10 +116,20 @@ const login = async (email, password) => {
     throw new Error('Account is disabled');
   }
 
+  // Check approval status
+  if (user.status === 'PENDING') {
+    throw new Error('Your account is awaiting admin approval.');
+  }
+
+  if (user.status === 'REJECTED') {
+    const msg = user.rejectionReason 
+      ? `Your account has been rejected: ${user.rejectionReason}`
+      : 'Your account has been rejected. Contact administrator.';
+    throw new Error(msg);
+  }
+
   // Generate tokens
   const tokens = generateTokens(user);
-
-  // Update last login
   await userRepository.updateLastLogin(user.id);
 
   return {
@@ -103,6 +139,8 @@ const login = async (email, password) => {
       name: user.name,
       phone: user.phone,
       role: user.role,
+      status: user.status,
+      isApproved: user.isApproved,
       isActive: user.isActive,
     },
     tokens,

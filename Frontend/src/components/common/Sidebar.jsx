@@ -29,8 +29,10 @@ import {
   FileText,
   Headphones,
   ChevronDown,
+  ShieldCheck,
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
+import adminService from "@/services/admin.service";
 
 // Navigation configuration
 const navigationConfig = {
@@ -39,6 +41,12 @@ const navigationConfig = {
       name: "Dashboard",
       href: "/admin",
       icon: LayoutDashboard,
+    },
+    {
+      name: "User Approvals",
+      href: "/admin",
+      icon: ShieldCheck,
+      badge: true,
     },
     {
       name: "Students",
@@ -321,11 +329,29 @@ const Sidebar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+  const [pendingApprovals, setPendingApprovals] = useState(0);
   const pathname = usePathname();
   const role = useAuthStore((state) => state.role);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
+
+  // Fetch pending approvals count if user is admin
+  useEffect(() => {
+    if (role === "ADMIN" && isAuthenticated) {
+      const fetchPendingCount = async () => {
+        try {
+          const result = await adminService.getStats();
+          if (result.data?.pending !== undefined) {
+            setPendingApprovals(result.data.pending);
+          }
+        } catch (error) {
+          console.error("Failed to fetch pending approvals:", error);
+        }
+      };
+      fetchPendingCount();
+    }
+  }, [role, isAuthenticated]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -435,7 +461,7 @@ const Sidebar = () => {
                             closeSidebar();
                           }
                         }}
-                        className={`flex items-center p-3 rounded-xl transition-all duration-200 group font-semibold text-sm
+                        className={`flex items-center justify-between p-3 rounded-xl transition-all duration-200 group font-semibold text-sm
                           ${
                             isActive
                               ? "bg-pink-50 text-pink-600 shadow-sm shadow-pink-100"
@@ -444,16 +470,25 @@ const Sidebar = () => {
                           ${!isOpen && "md:justify-center md:px-0"}
                         `}
                       >
-                        <item.icon
-                          size={20}
-                          className={`flex-shrink-0 transition-transform duration-200 ${
-                            isActive ? "scale-110 text-pink-600" : "text-gray-400 group-hover:scale-110 group-hover:text-gray-600"
-                          }`}
-                        />
+                        <div className="flex items-center gap-3">
+                          <item.icon
+                            size={20}
+                            className={`flex-shrink-0 transition-transform duration-200 ${
+                              isActive ? "scale-110 text-pink-600" : "text-gray-400 group-hover:scale-110 group-hover:text-gray-600"
+                            }`}
+                          />
 
-                        <span className={`ml-3 ${!isOpen && "md:hidden"}`}>
-                          {item.name}
-                        </span>
+                          <span className={`${!isOpen && "md:hidden"}`}>
+                            {item.name}
+                          </span>
+                        </div>
+
+                        {/* Badge for pending approvals */}
+                        {item.badge && role === "ADMIN" && pendingApprovals > 0 && (
+                          <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-500 text-white shadow-sm ${!isOpen && "md:hidden"}`}>
+                            {pendingApprovals}
+                          </span>
+                        )}
                       </Link>
                     </li>
                   );

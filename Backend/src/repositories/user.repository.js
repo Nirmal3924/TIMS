@@ -1,29 +1,26 @@
-const { getPrisma } = require('../config/db');
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
 
 class UserRepository {
   async create(data) {
-    const prisma = getPrisma();
     return await prisma.user.create({
       data,
     });
   }
 
   async findByEmail(email) {
-    const prisma = getPrisma();
     return await prisma.user.findUnique({
       where: { email },
     });
   }
 
   async findById(id) {
-    const prisma = getPrisma();
     return await prisma.user.findUnique({
       where: { id },
     });
   }
 
   async update(id, data) {
-    const prisma = getPrisma();
     return await prisma.user.update({
       where: { id },
       data,
@@ -31,11 +28,33 @@ class UserRepository {
   }
 
   async updateLastLogin(id) {
-    const prisma = getPrisma();
     return await prisma.user.update({
       where: { id },
       data: { lastLogin: new Date() },
     });
+  }
+
+  // Admin methods
+  async findByStatus(status) {
+    return await prisma.user.findMany({
+      where: { status },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async findAll() {
+    return await prisma.user.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async countByStatus() {
+    const [pending, approved, rejected] = await Promise.all([
+      prisma.user.count({ where: { status: 'PENDING' } }),
+      prisma.user.count({ where: { status: 'APPROVED' } }),
+      prisma.user.count({ where: { status: 'REJECTED' } }),
+    ]);
+    return { pending, approved, rejected };
   }
 }
 

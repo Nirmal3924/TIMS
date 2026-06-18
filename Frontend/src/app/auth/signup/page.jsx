@@ -72,7 +72,12 @@ function SignupForm() {
     try {
       const result = await signupUser({ name, email, phone, password, role });
 
-      router.replace(redirectParam || result.redirectTo || getHomePath());
+      // Check if account is pending approval
+      if (result.raw?.pendingApproval || result.user?.status === "PENDING") {
+        router.replace("/auth/pending-approval");
+      } else {
+        router.replace(redirectParam || result.redirectTo || getHomePath());
+      }
     } catch {
       // Error surfaced via auth store
     }
