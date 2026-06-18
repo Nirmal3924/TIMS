@@ -1,7 +1,8 @@
 "use client";
 
-import StudentDashboard from "@/pages/student/StudentDashboard";
+import StudentPortal from "@/pages/student/StudentPortal";
 
 export default function Page() {
-  return <StudentDashboard />;
+  return <StudentPortal />;
 }
+

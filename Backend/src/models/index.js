@@ -1,7 +1,8 @@
 const { Sequelize, DataTypes } = require('sequelize');
 
-// Force using postgres dialect regardless of DATABASE_URL (since we're using Prisma for user data anyway)
-const sequelize = new Sequelize('postgresql://postgres:qwer@localhost:5432/company', {
+// Initialize Sequelize dynamically using the DATABASE_URL environment variable
+const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:qwer@localhost:5432/company';
+const sequelize = new Sequelize(dbUrl, {
   dialect: 'postgres',
   logging: process.env.NODE_ENV === 'development' ? console.log : false,
   define: {
@@ -20,6 +21,11 @@ const User = sequelize.define('User', {
   phone: { type: DataTypes.STRING },
   avatar: { type: DataTypes.STRING },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_active' },
+  status: { type: DataTypes.STRING, defaultValue: 'APPROVED' },
+  isApproved: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_approved' },
+  approvedBy: { type: DataTypes.STRING, field: 'approved_by' },
+  approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
+  rejectionReason: { type: DataTypes.STRING, field: 'rejection_reason' },
   lastLogin: { type: DataTypes.DATE, field: 'last_login' },
 }, { tableName: 'users' });
 

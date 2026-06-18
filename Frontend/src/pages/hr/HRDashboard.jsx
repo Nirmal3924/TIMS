@@ -1,34 +1,7 @@
-"use client";
-
-import React, { useState, useEffect } from "react";
-import {
-  Search,
-  Bell,
-  Calendar,
-  Sparkles,
-  Plus,
-  Check,
-  CheckCircle,
-  Clock,
-  AlertCircle,
-  FileText,
-  IndianRupee,
-  ArrowUpRight,
-  MessageSquare,
-  Send,
-  RefreshCw,
-  Volume2,
-  Mail,
-  UserCheck,
-  MoreHorizontal,
-  Phone,
-  FileCheck,
-  ShieldCheck,
-  X,
-  CheckCircle2,
-  Users,
-  GraduationCap
-} from "lucide-react";
+import useAuthStore from "@/store/authStore";
+import useStudentStore from "@/store/studentStore";
+import useBatchStore from "@/store/batchStore";
+import useFeeStore from "@/store/feeStore";
 
 export default function HRDashboard() {
   const [mounted, setMounted] = useState(false);
@@ -36,6 +9,11 @@ export default function HRDashboard() {
   const [toastMessage, setToastMessage] = useState("");
   const [activeCommTab, setActiveCommTab] = useState("emails");
   const [showAddStudentModal, setShowAddStudentModal] = useState(false);
+
+  const { user } = useAuthStore();
+  const { students: storeStudents, fetchStudents, updateStudentStatus } = useStudentStore();
+  const { batches: storeBatches, fetchBatches } = useBatchStore();
+  const { fees: storeFees } = useFeeStore();
 
   // Form state for adding new student
   const [newStudent, setNewStudent] = useState({
@@ -148,7 +126,61 @@ export default function HRDashboard() {
 
   useEffect(() => {
     setMounted(true);
+    const loadHRData = async () => {
+      try {
+        await fetchStudents(1);
+        await fetchBatches(1);
+      } catch (err) {
+        console.warn("Backend fetch failed, using fallback:", err);
+      }
+    };
+    loadHRData();
   }, []);
+
+  // Sync store students to applications & document queue
+  useEffect(() => {
+    if (storeStudents && storeStudents.length > 0) {
+      const mappedApplications = storeStudents.map((st) => ({
+        id: st.id || st._id,
+        name: st.fullName || st.name || "Student",
+        course: st.course?.name || "Offline Training Program",
+        date: st.createdAt ? new Date(st.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "Jun 16, 2026",
+        status: st.status || "Pending",
+        photo: st.photo || "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80",
+      }));
+      setApplications(mappedApplications);
+
+      const docQueue = storeStudents
+        .filter(st => st.status !== "Approved")
+        .slice(0, 5)
+        .map(st => ({
+          id: st.id || st._id,
+          studentName: st.fullName || st.name || "Student",
+          aadhaar: st.aadhaarVerified ? "Verified" : "Pending",
+          resume: st.resumeUploaded ? "Verified" : "Pending",
+          collegeId: st.collegeIdVerified ? "Verified" : "Pending",
+          marksheet: st.marksheetVerified ? "Verified" : "Pending",
+          overallStatus: st.status === "Verified" ? "Verified" : "Under Verification"
+        }));
+      if (docQueue.length > 0) {
+        setDocumentsQueue(docQueue);
+      }
+    }
+  }, [storeStudents]);
+
+  // Sync store fees
+  useEffect(() => {
+    if (storeFees && storeFees.length > 0) {
+      const mappedFees = storeFees.slice(0, 5).map(f => ({
+        id: f.id || f._id,
+        studentName: f.student?.fullName || "Student",
+        amount: `₹${f.amount?.toLocaleString() || "15,000"}`,
+        status: f.status === "PAID" ? "Recently Paid" : "Pending",
+        due: f.dueDate ? `Due ${new Date(f.dueDate).toLocaleDateString()}` : "Due in 3 days"
+      }));
+      setFeePayments(mappedFees);
+    }
+  }, [storeFees]);
 
   const triggerToast = (msg) => {
     setToastMessage(msg);
@@ -329,7 +361,7 @@ export default function HRDashboard() {
               HR Portal Active
             </span>
             <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight leading-tight">
-              Good Morning, HR Manager 👋
+              Good Morning, {user?.fullName || user?.name || "HR Manager"} 👋
             </h1>
             <p className="mt-2 text-xs md:text-sm font-semibold text-gray-600 leading-relaxed">
               Manage admissions, onboarding, and student coordination efficiently.

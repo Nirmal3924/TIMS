@@ -23,18 +23,109 @@ import {
   Volume2,
   ChevronLeft
 } from "lucide-react";
+import useAuthStore from "@/store/authStore";
+import studentService from "@/services/student.service";
 
 export default function StudentDashboard() {
   const [mounted, setMounted] = useState(false);
+  const user = useAuthStore((state) => state.user);
+
+  // Dynamic state hooks
+  const [studentProfile, setStudentProfile] = useState(null);
+  const [attendanceStats, setAttendanceStats] = useState({ present: 48, absent: 4, percentage: 92.4, total: 52 });
+  const [feeStats, setFeeStats] = useState({ total: 35000, paid: 30000, pending: 5000 });
+  const [projectsList, setProjectsList] = useState([]);
+  const [certificatesCount, setCertificatesCount] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+
+    const loadStudentData = async () => {
+      if (!user?.email) return;
+      try {
+        setLoading(true);
+        // 1. Fetch student profile from database
+        const profileRes = await studentService.getStudentByEmail(user.email);
+        const student = profileRes?.data || profileRes;
+        
+        if (student && student.id) {
+          setStudentProfile(student);
+
+          // 2. Fetch attendance stats
+          try {
+            const attRes = await studentService.getMyAttendanceStats(student.id);
+            if (attRes?.data || attRes) {
+              const data = attRes.data || attRes;
+              setAttendanceStats({
+                present: data.present || 48,
+                absent: data.absent || 4,
+                percentage: data.percentage || 92.4,
+                total: data.total || 52
+              });
+            }
+          } catch (e) {
+            console.warn("Failed to load live attendance stats, using default mocks.");
+          }
+
+          // 3. Fetch fees stats
+          try {
+            const feeRes = await studentService.getMyFeesStats(student.id);
+            const data = feeRes?.data || feeRes;
+            if (data?.stats) {
+              setFeeStats({
+                total: data.stats.total || 35000,
+                paid: data.stats.paid || 30000,
+                pending: data.stats.pending || 5000
+              });
+            }
+          } catch (e) {
+            console.warn("Failed to load live fee stats, using default mocks.");
+          }
+
+          // 4. Fetch projects list
+          try {
+            const projRes = await studentService.getMyProjects(student.id);
+            const data = projRes?.data || projRes;
+            if (Array.isArray(data)) {
+              setProjectsList(data);
+            }
+          } catch (e) {
+            console.warn("Failed to load live projects list.");
+          }
+
+          // 5. Fetch certificates count
+          try {
+            const certRes = await studentService.getMyCertificates(student.id);
+            const data = certRes?.data || certRes;
+            if (Array.isArray(data)) {
+              setCertificatesCount(data.length);
+            }
+          } catch (e) {
+            console.warn("Failed to load live certificates.");
+          }
+        }
+      } catch (err) {
+        console.error("Error fetching student dashboard context:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadStudentData();
+  }, [user]);
 
   if (!mounted) return null;
 
+  // Fallback mocks if no projects fetched
+  const displayProjects = projectsList.length > 0 ? projectsList.slice(0, 3) : [
+    { title: "Redux Toolkit Todo", status: "PENDING", course: "React Framework Course" },
+    { title: "MongoDB Aggregation", status: "Submitted", course: "Database Management" },
+    { title: "REST API Express CRUD", status: "Reviewed", course: "Backend API Basics" }
+  ];
+
   return (
-    <div className="space-y-8 pb-12 bg-gray-50/50 min-h-screen text-gray-800 antialiased">
+    <div className="space-y-8 pb-12 bg-gray-50/50 min-h-screen text-gray-800 antialiased text-left">
       
       {/* Welcome Header Section */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-pink-100/60 via-yellow-100/40 to-indigo-100/50 p-6 md:p-8 border border-white/60 shadow-sm backdrop-blur-md">
@@ -44,10 +135,10 @@ export default function StudentDashboard() {
             Learning Active
           </span>
           <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight leading-tight">
-            Good Morning, Nirmal 👋
+            Welcome back, {user?.name || studentProfile?.fullName || "Nirmal"} 👋
           </h1>
           <p className="mt-2 text-xs md:text-sm font-semibold text-gray-600 leading-relaxed">
-            Keep learning and building your future. You have 3 assignments due this week and a class starting in 45 minutes.
+            Keep learning and building your future. You have assignments due this week and physical laboratory sessions scheduled.
           </p>
         </div>
         
@@ -68,9 +159,9 @@ export default function StudentDashboard() {
             </div>
           </div>
           <div className="relative z-10">
-            <h3 className="text-2xl font-black text-gray-900 leading-none">04</h3>
+            <h3 className="text-2xl font-black text-gray-900 leading-none">01</h3>
             <p className="text-[10px] text-gray-500 font-bold mt-1.5 flex items-center gap-1">
-              <span className="text-emerald-500">2 active</span> • 2 completed
+              <span className="text-emerald-500">1 active</span> • Classroom
             </p>
           </div>
         </div>
@@ -85,9 +176,11 @@ export default function StudentDashboard() {
             </div>
           </div>
           <div className="relative z-10">
-            <h3 className="text-2xl font-black text-gray-900 leading-none">92.4%</h3>
+            <h3 className="text-2xl font-black text-gray-900 leading-none">
+              {attendanceStats?.percentage !== undefined ? attendanceStats.percentage : "92.4"}%
+            </h3>
             <p className="text-[10px] text-gray-500 font-bold mt-1.5 flex items-center gap-1">
-              <span className="text-emerald-500">↑ 1.2%</span> since last month
+              <span className="text-emerald-500">Regular</span> classroom presence
             </p>
           </div>
         </div>
@@ -96,33 +189,33 @@ export default function StudentDashboard() {
         <div className="bg-white/80 backdrop-blur-md border border-pink-100/50 rounded-2xl p-5 shadow-sm hover:shadow-md transition duration-300 relative overflow-hidden group">
           <div className="absolute top-0 right-0 w-24 h-24 bg-pink-50/40 rounded-bl-full transition-transform duration-300 group-hover:scale-110" />
           <div className="flex justify-between items-start mb-3 relative z-10">
-            <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider">Pending Tasks</span>
+            <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider">Pending Projects</span>
             <div className="p-2 bg-pink-50 rounded-xl text-pink-600">
               <ClipboardList size={16} />
             </div>
           </div>
           <div className="relative z-10">
-            <h3 className="text-2xl font-black text-gray-900 leading-none">03</h3>
+            <h3 className="text-2xl font-black text-gray-900 leading-none">
+              {projectsList.filter(p => p.status === "PENDING").length || "01"}
+            </h3>
             <p className="text-[10px] text-rose-500 font-black mt-1.5 flex items-center gap-1">
-              <AlertCircle size={10} /> 1 due tomorrow
+              <AlertCircle size={10} /> Needs Submission
             </p>
           </div>
         </div>
 
-        {/* Overall Learning Progress */}
+        {/* Overall Certificates */}
         <div className="bg-white/80 backdrop-blur-md border border-yellow-100/50 rounded-2xl p-5 shadow-sm hover:shadow-md transition duration-300 relative overflow-hidden group">
           <div className="absolute top-0 right-0 w-24 h-24 bg-yellow-50/40 rounded-bl-full transition-transform duration-300 group-hover:scale-110" />
           <div className="flex justify-between items-start mb-3 relative z-10">
-            <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider">Progress</span>
+            <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider">Certificates</span>
             <div className="p-2 bg-yellow-50 rounded-xl text-yellow-600">
-              <TrendingUp size={16} />
+              <Award size={16} />
             </div>
           </div>
           <div className="relative z-10">
-            <h3 className="text-2xl font-black text-gray-900 leading-none">78%</h3>
-            <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2">
-              <div className="bg-gradient-to-r from-yellow-400 to-amber-500 h-1.5 rounded-full" style={{ width: "78%" }} />
-            </div>
+            <h3 className="text-2xl font-black text-gray-900 leading-none">{certificatesCount}</h3>
+            <p className="text-[10px] text-gray-400 font-bold mt-1.5">Earned certificates</p>
           </div>
         </div>
 
@@ -136,9 +229,11 @@ export default function StudentDashboard() {
             </div>
           </div>
           <div className="relative z-10">
-            <h3 className="text-2xl font-black text-gray-900 leading-none">₹5,000</h3>
+            <h3 className="text-2xl font-black text-gray-900 leading-none">
+              ₹{feeStats?.pending !== undefined ? feeStats.pending.toLocaleString("en-IN") : "5,000"}
+            </h3>
             <p className="text-[10px] text-gray-400 font-bold mt-1.5">
-              Next installment: Jun 30
+              Pending Installment
             </p>
           </div>
         </div>
@@ -160,7 +255,7 @@ export default function StudentDashboard() {
                   CURRENT COURSE
                 </div>
                 <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 leading-tight">
-                  Full Stack Web Development (MERN)
+                  {studentProfile?.course || "Full Stack Web Development (MERN)"}
                 </h2>
                 
                 {/* Progress Detail */}
@@ -263,67 +358,36 @@ export default function StudentDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             
             {/* Recent Assignments */}
-            <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+            <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between text-left">
               <div>
                 <h3 className="text-sm font-extrabold text-gray-900 mb-4 flex items-center justify-between">
                   <span>Recent Assignments</span>
                   <span className="text-[10px] text-indigo-500 font-bold hover:underline cursor-pointer">View All</span>
                 </h3>
                 
-                <div className="space-y-4.5">
-                  {/* Assignment 1 */}
-                  <div className="flex items-center justify-between p-3 bg-gray-50/75 rounded-2xl border border-gray-100/50 hover:bg-gray-50 transition">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-pink-50 rounded-xl text-pink-600">
-                        <FileText size={16} />
+                <div className="space-y-4">
+                  {displayProjects.map((p, idx) => (
+                    <div key={idx} className="flex items-center justify-between p-3 bg-gray-50/75 rounded-2xl border border-gray-100/50 hover:bg-gray-50 transition">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-pink-50 rounded-xl text-pink-600">
+                          <FileText size={16} />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-bold text-gray-800 leading-tight truncate w-36">{p.title}</h4>
+                          <span className="text-[10px] text-gray-400 font-bold">{p.course || "Classroom Project"}</span>
+                        </div>
                       </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-gray-800 leading-tight">Redux Toolkit Todo</h4>
-                        <span className="text-[10px] text-gray-400 font-bold">React Framework Course</span>
-                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-[9px] font-black border ${p.status === "PENDING" ? "bg-pink-50 text-pink-600 border-pink-100" : "bg-emerald-50 text-emerald-600 border-emerald-100"}`}>
+                        {p.status}
+                      </span>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-pink-50 text-[9px] font-black text-pink-600 border border-pink-100">
-                      Pending
-                    </span>
-                  </div>
-
-                  {/* Assignment 2 */}
-                  <div className="flex items-center justify-between p-3 bg-gray-50/75 rounded-2xl border border-gray-100/50 hover:bg-gray-50 transition">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-emerald-50 rounded-xl text-emerald-600">
-                        <FileText size={16} />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-gray-800 leading-tight">MongoDB Aggregation</h4>
-                        <span className="text-[10px] text-gray-400 font-bold">Database Management</span>
-                      </div>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-[9px] font-black text-emerald-600 border border-emerald-100">
-                      Submitted
-                    </span>
-                  </div>
-
-                  {/* Assignment 3 */}
-                  <div className="flex items-center justify-between p-3 bg-gray-50/75 rounded-2xl border border-gray-100/50 hover:bg-gray-50 transition">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600">
-                        <FileText size={16} />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-gray-800 leading-tight">REST API Express CRUD</h4>
-                        <span className="text-[10px] text-gray-400 font-bold">Backend API Basics</span>
-                      </div>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-[9px] font-black text-indigo-600 border border-indigo-100">
-                      Reviewed
-                    </span>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>
 
             {/* Recent Quiz Results */}
-            <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
+            <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm text-left">
               <h3 className="text-sm font-extrabold text-gray-900 mb-4 flex items-center justify-between">
                 <span>Recent Quiz Results</span>
                 <span className="text-[10px] text-indigo-500 font-bold hover:underline cursor-pointer">View Details</span>
@@ -377,7 +441,6 @@ export default function StudentDashboard() {
             <h3 className="text-sm font-extrabold text-gray-900 text-left mb-6">Attendance Overview</h3>
             
             <div className="relative inline-flex items-center justify-center mb-4">
-              {/* Circular Gauge Progress Indicator */}
               <svg className="w-36 h-36 transform -rotate-90">
                 <circle
                   cx="72"
@@ -394,13 +457,15 @@ export default function StudentDashboard() {
                   className="stroke-emerald-500 transition-all duration-1000"
                   strokeWidth="10"
                   strokeDasharray={376.8}
-                  strokeDashoffset={376.8 - (376.8 * 92.4) / 100}
+                  strokeDashoffset={376.8 - (376.8 * (attendanceStats?.percentage || 92.4)) / 100}
                   strokeLinecap="round"
                   fill="transparent"
                 />
               </svg>
               <div className="absolute flex flex-col items-center justify-center">
-                <span className="text-2xl font-black text-gray-900">92.4%</span>
+                <span className="text-2xl font-black text-gray-900">
+                  {attendanceStats?.percentage !== undefined ? attendanceStats.percentage : "92.4"}%
+                </span>
                 <span className="text-[10px] text-gray-400 font-bold uppercase mt-0.5">Present</span>
               </div>
             </div>
@@ -408,11 +473,15 @@ export default function StudentDashboard() {
             <div className="grid grid-cols-2 gap-4 border-t border-gray-50 pt-4 mt-2">
               <div className="text-left">
                 <span className="text-[10px] text-gray-400 font-bold block leading-none uppercase">Present Days</span>
-                <span className="text-base font-black text-gray-800 block mt-1.5">48 Days</span>
+                <span className="text-base font-black text-gray-800 block mt-1.5">
+                  {attendanceStats?.present !== undefined ? attendanceStats.present : "48"} Days
+                </span>
               </div>
               <div className="text-left border-l border-gray-50 pl-4">
                 <span className="text-[10px] text-gray-400 font-bold block leading-none uppercase">Absent Days</span>
-                <span className="text-base font-black text-gray-500 block mt-1.5">04 Days</span>
+                <span className="text-base font-black text-gray-500 block mt-1.5">
+                  {attendanceStats?.absent !== undefined ? attendanceStats.absent : "04"} Days
+                </span>
               </div>
             </div>
           </div>
@@ -426,7 +495,7 @@ export default function StudentDashboard() {
               </span>
             </h3>
 
-            <div className="space-y-5 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-[1.5px] before:bg-gray-100">
+            <div className="space-y-5 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-[1.5px] before:bg-gray-100 text-left">
               
               {/* Class 1 (Upcoming) */}
               <div className="relative pl-7 group">
@@ -437,7 +506,7 @@ export default function StudentDashboard() {
                   </span>
                   <h4 className="text-xs font-black text-gray-800 leading-tight">Advanced React Concepts</h4>
                   <p className="text-[10px] text-gray-400 font-bold flex items-center gap-1">
-                    Trainer: <span className="text-gray-600">Prashant Sir</span> • Room 402
+                    Trainer: <span className="text-gray-600">{studentProfile?.trainerName || "Prashant Sir"}</span> • Room 402
                   </p>
                   <p className="text-[10px] text-gray-500 font-extrabold">10:30 AM - 12:30 PM</p>
                 </div>
@@ -465,16 +534,20 @@ export default function StudentDashboard() {
               My Batch Information
             </h3>
 
-            <div className="space-y-4">
+            <div className="space-y-4 text-left">
               <div className="p-3 bg-gradient-to-br from-yellow-50/50 to-amber-50/50 border border-yellow-100/50 rounded-2xl">
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
                     <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Batch Name</span>
-                    <span className="text-xs font-black text-gray-800 block mt-1.5">MERN_FS_06_2026</span>
+                    <span className="text-xs font-black text-gray-800 block mt-1.5">
+                      {studentProfile?.batch || "MERN_FS_06_2026"}
+                    </span>
                   </div>
                   <div>
                     <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Trainer</span>
-                    <span className="text-xs font-black text-gray-800 block mt-1.5">Prashant Sir</span>
+                    <span className="text-xs font-black text-gray-800 block mt-1.5">
+                      {studentProfile?.trainerName || "Prashant Sir"}
+                    </span>
                   </div>
                   <div>
                     <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Timing</span>
@@ -491,10 +564,9 @@ export default function StudentDashboard() {
 
           {/* Quick Actions Panel */}
           <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
-            <h3 className="text-sm font-extrabold text-gray-900 mb-4">Quick Actions</h3>
+            <h3 className="text-sm font-extrabold text-gray-900 mb-4 text-left">Quick Actions</h3>
             
             <div className="grid grid-cols-2 gap-3.5">
-              {/* Upload Assignment */}
               <button className="flex flex-col items-start p-3 bg-pink-50/40 hover:bg-pink-50 border border-pink-100/30 rounded-2xl transition duration-200 text-left group">
                 <div className="p-2 bg-white rounded-xl text-pink-500 shadow-sm mb-3">
                   <ClipboardList size={16} />
@@ -505,7 +577,6 @@ export default function StudentDashboard() {
                 </span>
               </button>
 
-              {/* View Study Material */}
               <button className="flex flex-col items-start p-3 bg-yellow-50/40 hover:bg-yellow-50 border border-yellow-100/30 rounded-2xl transition duration-200 text-left group">
                 <div className="p-2 bg-white rounded-xl text-yellow-500 shadow-sm mb-3">
                   <BookOpen size={16} />
@@ -516,7 +587,6 @@ export default function StudentDashboard() {
                 </span>
               </button>
 
-              {/* Pay Fees */}
               <button className="flex flex-col items-start p-3 bg-emerald-50/40 hover:bg-emerald-50 border border-emerald-100/30 rounded-2xl transition duration-200 text-left group">
                 <div className="p-2 bg-white rounded-xl text-emerald-500 shadow-sm mb-3">
                   <IndianRupee size={16} />
@@ -527,7 +597,6 @@ export default function StudentDashboard() {
                 </span>
               </button>
 
-              {/* Download Certificate */}
               <button className="flex flex-col items-start p-3 bg-indigo-50/40 hover:bg-indigo-50 border border-indigo-100/30 rounded-2xl transition duration-200 text-left group">
                 <div className="p-2 bg-white rounded-xl text-indigo-500 shadow-sm mb-3">
                   <Award size={16} />
@@ -542,12 +611,12 @@ export default function StudentDashboard() {
 
           {/* Announcements section */}
           <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
-            <h3 className="text-sm font-extrabold text-gray-900 mb-4 flex items-center gap-2">
+            <h3 className="text-sm font-extrabold text-gray-900 mb-4 flex items-center gap-2 text-left">
               <Volume2 size={16} className="text-pink-500 animate-bounce" />
               Latest Announcements
             </h3>
 
-            <div className="space-y-4">
+            <div className="space-y-4 text-left">
               <div className="p-3 bg-gradient-to-r from-pink-50/60 to-indigo-50/60 border border-indigo-100/20 rounded-2xl">
                 <h4 className="text-xs font-black text-gray-800 leading-tight">Weekly Hackathon Registration</h4>
                 <p className="text-[10px] text-gray-500 mt-1 leading-normal">
