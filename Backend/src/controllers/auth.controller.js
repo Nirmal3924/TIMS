@@ -1,3 +1,4 @@
+const bcrypt = require('bcryptjs');
 const authService = require('../services/auth.service');
 const userRepository = require('../repositories/user.repository');
 
@@ -145,7 +146,6 @@ exports.changePassword = async (req, res) => {
     }
 
     // Verify current password
-    const bcrypt = require('bcryptjs');
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) {
       return res.status(400).json({

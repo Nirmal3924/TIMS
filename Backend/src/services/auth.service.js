@@ -60,6 +60,23 @@ const register = async (data) => {
     isApproved,
   });
 
+  // Create HR profile mapping if role is HR
+  if (user.role === 'HR') {
+    // NOTE: Our Prisma schema doesn't have hrProfile yet, so we'll skip this for now
+    // const { PrismaClient } = require('@prisma/client');
+    // const prisma = new PrismaClient();
+    // await prisma.hrProfile.create({
+    //   data: {
+    //     hrId: `HR-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+    //     fullName: name || 'HR Manager',
+    //     email: email,
+    //     phone: phone || '',
+    //     department: 'Talent Operations',
+    //     userId: user.id,
+    //   }
+    // });
+  }
+
   // If user needs approval, don't generate tokens yet
   if (needsApproval) {
     return {
