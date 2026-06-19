@@ -104,8 +104,8 @@ export default function AdminApprovalDashboard() {
   };
 
   const filteredUsers = users.filter(user => 
-    user.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    user.email.toLowerCase().includes(searchQuery.toLowerCase())
+    (user.name || "").toLowerCase().includes(searchQuery.toLowerCase()) || 
+    (user.email || "").toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   if (!mounted) return null;
@@ -274,11 +274,11 @@ export default function AdminApprovalDashboard() {
                       <td className="py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center text-white font-extrabold shadow-lg">
-                            {user.name.charAt(0)}
+                            {(user.name || "U").charAt(0).toUpperCase()}
                           </div>
                           <div className="space-y-0.5">
-                            <h4 className="text-sm font-bold text-gray-900">{user.name}</h4>
-                            <p className="text-xs text-gray-600">{user.email}</p>
+                            <h4 className="text-sm font-bold text-gray-900">{user.name || "Unnamed User"}</h4>
+                            <p className="text-xs text-gray-600">{user.email || "No email provided"}</p>
                           </div>
                         </div>
                       </td>

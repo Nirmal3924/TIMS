@@ -20,12 +20,9 @@ const courseRoutes = require('./course.routes');
 const feeRoutes = require('./fee.routes');
 const attendanceRoutes = require('./attendance.routes');
 const projectRoutes = require('./project.routes');
-<<<<<<< HEAD
 const hrRoutes = require('./hr.routes');
-=======
 const assignmentRoutes = require('./assignment.routes');
 const settingRoutes = require('./setting.routes');
->>>>>>> nirmal
 // const certificateRoutes = require('./certificate.routes'); // Not implemented yet
 // const reportRoutes = require('./report.routes'); // Not implemented yet
 
@@ -109,12 +106,12 @@ const centralRouteRegistry = [
     routes: projectRoutes,
   },
   {
-<<<<<<< HEAD
     path: '/hr',
     label: 'hr',
     module: 'HR Controller',
     routes: hrRoutes,
-=======
+  },
+  {
     path: '/assignments',
     label: 'assignments',
     module: 'Assignment Management',
@@ -125,7 +122,6 @@ const centralRouteRegistry = [
     label: 'settings',
     module: 'System Settings',
     routes: settingRoutes,
->>>>>>> nirmal
   },
   // {
   //   path: '/certificates',
