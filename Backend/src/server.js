@@ -29,6 +29,15 @@ const startServer = async () => {
       logger.info(`Database: ${gateway.database?.status || 'connected'}`);
       logger.info(`Route Modules: ${gateway.modules}`);
       logger.info('='.repeat(60));
+
+      // Start scheduled messages cron processor (every 60 seconds)
+      const communicationService = require('./services/communication.service');
+      setInterval(() => {
+        communicationService.processScheduledMessages().catch((err) => {
+          logger.error('Failed to process scheduled messages:', err.message);
+        });
+      }, 60000);
+
       logger.info(`Started at: ${new Date().toLocaleString()}`);
       logger.info('='.repeat(60));
     });

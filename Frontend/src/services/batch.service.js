@@ -276,6 +276,18 @@ class BatchService {
     return response.data;
   }
 
+  // Assign students to batch
+  async assignStudents(id, studentIds) {
+    const response = await api.post(`/batches/${id}/assign-students`, { studentIds });
+    return response.data;
+  }
+
+  // Remove student from batch
+  async removeStudent(id, studentId) {
+    const response = await api.delete(`/batches/${id}/students/${studentId}`);
+    return response.data;
+  }
+
   // Download file helper
   downloadFile(blob, filename) {
     const url = window.URL.createObjectURL(new Blob([blob]));

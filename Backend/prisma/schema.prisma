@@ -16,10 +16,9 @@ datasource db {
 
 enum Role {
   ADMIN
-  HR        // Explicit role allocation enabled globally
+  HR
   TRAINER
   STUDENT
-  HR
 }
 
 enum UserStatus {
@@ -37,9 +36,10 @@ enum AttendanceStatus {
 
 enum FeeStatus {
   PENDING
+  PARTIALLY_PAID
   PAID
   OVERDUE
-  PARTIAL
+  REFUNDED
 }
 
 enum ProjectStatus {
@@ -60,24 +60,6 @@ enum CertificateStatus {
 // ============================================
 
 model User {
-<<<<<<< HEAD
-  id         String    @id @default(uuid())
-  email      String    @unique
-  password   String
-  role       Role      @default(STUDENT)
-  name       String?
-  phone      String?
-  avatar     String?
-  isActive   Boolean   @default(true)
-  lastLogin  DateTime? @map("last_login")
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  student    Student?
-  trainer    Trainer?
-  hrProfile  HrProfile? // Establishes clean 1:1 structural bounds with HR Identity
-
-=======
   id              String      @id @default(uuid())
   email           String      @unique
   password        String
@@ -97,8 +79,8 @@ model User {
 
   student         Student?
   trainer         Trainer?
-  
->>>>>>> nirmal
+  hrProfile       HrProfile? // Establishes clean 1:1 structural bounds with HR Identity
+
   // Relations
   notifications Notification[]
   
@@ -157,7 +139,9 @@ model Student {
 
   // Relations
   attendances   Attendance[]
-  fees          Fee[]
+  studentFees   StudentFee[]
+  payments      Payment[]
+  refundRequests RefundRequest[]
   projects      Project[]
   certificates  Certificate[]
   enrollments   Enrollment[]
@@ -212,22 +196,29 @@ model Course {
   duration      String?  
   durationWeeks Int?     @map("duration_weeks")
   price         Float?
+  fees          Float?
+  category      String?
   syllabus      String?
   prerequisites String?
   isActive      Boolean  @default(true)
+  status        String   @default("Active")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   // Relations
-  batches     Batch[]
-  projects    Project[]
-  enrollments Enrollment[]
+  batches      Batch[]
+  projects     Project[]
+  enrollments  Enrollment[]
+  feeStructure FeeStructure?
+  studentFees  StudentFee[]
   
   @@map("courses")
 }
 
 model Batch {
   id              String   @id @default(uuid())
+  name            String   @default("")
+  description     String?
   batchCode       String   @unique @map("batch_code")
   courseId        String   @map("course_id")
   course          Course   @relation(fields: [courseId], references: [id])
@@ -248,6 +239,7 @@ model Batch {
   attendances Attendance[]
   enrollments Enrollment[]
   assignments Assignment[]
+  studentFees StudentFee[]
   
   @@map("batches")
 }
@@ -279,25 +271,80 @@ model Attendance {
 // FEE MANAGEMENT
 // ============================================
 
-model Fee {
-  id              String    @id @default(uuid())
-  studentId       String    @map("student_id")
-  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  feeType         String    @map("fee_type") 
-  amount          Float
-  paidAmount      Float     @map("paid_amount") @default(0)
-  remainingAmount Float     @map("remaining_amount")
-  dueDate         DateTime  @map("due_date")
-  status          FeeStatus @default(PENDING)
-  paymentMethod   String?   @map("payment_method") 
-  transactionId   String?   @map("transaction_id")
-  receiptNumber   String?   @map("receipt_number")
-  remarks         String?
-  paidAt          DateTime? @map("paid_at")
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+model FeeStructure {
+  id                    String   @id @default(uuid())
+  courseId              String   @unique @map("course_id")
+  course                Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  totalFee              Float    @map("total_fee")
+  registrationFee       Float    @map("registration_fee")
+  installmentAllowed    Boolean  @default(true) @map("installment_allowed")
+  numberOfInstallments  Int      @default(3) @map("number_of_installments")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
 
-  @@map("fees")
+  @@map("fee_structures")
+}
+
+model StudentFee {
+  id                String       @id @default(uuid())
+  studentId         String       @map("student_id")
+  student           Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId          String       @map("course_id")
+  course            Course       @relation(fields: [courseId], references: [id])
+  batchId           String?      @map("batch_id")
+  batch             Batch?       @relation(fields: [batchId], references: [id])
+  totalFee          Float        @map("total_fee")
+  discountAmount    Float        @default(0) @map("discount_amount")
+  scholarshipAmount Float        @default(0) @map("scholarship_amount")
+  finalFee          Float        @map("final_fee")
+  paidAmount        Float        @default(0) @map("paid_amount")
+  pendingAmount     Float        @map("pending_amount")
+  status            FeeStatus    @default(PENDING)
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+  
+  payments          Payment[]
+
+  @@map("student_fees")
+}
+
+model Payment {
+  id             String          @id @default(uuid())
+  receiptNumber  String          @unique @map("receipt_number")
+  studentId      String          @map("student_id")
+  student        Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feeRecordId    String          @map("fee_record_id")
+  feeRecord      StudentFee      @relation(fields: [feeRecordId], references: [id], onDelete: Cascade)
+  amount         Float
+  paymentMethod  String          @map("payment_method")
+  transactionId  String?         @map("transaction_id")
+  remarks        String?
+  paymentDate    DateTime        @default(now()) @map("payment_date")
+  collectedBy    String          @map("collected_by")
+  status         String          @default("SUCCESS")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  
+  refundRequests RefundRequest[]
+
+  @@map("payments")
+}
+
+model RefundRequest {
+  id           String    @id @default(uuid())
+  studentId    String    @map("student_id")
+  student      Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  paymentId    String    @map("payment_id")
+  payment      Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  refundAmount Float     @map("refund_amount")
+  reason       String
+  status       String    @default("PENDING")
+  approvedBy   String?   @map("approved_by")
+  approvedAt   DateTime? @map("approved_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@map("refund_requests")
 }
 
 // ============================================
@@ -517,4 +564,142 @@ model Feedback {
   updatedAt   DateTime @updatedAt
 
   @@map("feedbacks")
+}
+
+// ============================================
+// DOCUMENT VERIFICATION MANAGEMENT SYSTEM
+// ============================================
+
+enum DocumentType {
+  AADHAR
+  PAN
+  PASSPORT_PHOTO
+  EDUCATIONAL_CERTIFICATE
+  DEGREE_CERTIFICATE
+  MARK_SHEET
+  RESUME
+  ADDRESS_PROOF
+  EXPERIENCE_CERTIFICATE
+  PROFESSIONAL_CERTIFICATION
+  BANK_DETAILS
+}
+
+enum DocumentStatus {
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  RESUBMITTED
+}
+
+model Document {
+  id              String         @id @default(uuid())
+  userId          String         @map("user_id")
+  userType        String         @map("user_type") // STUDENT or TRAINER
+  documentType    DocumentType   @map("document_type")
+  fileName        String         @map("file_name")
+  fileUrl         String         @map("file_url")
+  fileSize        Int            @map("file_size")
+  mimeType        String         @map("mime_type")
+  status          DocumentStatus @default(PENDING)
+  remarks         String?        @db.Text
+  verifiedBy      String?        @map("verified_by")
+  verifiedAt      DateTime?      @map("verified_at")
+  uploadedAt      DateTime       @default(now()) @map("uploaded_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  deletedAt       DateTime?      @map("deleted_at")
+
+  history         VerificationHistory[]
+
+  @@map("documents")
+}
+
+model VerificationHistory {
+  id          String         @id @default(uuid())
+  documentId  String         @map("document_id")
+  action      String
+  oldStatus   DocumentStatus @map("old_status")
+  newStatus   DocumentStatus @map("new_status")
+  remarks     String?        @db.Text
+  performedBy String         @map("performed_by")
+  performedAt DateTime       @default(now()) @map("performed_at")
+
+  document    Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("verification_history")
+}
+
+// ============================================
+// LEAVE REQUEST MANAGEMENT MODULE
+// ============================================
+
+enum LeaveType {
+  SICK_LEAVE
+  CASUAL_LEAVE
+  EMERGENCY_LEAVE
+  MEDICAL_LEAVE
+  EXAM_LEAVE
+  PERSONAL_LEAVE
+  UNPAID_LEAVE
+}
+
+enum LeaveStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  CLOSED
+}
+
+model LeaveRequest {
+  id            String      @id @default(uuid())
+  name          String
+  role          String      // Student, Trainer, Staff
+  userId        String      @map("user_id")
+  batchId       String?     @map("batch_id")
+  departmentId  String?     @map("department_id")
+  leaveType     LeaveType   @map("leave_type")
+  startDate     DateTime    @map("start_date")
+  endDate       DateTime    @map("end_date")
+  reason        String      @db.Text
+  attachmentUrl String?     @map("attachment_url")
+  appliedAt     DateTime    @default(now()) @map("applied_at")
+  status        LeaveStatus @default(PENDING)
+  remarks       String?     @db.Text
+  approvedBy    String?     @map("approved_by")
+  approvedAt    DateTime?   @map("approved_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  @@map("leave_requests")
+}
+
+model Conversation {
+  id           String   @id @default(uuid())
+  participants String[]
+  lastMessage  String?  @map("last_message")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("conversations")
+}
+
+model Message {
+  id            String    @id @default(uuid())
+  senderId      String    @map("sender_id")
+  receiverId    String?   @map("receiver_id")
+  batchId       String?   @map("batch_id")
+  courseId      String?   @map("course_id")
+  type          String    // announcement, reminder, chat, warning, fee_notice
+  title         String?
+  content       String    @db.Text
+  isBroadcast   Boolean   @default(false) @map("is_broadcast")
+  scheduledAt   DateTime? @map("scheduled_at")
+  sentAt        DateTime  @default(now()) @map("sent_at")
+  readAt        DateTime? @map("read_at")
+  status        String    @default("SENT") // PENDING, SENT, READ
+  attachmentUrl String?   @map("attachment_url")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@map("messages")
 }

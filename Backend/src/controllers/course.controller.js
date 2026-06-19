@@ -1,16 +1,23 @@
 const courseService = require('../services/course.service');
 const AppError = require('../utils/AppError');
+const { getPrisma } = require('../config/db');
+const { createCourseSchema, updateCourseSchema, courseQuerySchema } = require('../validations/course.validation');
 
 class CourseController {
   // GET /api/v1/courses - Get all courses
   async getAllCourses(req, res, next) {
     try {
-      const { page = 1, limit = 10, search = '', status = '' } = req.query;
+      const parsedQuery = courseQuerySchema.parse(req.query);
+      const { page, limit, search, status, category } = parsedQuery;
       
-      const result = await courseService.getAllCourses(page, limit, search, status);
+      const result = await courseService.getAllCourses(page, limit, search, status, category, req.user);
       
       res.status(200).json(result);
     } catch (error) {
+      if (error.name === 'ZodError') {
+        const firstError = error.errors[0]?.message || 'Invalid request query parameters';
+        return next(new AppError(firstError, 400));
+      }
       next(error);
     }
   }
@@ -51,6 +58,28 @@ class CourseController {
     try {
       const { id } = req.params;
       const result = await courseService.getCourseById(id);
+      
+      // Role protection enforcement
+      if (req.user && result?.data) {
+        if (req.user.role === 'TRAINER') {
+          const isAssigned = result.data.batches?.some(batch => batch.trainerId === req.user.trainerProfileId);
+          if (!isAssigned) {
+            throw new AppError('You do not have permission to view this course.', 403);
+          }
+        } else if (req.user.role === 'STUDENT') {
+          const prisma = getPrisma();
+          const enrollment = await prisma.enrollment.findFirst({
+            where: {
+              studentId: req.user.studentProfileId,
+              courseId: id
+            }
+          });
+          if (!enrollment) {
+            throw new AppError('You do not have permission to view this course.', 403);
+          }
+        }
+      }
+
       res.status(200).json(result);
     } catch (error) {
       next(error);
@@ -60,25 +89,26 @@ class CourseController {
   // POST /api/v1/courses - Create new course
   async createCourse(req, res, next) {
     try {
-      const { name, code, description, duration, fees, status } = req.body;
+      const parsedBody = createCourseSchema.parse(req.body);
       
-      // Validate required fields
-      if (!name || !code) {
-        throw new AppError('Name and code are required', 400);
-      }
-
       const courseData = {
-        name,
-        code,
-        description,
-        duration,
-        fees,
-        status,
+        name: parsedBody.name,
+        code: parsedBody.code,
+        description: parsedBody.description,
+        duration: parsedBody.duration,
+        fees: parsedBody.fees,
+        price: parsedBody.fees, // Keep price aligned in DB
+        category: parsedBody.category,
+        status: parsedBody.status,
       };
 
       const result = await courseService.createCourse(courseData);
       res.status(201).json(result);
     } catch (error) {
+      if (error.name === 'ZodError') {
+        const firstError = error.errors[0]?.message || 'Validation failed';
+        return next(new AppError(firstError, 400));
+      }
       next(error);
     }
   }
@@ -87,16 +117,29 @@ class CourseController {
   async updateCourse(req, res, next) {
     try {
       const { id } = req.params;
-      const updateData = req.body;
+      const parsedBody = updateCourseSchema.parse(req.body);
       
-      // Remove fields that shouldn't be updated directly
-      delete updateData.id;
-      delete updateData.createdAt;
-      delete updateData.updatedAt;
+      const updateData = {
+        name: parsedBody.name,
+        code: parsedBody.code,
+        description: parsedBody.description,
+        duration: parsedBody.duration,
+        fees: parsedBody.fees,
+        price: parsedBody.fees, // Keep price aligned in DB
+        category: parsedBody.category,
+        status: parsedBody.status,
+      };
+      
+      // Clean undefined fields
+      Object.keys(updateData).forEach(key => updateData[key] === undefined && delete updateData[key]);
 
       const result = await courseService.updateCourse(id, updateData);
       res.status(200).json(result);
     } catch (error) {
+      if (error.name === 'ZodError') {
+        const firstError = error.errors[0]?.message || 'Validation failed';
+        return next(new AppError(firstError, 400));
+      }
       next(error);
     }
   }
@@ -105,16 +148,29 @@ class CourseController {
   async updateCoursePartial(req, res, next) {
     try {
       const { id } = req.params;
-      const updateData = req.body;
+      const parsedBody = updateCourseSchema.parse(req.body);
       
-      // Remove fields that shouldn't be updated directly
-      delete updateData.id;
-      delete updateData.createdAt;
-      delete updateData.updatedAt;
+      const updateData = {
+        name: parsedBody.name,
+        code: parsedBody.code,
+        description: parsedBody.description,
+        duration: parsedBody.duration,
+        fees: parsedBody.fees,
+        price: parsedBody.fees, // Keep price aligned in DB
+        category: parsedBody.category,
+        status: parsedBody.status,
+      };
+
+      // Clean undefined fields
+      Object.keys(updateData).forEach(key => updateData[key] === undefined && delete updateData[key]);
 
       const result = await courseService.updateCourse(id, updateData);
       res.status(200).json(result);
     } catch (error) {
+      if (error.name === 'ZodError') {
+        const firstError = error.errors[0]?.message || 'Validation failed';
+        return next(new AppError(firstError, 400));
+      }
       next(error);
     }
   }

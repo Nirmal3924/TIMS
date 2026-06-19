@@ -12,11 +12,11 @@ router.get('/select', courseController.getCoursesForSelect);
 router.get('/trainer/:trainerId', courseController.getCoursesByTrainer);
 router.get('/:id', courseController.getCourseById);
 
-// Admin-only routes
-router.post('/', authorize('ADMIN'), courseController.createCourse);
-router.put('/:id', authorize('ADMIN'), courseController.updateCourse);
-router.patch('/:id', authorize('ADMIN'), courseController.updateCoursePartial);
-router.delete('/:id', authorize('ADMIN'), courseController.deleteCourse);
-router.delete('/:id/soft', authorize('ADMIN'), courseController.softDeleteCourse);
+// Admin and HR routes
+router.post('/', authorize('ADMIN', 'HR'), courseController.createCourse);
+router.put('/:id', authorize('ADMIN', 'HR'), courseController.updateCourse);
+router.patch('/:id', authorize('ADMIN', 'HR'), courseController.updateCoursePartial);
+router.delete('/:id', authorize('ADMIN', 'HR'), courseController.deleteCourse);
+router.delete('/:id/soft', authorize('ADMIN', 'HR'), courseController.softDeleteCourse);
 
 module.exports = router;

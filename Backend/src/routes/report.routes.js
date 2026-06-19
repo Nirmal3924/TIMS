@@ -149,7 +149,7 @@ router.use(authenticate);
 // GET /api/v1/reports/dashboard - Aggregated dashboard metrics
 router.get(
   '/dashboard',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportFilterSchema),
   reportController.getDashboardSummary
 );
@@ -157,7 +157,7 @@ router.get(
 // GET /api/v1/reports/operational - Dashboard + revenue trend + batch performance
 router.get(
   '/operational',
-  authorize('ADMIN'),
+  authorize('ADMIN', 'HR'),
   validate(reportFilterSchema),
   reportController.getOperationalSummary
 );
@@ -169,7 +169,7 @@ router.get(
 // GET /api/v1/reports/analytics/students - Student enrollment & status analytics
 router.get(
   '/analytics/students',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportFilterSchema),
   reportController.getStudentAnalytics
 );
@@ -177,7 +177,7 @@ router.get(
 // GET /api/v1/reports/analytics/students/trend - Monthly admission trend
 router.get(
   '/analytics/students/trend',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportTrendSchema),
   reportController.getStudentAdmissionTrend
 );
@@ -189,7 +189,7 @@ router.get(
 // GET /api/v1/reports/analytics/fees - Fee collection & status analytics
 router.get(
   '/analytics/fees',
-  authorize('ADMIN'),
+  authorize('ADMIN', 'HR'),
   validate(reportFilterSchema),
   reportController.getFeeAnalytics
 );
@@ -197,7 +197,7 @@ router.get(
 // GET /api/v1/reports/analytics/fees/aging - Overdue fee aging buckets
 router.get(
   '/analytics/fees/aging',
-  authorize('ADMIN'),
+  authorize('ADMIN', 'HR'),
   validate(reportFilterSchema),
   reportController.getFeeAgingAnalytics
 );
@@ -205,7 +205,7 @@ router.get(
 // GET /api/v1/reports/analytics/revenue - Monthly revenue collection trend
 router.get(
   '/analytics/revenue',
-  authorize('ADMIN'),
+  authorize('ADMIN', 'HR'),
   validate(reportTrendSchema),
   reportController.getRevenueTrend
 );
@@ -217,7 +217,7 @@ router.get(
 // GET /api/v1/reports/analytics/attendance - Attendance rate & status breakdown
 router.get(
   '/analytics/attendance',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportFilterSchema),
   reportController.getAttendanceAnalytics
 );
@@ -225,7 +225,7 @@ router.get(
 // GET /api/v1/reports/analytics/attendance/batches - Attendance grouped by batch
 router.get(
   '/analytics/attendance/batches',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportFilterSchema),
   reportController.getAttendanceByBatchAnalytics
 );
@@ -237,7 +237,7 @@ router.get(
 // GET /api/v1/reports/analytics/projects - Project submission analytics
 router.get(
   '/analytics/projects',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportFilterSchema),
   reportController.getProjectAnalytics
 );
@@ -245,7 +245,7 @@ router.get(
 // GET /api/v1/reports/analytics/projects/evaluations - Trainer evaluation summary
 router.get(
   '/analytics/projects/evaluations',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportFilterSchema),
   reportController.getProjectEvaluationAnalytics
 );
@@ -257,7 +257,7 @@ router.get(
 // GET /api/v1/reports/analytics/certificates - Certificate issuance analytics
 router.get(
   '/analytics/certificates',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(certificateAnalyticsSchema),
   reportController.getCertificateAnalytics
 );
@@ -269,7 +269,7 @@ router.get(
 // GET /api/v1/reports/analytics/courses/top - Top courses by enrollment
 router.get(
   '/analytics/courses/top',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportLimitSchema),
   reportController.getTopCoursesByEnrollment
 );
@@ -277,7 +277,7 @@ router.get(
 // GET /api/v1/reports/analytics/batches/performance - Batch capacity & activity snapshot
 router.get(
   '/analytics/batches/performance',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportFilterSchema),
   reportController.getBatchPerformance
 );
@@ -289,7 +289,7 @@ router.get(
 // GET /api/v1/reports/analytics/students/:studentId/performance - Student performance tracker
 router.get(
   '/analytics/students/:studentId/performance',
-  authorize('ADMIN', 'TRAINER', 'STUDENT'),
+  authorize('ADMIN', 'HR', 'TRAINER', 'STUDENT'),
   validate(reportFilterSchema),
   reportController.getStudentPerformanceTracker
 );
@@ -297,7 +297,7 @@ router.get(
 // GET /api/v1/reports/analytics/courses/completion - Course completion analytics
 router.get(
   '/analytics/courses/completion',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   validate(reportFilterSchema),
   reportController.getCourseCompletionAnalytics
 );
@@ -305,7 +305,7 @@ router.get(
 // GET /api/v1/reports/analytics/trainers/efficiency - Trainer efficiency report
 router.get(
   '/analytics/trainers/efficiency',
-  authorize('ADMIN'),
+  authorize('ADMIN', 'HR'),
   validate(reportFilterSchema),
   reportController.getTrainerEfficiencyReport
 );
@@ -313,7 +313,7 @@ router.get(
 // GET /api/v1/reports/analytics/trainers/:trainerId/efficiency - Individual trainer efficiency
 router.get(
   '/analytics/trainers/:trainerId/efficiency',
-  authorize('ADMIN'),
+  authorize('ADMIN', 'HR'),
   validate(reportFilterSchema),
   reportController.getTrainerEfficiencyReport
 );
@@ -321,14 +321,14 @@ router.get(
 // GET /api/v1/reports/analytics/attendance/realtime - Real-time attendance tracker
 router.get(
   '/analytics/attendance/realtime',
-  authorize('ADMIN', 'TRAINER'),
+  authorize('ADMIN', 'HR', 'TRAINER'),
   reportController.getRealTimeAttendanceTracker
 );
 
 // GET /api/v1/reports/analytics/fees/forecast - Fee collection forecast
 router.get(
   '/analytics/fees/forecast',
-  authorize('ADMIN'),
+  authorize('ADMIN', 'HR'),
   validate(reportFilterSchema),
   reportController.getFeeCollectionForecast
 );
@@ -338,7 +338,7 @@ router.get(
 // ============================================
 
 // GET /api/v1/reports/schemas - Expose compiled filter/response contracts
-router.get('/schemas', authorize('ADMIN', 'TRAINER'), (req, res) => {
+router.get('/schemas', authorize('ADMIN', 'HR', 'TRAINER'), (req, res) => {
   res.status(200).json({
     success: true,
     message: 'Report API schemas',

@@ -28,7 +28,6 @@ async function main() {
 
   console.log('✅ Admin created: admin@tims.com / password123');
 
-<<<<<<< HEAD
   // 1b. Create HR User & Profile
   const hrUser = await prisma.user.upsert({
     where: { email: 'hr@tims.com' },
@@ -57,10 +56,7 @@ async function main() {
 
   console.log('✅ HR User & Profile created: hr@tims.com / password123');
 
-  // 2. Create Trainer
-=======
   // 2. Create Trainer (PENDING)
->>>>>>> nirmal
   const trainerUser = await prisma.user.upsert({
     where: { email: 'trainer@tims.com' },
     update: {},
@@ -75,23 +71,7 @@ async function main() {
     },
   });
 
-  // 3. Create HR (PENDING)
-  const hrUser = await prisma.user.upsert({
-    where: { email: 'hr@tims.com' },
-    update: {},
-    create: {
-      email: 'hr@tims.com',
-      password,
-      role: 'HR',
-      name: 'Jane HR',
-      phone: '+91-6666666666',
-      status: 'PENDING',
-      isApproved: false,
-    },
-  });
-
   console.log('✅ Trainer created: trainer@tims.com / password123 (Pending approval)');
-  console.log('✅ HR created: hr@tims.com / password123 (Pending approval)');
 
   // 4. Create Trainer Profile
   const trainer = await prisma.trainer.upsert({
@@ -194,13 +174,8 @@ async function main() {
   console.log('\n🎉 Database seeded successfully!');
   console.log('\n--- Login Credentials ---');
   console.log('Admin: admin@tims.com / password123');
-<<<<<<< HEAD
   console.log('HR: hr@tims.com / password123');
-  console.log('Trainer: trainer@tims.com / password123');
-=======
   console.log('Trainer: trainer@tims.com / password123 (Pending approval)');
-  console.log('HR: hr@tims.com / password123 (Pending approval)');
->>>>>>> nirmal
   console.log('Student: student@tims.com / password123');
 }
 

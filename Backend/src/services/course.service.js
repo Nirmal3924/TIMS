@@ -3,13 +3,15 @@ const AppError = require('../utils/AppError');
 
 class CourseService {
   // Get all courses with pagination and filters
-  async getAllCourses(page, limit, search, status) {
+  async getAllCourses(page, limit, search, status, category, user) {
     try {
       const result = await courseRepository.getAllCourses(
         parseInt(page),
         parseInt(limit),
         search,
-        status
+        status,
+        category,
+        user
       );
       
       return {
