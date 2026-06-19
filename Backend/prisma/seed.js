@@ -28,7 +28,7 @@ async function main() {
 
   console.log('✅ Admin created: admin@tims.com / password123');
 
-  // Create HR User & Profile
+  // 1b. Create HR User & Profile
   const hrUser = await prisma.user.upsert({
     where: { email: 'hr@tims.com' },
     update: {},
@@ -59,7 +59,7 @@ async function main() {
 
   console.log('✅ HR User & Profile created: hr@tims.com / password123');
 
-  // Create Trainer User
+  // 2. Create Trainer (APPROVED)
   const trainerUser = await prisma.user.upsert({
     where: { email: 'trainer@tims.com' },
     update: {},
@@ -75,7 +75,7 @@ async function main() {
     },
   });
 
-  console.log('✅ Trainer User created: trainer@tims.com / password123');
+  console.log('✅ Trainer created: trainer@tims.com / password123');
 
   // 4. Create Trainer Profile
   const trainer = await prisma.trainer.upsert({

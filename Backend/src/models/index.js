@@ -86,6 +86,8 @@ const Course = sequelize.define('Course', {
   duration: { type: DataTypes.STRING },
   durationWeeks: { type: DataTypes.INTEGER, field: 'duration_weeks' },
   price: { type: DataTypes.FLOAT },
+  fees: { type: DataTypes.FLOAT },
+  category: { type: DataTypes.STRING },
   syllabus: { type: DataTypes.TEXT },
   prerequisites: { type: DataTypes.TEXT },
   imageUrl: { type: DataTypes.STRING, field: 'image_url' },
@@ -93,10 +95,13 @@ const Course = sequelize.define('Course', {
   modules: { type: DataTypes.TEXT },
   learningOutcomes: { type: DataTypes.TEXT, field: 'learning_outcomes' },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_active' },
+  status: { type: DataTypes.STRING, defaultValue: 'Active' },
 }, { tableName: 'courses' });
 
 const Batch = sequelize.define('Batch', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  name: { type: DataTypes.STRING, defaultValue: '', allowNull: false },
+  description: { type: DataTypes.TEXT },
   batchCode: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'batch_code' },
   courseId: { type: DataTypes.UUID, allowNull: false, field: 'course_id' },
   trainerId: { type: DataTypes.UUID, field: 'trainer_id' },
@@ -127,21 +132,53 @@ const Attendance = sequelize.define('Attendance', {
   ]
 });
 
-const Fee = sequelize.define('Fee', {
+const FeeStructure = sequelize.define('FeeStructure', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  courseId: { type: DataTypes.UUID, allowNull: false, unique: true, field: 'course_id' },
+  totalFee: { type: DataTypes.FLOAT, allowNull: false, field: 'total_fee' },
+  registrationFee: { type: DataTypes.FLOAT, allowNull: false, field: 'registration_fee' },
+  installmentAllowed: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'installment_allowed' },
+  numberOfInstallments: { type: DataTypes.INTEGER, defaultValue: 3, field: 'number_of_installments' },
+}, { tableName: 'fee_structures' });
+
+const StudentFee = sequelize.define('StudentFee', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  feeType: { type: DataTypes.STRING, allowNull: false, field: 'fee_type' },
-  amount: { type: DataTypes.FLOAT, allowNull: false },
+  courseId: { type: DataTypes.UUID, allowNull: false, field: 'course_id' },
+  batchId: { type: DataTypes.UUID, field: 'batch_id' },
+  totalFee: { type: DataTypes.FLOAT, allowNull: false, field: 'total_fee' },
+  discountAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'discount_amount' },
+  scholarshipAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'scholarship_amount' },
+  finalFee: { type: DataTypes.FLOAT, allowNull: false, field: 'final_fee' },
   paidAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'paid_amount' },
-  remainingAmount: { type: DataTypes.FLOAT, allowNull: false, field: 'remaining_amount' },
-  dueDate: { type: DataTypes.DATE, allowNull: false, field: 'due_date' },
+  pendingAmount: { type: DataTypes.FLOAT, allowNull: false, field: 'pending_amount' },
   status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
-  paymentMethod: { type: DataTypes.STRING, field: 'payment_method' },
+}, { tableName: 'student_fees' });
+
+const Payment = sequelize.define('Payment', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  receiptNumber: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'receipt_number' },
+  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
+  feeRecordId: { type: DataTypes.UUID, allowNull: false, field: 'fee_record_id' },
+  amount: { type: DataTypes.FLOAT, allowNull: false },
+  paymentMethod: { type: DataTypes.STRING, allowNull: false, field: 'payment_method' },
   transactionId: { type: DataTypes.STRING, field: 'transaction_id' },
-  receiptNumber: { type: DataTypes.STRING, field: 'receipt_number' },
   remarks: { type: DataTypes.STRING },
-  paidAt: { type: DataTypes.DATE, field: 'paid_at' },
-}, { tableName: 'fees' });
+  paymentDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'payment_date' },
+  collectedBy: { type: DataTypes.UUID, allowNull: false, field: 'collected_by' },
+  status: { type: DataTypes.STRING, defaultValue: 'SUCCESS' },
+}, { tableName: 'payments' });
+
+const RefundRequest = sequelize.define('RefundRequest', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
+  paymentId: { type: DataTypes.UUID, allowNull: false, field: 'payment_id' },
+  refundAmount: { type: DataTypes.FLOAT, allowNull: false, field: 'refund_amount' },
+  reason: { type: DataTypes.TEXT, allowNull: false },
+  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
+  approvedBy: { type: DataTypes.UUID, field: 'approved_by' },
+  approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
+}, { tableName: 'refund_requests' });
 
 const Project = sequelize.define('Project', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -194,6 +231,25 @@ const Notification = sequelize.define('Notification', {
   link: { type: DataTypes.STRING },
   metadata: { type: DataTypes.TEXT },
 }, { tableName: 'notifications' });
+
+const LeaveRequest = sequelize.define('LeaveRequest', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  name: { type: DataTypes.STRING, allowNull: false },
+  role: { type: DataTypes.STRING, allowNull: false }, // Student, Trainer, Staff
+  userId: { type: DataTypes.UUID, allowNull: false, field: 'user_id' },
+  batchId: { type: DataTypes.UUID, field: 'batch_id' },
+  departmentId: { type: DataTypes.STRING, field: 'department_id' },
+  leaveType: { type: DataTypes.STRING, allowNull: false, field: 'leave_type' }, // SICK_LEAVE, CASUAL_LEAVE, etc.
+  startDate: { type: DataTypes.DATE, allowNull: false, field: 'start_date' },
+  endDate: { type: DataTypes.DATE, allowNull: false, field: 'end_date' },
+  reason: { type: DataTypes.TEXT, allowNull: false },
+  attachmentUrl: { type: DataTypes.STRING, field: 'attachment_url' },
+  appliedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'applied_at' },
+  status: { type: DataTypes.STRING, defaultValue: 'PENDING' }, // PENDING, APPROVED, etc.
+  remarks: { type: DataTypes.TEXT },
+  approvedBy: { type: DataTypes.UUID, field: 'approved_by' },
+  approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
+}, { tableName: 'leave_requests' });
 
 const Setting = sequelize.define('Setting', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -283,6 +339,34 @@ const Feedback = sequelize.define('Feedback', {
   respondedAt: { type: DataTypes.DATE, field: 'responded_at' },
 }, { tableName: 'feedbacks' });
 
+const Document = sequelize.define('Document', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false, field: 'user_id' },
+  userType: { type: DataTypes.STRING, allowNull: false, field: 'user_type' },
+  documentType: { type: DataTypes.STRING, allowNull: false, field: 'document_type' },
+  fileName: { type: DataTypes.STRING, allowNull: false, field: 'file_name' },
+  fileUrl: { type: DataTypes.STRING, allowNull: false, field: 'file_url' },
+  fileSize: { type: DataTypes.INTEGER, allowNull: false, field: 'file_size' },
+  mimeType: { type: DataTypes.STRING, allowNull: false, field: 'mime_type' },
+  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
+  remarks: { type: DataTypes.TEXT },
+  verifiedBy: { type: DataTypes.UUID, field: 'verified_by' },
+  verifiedAt: { type: DataTypes.DATE, field: 'verified_at' },
+  uploadedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'uploaded_at' },
+  deletedAt: { type: DataTypes.DATE, field: 'deleted_at' },
+}, { tableName: 'documents', paranoid: true });
+
+const VerificationHistory = sequelize.define('VerificationHistory', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  documentId: { type: DataTypes.UUID, allowNull: false, field: 'document_id' },
+  action: { type: DataTypes.STRING, allowNull: false },
+  oldStatus: { type: DataTypes.STRING, allowNull: false, field: 'old_status' },
+  newStatus: { type: DataTypes.STRING, allowNull: false, field: 'new_status' },
+  remarks: { type: DataTypes.TEXT },
+  performedBy: { type: DataTypes.UUID, allowNull: false, field: 'performed_by' },
+  performedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'performed_at' },
+}, { tableName: 'verification_history' });
+
 // Associations
 User.hasOne(Student, { foreignKey: 'userId', as: 'student', onDelete: 'CASCADE' });
 Student.belongsTo(User, { foreignKey: 'userId', as: 'user' });
@@ -299,8 +383,29 @@ Notification.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 Student.hasMany(Attendance, { foreignKey: 'studentId', as: 'attendances', onDelete: 'CASCADE' });
 Attendance.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
 
-Student.hasMany(Fee, { foreignKey: 'studentId', as: 'fees', onDelete: 'CASCADE' });
-Fee.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+Student.hasMany(StudentFee, { foreignKey: 'studentId', as: 'studentFees', onDelete: 'CASCADE' });
+StudentFee.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Student.hasMany(Payment, { foreignKey: 'studentId', as: 'payments', onDelete: 'CASCADE' });
+Payment.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Student.hasMany(RefundRequest, { foreignKey: 'studentId', as: 'refundRequests', onDelete: 'CASCADE' });
+RefundRequest.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Course.hasOne(FeeStructure, { foreignKey: 'courseId', as: 'feeStructure', onDelete: 'CASCADE' });
+FeeStructure.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
+Course.hasMany(StudentFee, { foreignKey: 'courseId', as: 'studentFees' });
+StudentFee.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
+Batch.hasMany(StudentFee, { foreignKey: 'batchId', as: 'studentFees' });
+StudentFee.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
+
+StudentFee.hasMany(Payment, { foreignKey: 'feeRecordId', as: 'payments', onDelete: 'CASCADE' });
+Payment.belongsTo(StudentFee, { foreignKey: 'feeRecordId', as: 'feeRecord' });
+
+Payment.hasMany(RefundRequest, { foreignKey: 'paymentId', as: 'refundRequests', onDelete: 'CASCADE' });
+RefundRequest.belongsTo(Payment, { foreignKey: 'paymentId', as: 'payment' });
 
 Student.hasMany(Project, { foreignKey: 'studentId', as: 'projects', onDelete: 'CASCADE' });
 Project.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
@@ -356,6 +461,37 @@ Evaluation.belongsTo(Project, { foreignKey: 'projectId', as: 'project' });
 Assignment.hasMany(Submission, { foreignKey: 'assignmentId', as: 'submissions', onDelete: 'CASCADE' });
 Submission.belongsTo(Assignment, { foreignKey: 'assignmentId', as: 'assignment' });
 
+Document.hasMany(VerificationHistory, { foreignKey: 'documentId', as: 'history', onDelete: 'CASCADE' });
+VerificationHistory.belongsTo(Document, { foreignKey: 'documentId', as: 'document' });
+
+const Conversation = sequelize.define('Conversation', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  participants: { type: DataTypes.ARRAY(DataTypes.STRING), allowNull: false },
+  lastMessage: { type: DataTypes.TEXT, field: 'last_message' },
+}, { tableName: 'conversations' });
+
+const Message = sequelize.define('Message', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  senderId: { type: DataTypes.UUID, allowNull: false, field: 'sender_id' },
+  receiverId: { type: DataTypes.UUID, field: 'receiver_id' },
+  batchId: { type: DataTypes.UUID, field: 'batch_id' },
+  courseId: { type: DataTypes.UUID, field: 'course_id' },
+  type: { type: DataTypes.STRING, allowNull: false },
+  title: { type: DataTypes.STRING },
+  content: { type: DataTypes.TEXT, allowNull: false },
+  isBroadcast: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_broadcast' },
+  scheduledAt: { type: DataTypes.DATE, field: 'scheduled_at' },
+  sentAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'sent_at' },
+  readAt: { type: DataTypes.DATE, field: 'read_at' },
+  status: { type: DataTypes.STRING, defaultValue: 'SENT' },
+  attachmentUrl: { type: DataTypes.STRING, field: 'attachment_url' },
+}, { tableName: 'messages' });
+
+User.hasMany(Message, { foreignKey: 'senderId', as: 'sentMessages' });
+Message.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
+User.hasMany(Message, { foreignKey: 'receiverId', as: 'receivedMessages' });
+Message.belongsTo(User, { foreignKey: 'receiverId', as: 'receiver' });
+
 module.exports = {
   sequelize,
   User,
@@ -365,7 +501,10 @@ module.exports = {
   Course,
   Batch,
   Attendance,
-  Fee,
+  FeeStructure,
+  StudentFee,
+  Payment,
+  RefundRequest,
   Project,
   Evaluation,
   Certificate,
@@ -376,4 +515,9 @@ module.exports = {
   Assignment,
   Submission,
   Feedback,
+  Document,
+  VerificationHistory,
+  LeaveRequest,
+  Conversation,
+  Message,
 };

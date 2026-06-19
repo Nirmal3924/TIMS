@@ -8,7 +8,7 @@ class BatchRepository {
   // ============================================
 
   // Get all batches with pagination and filters
-  async getAllBatches(page = 1, limit = 10, search = '', status = '', courseId = '') {
+  async getAllBatches(page = 1, limit = 10, search = '', status = '', courseId = '', user = null) {
     const skip = (page - 1) * limit;
     
     const where = {};
@@ -19,12 +19,7 @@ class BatchRepository {
         { batchCode: { contains: search, mode: 'insensitive' } },
         { timing: { contains: search, mode: 'insensitive' } },
         { roomNumber: { contains: search, mode: 'insensitive' } },
-        { course: {
-          name: { contains: search, mode: 'insensitive' }
-        }},
-        { trainer: {
-          fullName: { contains: search, mode: 'insensitive' }
-        }},
+        { name: { contains: search, mode: 'insensitive' } },
       ];
     }
     
@@ -36,6 +31,19 @@ class BatchRepository {
     // Filter by course
     if (courseId) {
       where.courseId = courseId;
+    }
+
+    // Role-based filtering
+    if (user) {
+      if (user.role === 'TRAINER') {
+        where.trainerId = user.trainerProfileId;
+      } else if (user.role === 'STUDENT') {
+        where.enrollments = {
+          some: {
+            studentId: user.studentProfileId,
+          },
+        };
+      }
     }
     
     const [batches, total] = await Promise.all([

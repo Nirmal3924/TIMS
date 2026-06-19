@@ -7,20 +7,15 @@ const { evaluateProjectSchema } = require('../validations/project.validation');
 
 router.use(authenticate);
 
-// Admin-only routes for trainer CRUD
-const pending = (action) => (req, res) =>
-  res.status(501).json({
-    success: false,
-    message: `Trainer endpoint "${action}" is pending controller implementation.`,
-    type: 'MODULE_NOT_IMPLEMENTED',
-  });
+const { createTrainerSchema, updateTrainerSchema } = require('../validations/trainer.validation');
 
-router.get('/', authorize('ADMIN'), pending('list'));
-router.get('/:id', authorize('ADMIN'), pending('getById'));
-router.post('/', authorize('ADMIN'), pending('create'));
-router.put('/:id', authorize('ADMIN'), pending('update'));
-router.patch('/:id', authorize('ADMIN'), pending('patch'));
-router.delete('/:id', authorize('ADMIN'), pending('delete'));
+// Routes for trainer CRUD (Accessible by ADMIN and HR)
+router.get('/', authorize('ADMIN', 'HR'), trainerController.getAllTrainers);
+router.get('/:id', authorize('ADMIN', 'HR'), trainerController.getTrainerById);
+router.post('/', authorize('ADMIN', 'HR'), validateBody(createTrainerSchema), trainerController.createTrainer);
+router.put('/:id', authorize('ADMIN', 'HR'), validateBody(updateTrainerSchema), trainerController.updateTrainer);
+router.patch('/:id', authorize('ADMIN', 'HR'), validateBody(updateTrainerSchema), trainerController.updateTrainer);
+router.delete('/:id', authorize('ADMIN', 'HR'), trainerController.deleteTrainer);
 
 // Trainer-specific routes (accessible by ADMIN and TRAINER)
 router.get('/batches/:trainerId', authorize('ADMIN', 'TRAINER'), trainerController.getTrainerBatches);

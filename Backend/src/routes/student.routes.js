@@ -27,152 +27,152 @@ router.use(authenticate);
 // ============================================
 
 // GET /api/v1/students/stats - Get overall statistics
-router.get('/stats', studentController.getStudentStats);
+router.get('/stats', authorize('ADMIN', 'HR'), studentController.getStudentStats);
 
 // GET /api/v1/students/stats/courses - Get students by course stats
-router.get('/stats/courses', studentController.getStudentsByCourseStats);
+router.get('/stats/courses', authorize('ADMIN', 'HR'), studentController.getStudentsByCourseStats);
 
 // GET /api/v1/students/stats/batches - Get students by batch stats
-router.get('/stats/batches', studentController.getStudentsByBatchStats);
+router.get('/stats/batches', authorize('ADMIN', 'HR'), studentController.getStudentsByBatchStats);
 
 // GET /api/v1/students/stats/colleges - Get students by college stats
-router.get('/stats/colleges', studentController.getStudentsByCollegeStats);
+router.get('/stats/colleges', authorize('ADMIN', 'HR'), studentController.getStudentsByCollegeStats);
 
 // GET /api/v1/students/stats/enrollment-trend - Get enrollment trend
-router.get('/stats/enrollment-trend', studentController.getEnrollmentTrend);
+router.get('/stats/enrollment-trend', authorize('ADMIN', 'HR'), studentController.getEnrollmentTrend);
 
 // ============================================
 // READ OPERATIONS (All Authenticated Users)
 // ============================================
 
 // GET /api/v1/students - Get all students with pagination, search, and filter
-router.get('/', validateQuery(paginationSchema), studentController.getAllStudents);
+router.get('/', authorize('ADMIN', 'HR', 'TRAINER'), validateQuery(paginationSchema), studentController.getAllStudents);
 
 // GET /api/v1/students/search - Advanced search
-router.get('/search', studentController.advancedSearch);
+router.get('/search', authorize('ADMIN', 'HR', 'TRAINER'), studentController.advancedSearch);
 
 // GET /api/v1/students/batch/:batch - Get students by batch
-router.get('/batch/:batch', studentController.getStudentsByBatch);
+router.get('/batch/:batch', authorize('ADMIN', 'HR', 'TRAINER'), studentController.getStudentsByBatch);
 
 // GET /api/v1/students/course/:course - Get students by course
-router.get('/course/:course', studentController.getStudentsByCourse);
+router.get('/course/:course', authorize('ADMIN', 'HR', 'TRAINER'), studentController.getStudentsByCourse);
 
 // GET /api/v1/students/college/:college - Get students by college
-router.get('/college/:college', studentController.getStudentsByCollege);
+router.get('/college/:college', authorize('ADMIN', 'HR'), studentController.getStudentsByCollege);
 
 // GET /api/v1/students/active - Get active students only
-router.get('/active', studentController.getActiveStudents);
+router.get('/active', authorize('ADMIN', 'HR'), studentController.getActiveStudents);
 
 // GET /api/v1/students/pending-fees - Get students with pending fees
-router.get('/pending-fees', studentController.getStudentsWithPendingFees);
+router.get('/pending-fees', authorize('ADMIN', 'HR'), studentController.getStudentsWithPendingFees);
 
 // GET /api/v1/students/date-range - Get students by date range
-router.get('/date-range', studentController.getStudentsByDateRange);
+router.get('/date-range', authorize('ADMIN', 'HR'), studentController.getStudentsByDateRange);
 
 // GET /api/v1/students/export - Export students data
-router.get('/export', authorize('ADMIN'), studentController.exportStudents);
+router.get('/export', authorize('ADMIN', 'HR'), studentController.exportStudents);
 
 // GET /api/v1/students/next-id - Get next student ID
-router.get('/next-id', studentController.getNextStudentId);
+router.get('/next-id', authorize('ADMIN', 'HR'), studentController.getNextStudentId);
 
 // GET /api/v1/students/email/:email - Get student by email
-router.get('/email/:email', studentController.getStudentByEmail);
+router.get('/email/:email', authorize('ADMIN', 'HR'), studentController.getStudentByEmail);
 
 // GET /api/v1/students/student-id/:studentId - Get student by student ID
-router.get('/student-id/:studentId', studentController.getStudentByStudentId);
+router.get('/student-id/:studentId', authorize('ADMIN', 'HR', 'TRAINER'), studentController.getStudentByStudentId);
 
 // GET /api/v1/students/:id - Get student by ID (detailed)
-router.get('/:id', studentController.getStudentById);
+router.get('/:id', authorize('ADMIN', 'HR', 'TRAINER', 'STUDENT'), studentController.getStudentById);
 
 // ============================================
-// CREATE OPERATIONS (Admin Only)
+// CREATE OPERATIONS (Admin & HR)
 // ============================================
 
 // POST /api/v1/students - Create new student
-router.post('/', authorize('ADMIN'), validateBody(createStudentSchema), studentController.createStudent);
+router.post('/', authorize('ADMIN', 'HR'), validateBody(createStudentSchema), studentController.createStudent);
 
 // POST /api/v1/students/bulk - Bulk create students
-router.post('/bulk', authorize('ADMIN'), studentController.bulkCreateStudents);
+router.post('/bulk', authorize('ADMIN', 'HR'), studentController.bulkCreateStudents);
 
 // POST /api/v1/students/import - Import students from file
-router.post('/import', authorize('ADMIN'), studentController.importStudents);
+router.post('/import', authorize('ADMIN', 'HR'), studentController.importStudents);
 
 // ============================================
-// UPDATE OPERATIONS (Admin Only)
+// UPDATE OPERATIONS (Admin & HR)
 // ============================================
 
 // PUT /api/v1/students/:id - Update student completely
-router.put('/:id', authorize('ADMIN'), validateBody(updateStudentSchema), studentController.updateStudent);
+router.put('/:id', authorize('ADMIN', 'HR'), validateBody(updateStudentSchema), studentController.updateStudent);
 
 // PATCH /api/v1/students/:id - Update student partially
-router.patch('/:id', authorize('ADMIN'), validateBody(updateStudentSchema), studentController.updateStudentPartial);
+router.patch('/:id', authorize('ADMIN', 'HR'), validateBody(updateStudentSchema), studentController.updateStudentPartial);
 
 // PATCH /api/v1/students/:id/status - Update student status
-router.patch('/:id/status', authorize('ADMIN'), studentController.updateStudentStatus);
+router.patch('/:id/status', authorize('ADMIN', 'HR'), studentController.updateStudentStatus);
 
 // PATCH /api/v1/students/:id/batch - Update student batch
-router.patch('/:id/batch', authorize('ADMIN'), studentController.updateStudentBatch);
+router.patch('/:id/batch', authorize('ADMIN', 'HR'), studentController.updateStudentBatch);
 
 // PATCH /api/v1/students/:id/course - Update student course
-router.patch('/:id/course', authorize('ADMIN'), studentController.updateStudentCourse);
+router.patch('/:id/course', authorize('ADMIN', 'HR'), studentController.updateStudentCourse);
 
 // PATCH /api/v1/students/bulk/status - Bulk update status
-router.patch('/bulk/status', authorize('ADMIN'), studentController.bulkUpdateStatus);
+router.patch('/bulk/status', authorize('ADMIN', 'HR'), studentController.bulkUpdateStatus);
 
 // ============================================
-// DELETE OPERATIONS (Admin Only)
+// DELETE OPERATIONS (Admin & HR)
 // ============================================
 
 // DELETE /api/v1/students/:id - Delete student (hard delete)
-router.delete('/:id', authorize('ADMIN'), studentController.deleteStudent);
+router.delete('/:id', authorize('ADMIN', 'HR'), studentController.deleteStudent);
 
 // DELETE /api/v1/students/bulk - Bulk delete students
-router.delete('/bulk', authorize('ADMIN'), studentController.bulkDeleteStudents);
+router.delete('/bulk', authorize('ADMIN', 'HR'), studentController.bulkDeleteStudents);
 
 // DELETE /api/v1/students/:id/soft - Soft delete student (set Inactive)
-router.delete('/:id/soft', authorize('ADMIN'), studentController.softDeleteStudent);
+router.delete('/:id/soft', authorize('ADMIN', 'HR'), studentController.softDeleteStudent);
 
 // ============================================
 // VALIDATION ROUTES
 // ============================================
 
 // GET /api/v1/students/validate/email/:email - Check if email exists
-router.get('/validate/email/:email', studentController.validateEmail);
+router.get('/validate/email/:email', authorize('ADMIN', 'HR'), studentController.validateEmail);
 
 // GET /api/v1/students/validate/student-id/:studentId - Check if student ID exists
-router.get('/validate/student-id/:studentId', studentController.validateStudentId);
+router.get('/validate/student-id/:studentId', authorize('ADMIN', 'HR'), studentController.validateStudentId);
 
 // POST /api/v1/students/validate - Validate single student data
-router.post('/validate', authorize('ADMIN'), studentController.validateStudent);
+router.post('/validate', authorize('ADMIN', 'HR'), studentController.validateStudent);
 
 // POST /api/v1/students/batch/validate - Validate multiple students for bulk import
-router.post('/batch/validate', authorize('ADMIN'), studentController.batchValidateStudents);
+router.post('/batch/validate', authorize('ADMIN', 'HR'), studentController.batchValidateStudents);
 
 // ============================================
 // DATA INITIALIZATION ROUTES
 // ============================================
 
 // POST /api/v1/students/initialize/samples - Initialize sample students
-router.post('/initialize/samples', authorize('ADMIN'), studentController.initializeSampleStudents);
+router.post('/initialize/samples', authorize('ADMIN', 'HR'), studentController.initializeSampleStudents);
 
 // POST /api/v1/students/initialize/statuses - Initialize default student statuses
-router.post('/initialize/statuses', authorize('ADMIN'), studentController.initializeDefaultStatuses);
+router.post('/initialize/statuses', authorize('ADMIN', 'HR'), studentController.initializeDefaultStatuses);
 
 // DELETE /api/v1/students/clear - Clear all students (admin only)
 router.delete('/clear', authorize('ADMIN'), studentController.clearAllStudents);
 
 // ============================================
-// EXPORT ROUTES (Admin Only)
+// EXPORT ROUTES (Admin & HR)
 // ============================================
 
 // GET /api/v1/students/export/csv - Export as CSV
-router.get('/export/csv', authorize('ADMIN'), studentController.exportCSV);
+router.get('/export/csv', authorize('ADMIN', 'HR'), studentController.exportCSV);
 
 // GET /api/v1/students/export/excel - Export as Excel
-router.get('/export/excel', authorize('ADMIN'), studentController.exportExcel);
+router.get('/export/excel', authorize('ADMIN', 'HR'), studentController.exportExcel);
 
 // GET /api/v1/students/export/pdf - Export as PDF
-router.get('/export/pdf', authorize('ADMIN'), studentController.exportPDF);
+router.get('/export/pdf', authorize('ADMIN', 'HR'), studentController.exportPDF);
 
 // ============================================
 // STUDENT PORTAL PERSONAL ROUTES
