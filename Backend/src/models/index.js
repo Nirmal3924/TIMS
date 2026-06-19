@@ -6,7 +6,7 @@ const sequelize = new Sequelize(process.env.DATABASE_URL || 'postgresql://postgr
   logging: process.env.NODE_ENV === 'development' ? console.log : false,
   define: {
     timestamps: true,
-    underscored: true,
+    underscored: false,
   },
 });
 
@@ -82,6 +82,10 @@ const Course = sequelize.define('Course', {
   price: { type: DataTypes.FLOAT },
   syllabus: { type: DataTypes.TEXT },
   prerequisites: { type: DataTypes.TEXT },
+  imageUrl: { type: DataTypes.STRING, field: 'image_url' },
+  technologies: { type: DataTypes.TEXT },
+  modules: { type: DataTypes.TEXT },
+  learningOutcomes: { type: DataTypes.TEXT, field: 'learning_outcomes' },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_active' },
 }, { tableName: 'courses' });
 
@@ -135,7 +139,7 @@ const Fee = sequelize.define('Fee', {
 
 const Project = sequelize.define('Project', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
+  studentId: { type: DataTypes.UUID, allowNull: true, field: 'student_id' },
   courseId: { type: DataTypes.UUID, field: 'course_id' },
   title: { type: DataTypes.STRING, allowNull: false },
   description: { type: DataTypes.TEXT },

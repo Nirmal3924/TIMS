@@ -9,6 +9,7 @@ import FooterGrid from "@/components/dashboard/FooterGrid";
 import useCourseStore from "@/store/courseStore";
 import useBatchStore from "@/store/batchStore";
 import useAuthStore from "@/store/authStore";
+import api from "@/services/api";
 import { X, BookOpen, Plus, Calendar, Clock, DollarSign, AlertCircle, CheckCircle2 } from "lucide-react";
 
 export default function AdminDashboard() {
@@ -24,6 +25,16 @@ export default function AdminDashboard() {
   const [courseDesc, setCourseDesc] = useState("");
   const [courseDuration, setCourseDuration] = useState("");
   const [coursePrice, setCoursePrice] = useState("");
+  const [courseImageUrl, setCourseImageUrl] = useState("");
+  const [courseSyllabus, setCourseSyllabus] = useState("");
+  const [coursePrerequisites, setCoursePrerequisites] = useState("");
+  const [courseTrainerId, setCourseTrainerId] = useState("");
+  const [courseProjectTitle, setCourseProjectTitle] = useState("");
+  const [courseProjectDesc, setCourseProjectDesc] = useState("");
+  const [courseProjectTech, setCourseProjectTech] = useState("");
+
+  // Trainers list for dropdown selection
+  const [trainersList, setTrainersList] = useState([]);
 
   // Batch form inputs
   const [batchCode, setBatchCode] = useState("");
@@ -47,6 +58,20 @@ export default function AdminDashboard() {
   useEffect(() => {
     setMounted(true);
     fetchCourses();
+
+    // Fetch trainers for dropdown
+    const fetchTrainers = async () => {
+      try {
+        const res = await api.get("/hr/trainers");
+        if (res.data?.success) {
+          setTrainersList(res.data.data || []);
+        }
+      } catch (err) {
+        console.error("Failed to load trainers for dropdown:", err);
+      }
+    };
+
+    fetchTrainers();
   }, [fetchCourses]);
 
   const getFormattedDate = () => {
@@ -76,6 +101,13 @@ export default function AdminDashboard() {
         description: courseDesc,
         duration: courseDuration,
         price: parseFloat(coursePrice) || 0,
+        imageUrl: courseImageUrl,
+        syllabus: courseSyllabus,
+        prerequisites: coursePrerequisites,
+        trainerId: courseTrainerId || undefined,
+        projectTitle: courseProjectTitle || undefined,
+        projectDescription: courseProjectDesc,
+        projectTechnology: courseProjectTech,
       });
 
       setFormSuccess("Course created successfully!");
@@ -85,6 +117,13 @@ export default function AdminDashboard() {
       setCourseDesc("");
       setCourseDuration("");
       setCoursePrice("");
+      setCourseImageUrl("");
+      setCourseSyllabus("");
+      setCoursePrerequisites("");
+      setCourseTrainerId("");
+      setCourseProjectTitle("");
+      setCourseProjectDesc("");
+      setCourseProjectTech("");
       
       // Close modal after success animation
       setTimeout(() => {
@@ -163,7 +202,7 @@ export default function AdminDashboard() {
       {/* ============================================ */}
       {isCourseModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white/95 border border-slate-100 rounded-3xl p-6 md:p-8 w-full max-w-lg shadow-2xl relative animate-in fade-in zoom-in-95 duration-250 text-left">
+          <div className="bg-white/95 border border-slate-100 rounded-3xl p-6 md:p-8 w-full max-w-xl shadow-2xl relative animate-in fade-in zoom-in-95 duration-250 text-left max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsCourseModalOpen(false)}
               className="absolute top-4 right-4 p-2 bg-gray-50 border border-gray-100 rounded-xl hover:bg-gray-100 transition text-gray-500"
@@ -259,6 +298,97 @@ export default function AdminDashboard() {
                       className="w-full bg-slate-50 border border-slate-200/60 rounded-xl pl-8 pr-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition font-medium"
                     />
                   </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-gray-500 uppercase text-[9px] tracking-wider">Course Thumbnail Image URL</label>
+                  <input
+                    type="url"
+                    placeholder="https://images.unsplash.com/photo-..."
+                    value={courseImageUrl}
+                    onChange={(e) => setCourseImageUrl(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200/60 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition font-medium"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-gray-500 uppercase text-[9px] tracking-wider">Prerequisites</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Basic Javascript, HTML/CSS"
+                    value={coursePrerequisites}
+                    onChange={(e) => setCoursePrerequisites(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200/60 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition font-medium"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-gray-500 uppercase text-[9px] tracking-wider">Technologies Covered (Comma-separated syllabus modules)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. React, Node.js, Express, MongoDB"
+                  value={courseSyllabus}
+                  onChange={(e) => setCourseSyllabus(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200/60 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition font-medium"
+                />
+              </div>
+
+              {/* Optional Batch & Trainer assignment */}
+              <div className="border-t border-dashed border-gray-200/60 pt-4 space-y-4">
+                <h4 className="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Assign Initial Trainer & Batch (Optional)</h4>
+                <div className="space-y-1.5">
+                  <label className="block text-gray-500 uppercase text-[9px] tracking-wider">Course Trainer</label>
+                  <select
+                    value={courseTrainerId}
+                    onChange={(e) => setCourseTrainerId(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200/60 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition font-medium text-gray-700 font-bold"
+                  >
+                    <option value="">No trainer assigned initially...</option>
+                    {trainersList.map((trainer) => (
+                      <option key={trainer.id} value={trainer.id}>
+                        {trainer.fullName} ({trainer.specialization || "Trainer"})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Optional Course Project assignment */}
+              <div className="border-t border-dashed border-gray-200/60 pt-4 space-y-4">
+                <h4 className="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Create Initial Project Template (Optional)</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-gray-500 uppercase text-[9px] tracking-wider">Project Title</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. E-Commerce Backend API"
+                      value={courseProjectTitle}
+                      onChange={(e) => setCourseProjectTitle(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200/60 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition font-medium"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-gray-500 uppercase text-[9px] tracking-wider">Project Technology Stack</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Node.js, Express, Sequelize"
+                      value={courseProjectTech}
+                      onChange={(e) => setCourseProjectTech(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200/60 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition font-medium"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-gray-500 uppercase text-[9px] tracking-wider">Project Description</label>
+                  <textarea
+                    placeholder="Describe project details, specifications, and scope..."
+                    rows="2"
+                    value={courseProjectDesc}
+                    onChange={(e) => setCourseProjectDesc(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200/60 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition font-medium"
+                  />
                 </div>
               </div>
 

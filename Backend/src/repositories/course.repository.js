@@ -18,7 +18,7 @@ class CourseRepository {
     }
     
     if (status && status !== 'All') {
-      where.status = status;
+      where.isActive = status === 'Active';
     }
     
     const [courses, total] = await Promise.all([
@@ -29,9 +29,8 @@ class CourseRepository {
         orderBy: { createdAt: 'desc' },
         include: {
           batches: {
-            select: {
-              id: true,
-              batchCode: true,
+            include: {
+              trainer: true,
               _count: {
                 select: {
                   students: true,
@@ -58,6 +57,7 @@ class CourseRepository {
     return prisma.course.findUnique({
       where: { id },
       include: {
+        projects: true,
         batches: {
           include: {
             trainer: true,
@@ -81,19 +81,130 @@ class CourseRepository {
 
   // Create a new course
   async createCourse(data) {
+    const {
+      status,
+      fees,
+      trainerId,
+      projectTitle,
+      projectDescription,
+      projectTechnology,
+      projects,
+      batchStartDate,
+      batchEndDate,
+      batchTiming,
+      batchDaysOfWeek,
+      batchRoomNumber,
+      ...rest
+    } = data;
+    
+    const createData = { ...rest };
+    if (fees !== undefined) {
+      createData.price = fees;
+    }
+
+    const nestedData = {
+      ...createData,
+      isActive: status === undefined ? true : status === 'Active',
+    };
+
+    if (projects && Array.isArray(projects) && projects.length > 0) {
+      nestedData.projects = {
+        create: projects.map(p => ({
+          title: p.title,
+          description: p.description || '',
+          technology: p.technology || '',
+          status: 'PENDING',
+        }))
+      };
+    } else if (projectTitle) {
+      nestedData.projects = {
+        create: [
+          {
+            title: projectTitle,
+            description: projectDescription || '',
+            technology: projectTechnology || '',
+            status: 'PENDING',
+          }
+        ]
+      };
+    }
+
+    if (trainerId) {
+      nestedData.batches = {
+        create: [
+          {
+            batchCode: `${createData.code || 'CRS'}-01`,
+            trainerId: trainerId,
+            startDate: batchStartDate ? new Date(batchStartDate) : new Date(),
+            endDate: batchEndDate ? new Date(batchEndDate) : new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 6 months from now
+            maxStudents: 30,
+            daysOfWeek: batchDaysOfWeek || 'Mon,Wed,Fri',
+            timing: batchTiming || '9:00 AM - 12:00 PM',
+            roomNumber: batchRoomNumber || 'Sector 62 Noida',
+          }
+        ]
+      };
+    }
+
     return prisma.course.create({
-      data: {
-        ...data,
-        status: data.status || 'Active',
-      },
+      data: nestedData,
+      include: {
+        projects: true,
+        batches: true,
+      }
     });
   }
 
   // Update a course
   async updateCourse(id, data) {
+    const {
+      status,
+      fees,
+      trainerId,
+      projectTitle,
+      projectDescription,
+      projectTechnology,
+      projects,
+      batchStartDate,
+      batchEndDate,
+      batchTiming,
+      batchDaysOfWeek,
+      batchRoomNumber,
+      ...rest
+    } = data;
+    
+    const updateData = { ...rest };
+    if (status !== undefined) {
+      updateData.isActive = status === 'Active';
+    }
+    if (fees !== undefined) {
+      updateData.price = fees;
+    }
+
+    // If projects are provided, sync them
+    if (projects && Array.isArray(projects)) {
+      await prisma.project.deleteMany({
+        where: { courseId: id }
+      });
+      if (projects.length > 0) {
+        updateData.projects = {
+          create: projects.map(p => ({
+            title: p.title,
+            description: p.description || '',
+            technology: p.technology || '',
+            status: 'PENDING',
+          }))
+        };
+      }
+    }
+
     return prisma.course.update({
       where: { id },
-      data,
+      data: updateData,
+      include: {
+        projects: true,
+        batches: true,
+      }
     });
   }
 
@@ -108,14 +219,14 @@ class CourseRepository {
   async softDeleteCourse(id) {
     return prisma.course.update({
       where: { id },
-      data: { status: 'Inactive' },
+      data: { isActive: false },
     });
   }
 
   // Get courses for dropdown/select
   async getCoursesForSelect() {
     return prisma.course.findMany({
-      where: { status: 'Active' },
+      where: { isActive: true },
       select: {
         id: true,
         name: true,
@@ -129,8 +240,8 @@ class CourseRepository {
   async getCourseStats() {
     const [total, active, inactive] = await Promise.all([
       prisma.course.count(),
-      prisma.course.count({ where: { status: 'Active' } }),
-      prisma.course.count({ where: { status: 'Inactive' } }),
+      prisma.course.count({ where: { isActive: true } }),
+      prisma.course.count({ where: { isActive: false } }),
     ]);
 
     return { total, active, inactive };

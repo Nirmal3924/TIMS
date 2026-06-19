@@ -60,7 +60,30 @@ class CourseController {
   // POST /api/v1/courses - Create new course
   async createCourse(req, res, next) {
     try {
-      const { name, code, description, duration, fees, status } = req.body;
+      const {
+        name,
+        code,
+        description,
+        duration,
+        fees,
+        status,
+        syllabus,
+        prerequisites,
+        imageUrl,
+        technologies,
+        modules,
+        learningOutcomes,
+        trainerId,
+        projectTitle,
+        projectDescription,
+        projectTechnology,
+        projects,
+        batchStartDate,
+        batchEndDate,
+        batchTiming,
+        batchDaysOfWeek,
+        batchRoomNumber,
+      } = req.body;
       
       // Validate required fields
       if (!name || !code) {
@@ -74,6 +97,22 @@ class CourseController {
         duration,
         fees,
         status,
+        syllabus,
+        prerequisites,
+        imageUrl,
+        technologies,
+        modules,
+        learningOutcomes,
+        trainerId,
+        projectTitle,
+        projectDescription,
+        projectTechnology,
+        projects,
+        batchStartDate,
+        batchEndDate,
+        batchTiming,
+        batchDaysOfWeek,
+        batchRoomNumber,
       };
 
       const result = await courseService.createCourse(courseData);
