@@ -96,12 +96,29 @@ api.interceptors.response.use(
         });
 
       case 401:
+<<<<<<< HEAD
         // Check if the request was to the login endpoint
         if (error.config?.url?.includes('/auth/login')) {
           console.error("❌ [401] Unauthorized (Login):", data?.message || "Invalid credentials");
           return Promise.reject({
             message: data?.message || "Invalid email or password",
             type: "LOGIN_ERROR",
+=======
+        // Check if the request is to a public auth endpoint
+        const isPublicAuth =
+          error.config?.url &&
+          (error.config.url.includes("/auth/login") ||
+            error.config.url.includes("/auth/register") ||
+            error.config.url.includes("/auth/forgot-password") ||
+            error.config.url.includes("/auth/reset-password"));
+
+        if (isPublicAuth) {
+          console.error("❌ [401] Authentication Failed:", data?.message || "Unauthorized");
+          return Promise.reject({
+            message: data?.message || "Invalid credentials",
+            type: "AUTH_ERROR",
+            data: data,
+>>>>>>> 7fec24d0a744ae76578dd9bcc48dc5aa67eb244d
           });
         }
 
@@ -119,7 +136,7 @@ api.interceptors.response.use(
           }
         }
         return Promise.reject({
-          message: "Session expired. Please login again.",
+          message: data?.message || "Session expired. Please login again.",
           type: "AUTH_ERROR",
         });
 
