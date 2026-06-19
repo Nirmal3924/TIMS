@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import useCourseStore from "@/store/courseStore";
 import AnalyticsCard from "@/components/dashboard/AnalyticsCard";
+import TrainerService from "@/services/trainer.service";
 
 export default function CoursesPage() {
   // ============================================
@@ -80,6 +81,7 @@ export default function CoursesPage() {
   // ============================================
   // FORM STATE
   // ============================================
+  const [trainers, setTrainers] = useState([]);
   const [formData, setFormData] = useState({
     name: "",
     code: "",
@@ -87,11 +89,52 @@ export default function CoursesPage() {
     duration: "",
     fees: "",
     status: "Active",
+    imageUrl: "",
+    technologies: "",
+    modules: "",
+    modulesList: [{ name: "", description: "" }],
+    learningOutcomes: "",
+    prerequisites: "",
+    trainerId: "",
+    projectTitle: "",
+    projectDescription: "",
+    projectTechnology: "",
+    projectsList: [{ title: "", technology: "", description: "" }],
+    batchStartDate: "",
+    batchEndDate: "",
+    batchTiming: "",
+    batchDaysOfWeek: "",
+    batchRoomNumber: "",
   });
 
   // Reset form when modal opens/closes
   useEffect(() => {
     if (selectedCourse && isEditModalOpen) {
+      let initialModulesList = [];
+      if (selectedCourse.modules) {
+        const trimmed = selectedCourse.modules.trim();
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+          try {
+            initialModulesList = JSON.parse(trimmed).map(m => ({
+              name: m.name || m.title || "",
+              description: m.description || m.content || ""
+            }));
+          } catch(e) {
+            initialModulesList = selectedCourse.modules.split(",").map(m => ({ name: m.trim(), description: "" }));
+          }
+        } else {
+          initialModulesList = selectedCourse.modules.split(",").map(m => ({ name: m.trim(), description: "" }));
+        }
+      }
+      
+      const initialProjectsList = selectedCourse.projects && selectedCourse.projects.length > 0 
+        ? selectedCourse.projects.map(p => ({
+            title: p.title || "",
+            technology: p.technology || "",
+            description: p.description || ""
+          }))
+        : [];
+
       setFormData({
         name: selectedCourse.name || "",
         code: selectedCourse.code || "",
@@ -99,6 +142,22 @@ export default function CoursesPage() {
         duration: selectedCourse.duration || "",
         fees: selectedCourse.fees?.toString() || "",
         status: selectedCourse.status || "Active",
+        imageUrl: selectedCourse.imageUrl || "",
+        technologies: selectedCourse.technologies || "",
+        modules: selectedCourse.modules || "",
+        modulesList: initialModulesList.length > 0 ? initialModulesList : [{ name: "", description: "" }],
+        learningOutcomes: selectedCourse.learningOutcomes || "",
+        prerequisites: selectedCourse.prerequisites || "",
+        trainerId: selectedCourse.batches?.[0]?.trainerId || "",
+        projectTitle: selectedCourse.projects?.[0]?.title || "",
+        projectDescription: selectedCourse.projects?.[0]?.description || "",
+        projectTechnology: selectedCourse.projects?.[0]?.technology || "",
+        projectsList: initialProjectsList.length > 0 ? initialProjectsList : [{ title: "", technology: "", description: "" }],
+        batchStartDate: selectedCourse.batches?.[0]?.startDate ? new Date(selectedCourse.batches[0].startDate).toISOString().substring(0, 10) : "",
+        batchEndDate: selectedCourse.batches?.[0]?.endDate ? new Date(selectedCourse.batches[0].endDate).toISOString().substring(0, 10) : "",
+        batchTiming: selectedCourse.batches?.[0]?.timing || "",
+        batchDaysOfWeek: selectedCourse.batches?.[0]?.daysOfWeek || "",
+        batchRoomNumber: selectedCourse.batches?.[0]?.roomNumber || "",
       });
     } else {
       setFormData({
@@ -108,6 +167,22 @@ export default function CoursesPage() {
         duration: "",
         fees: "",
         status: "Active",
+        imageUrl: "",
+        technologies: "",
+        modules: "",
+        modulesList: [{ name: "", description: "" }],
+        learningOutcomes: "",
+        prerequisites: "",
+        trainerId: "",
+        projectTitle: "",
+        projectDescription: "",
+        projectTechnology: "",
+        projectsList: [{ title: "", technology: "", description: "" }],
+        batchStartDate: "",
+        batchEndDate: "",
+        batchTiming: "",
+        batchDaysOfWeek: "",
+        batchRoomNumber: "",
       });
     }
   }, [selectedCourse, isEditModalOpen, isAddModalOpen]);
@@ -120,6 +195,19 @@ export default function CoursesPage() {
   useEffect(() => {
     fetchCourses(1);
     fetchStats();
+    
+    // Load trainers list
+    const loadTrainers = async () => {
+      try {
+        const res = await TrainerService.getAllTrainers();
+        if (res?.success && res?.data) {
+          setTrainers(res.data);
+        }
+      } catch (err) {
+        console.error("Failed to load trainers:", err);
+      }
+    };
+    loadTrainers();
   }, []);
 
   // ============================================
@@ -182,20 +270,83 @@ export default function CoursesPage() {
     refreshData();
   };
 
+  // Dynamic Modules List Handlers
+  const handleAddModule = () => {
+    setFormData(prev => ({
+      ...prev,
+      modulesList: [...prev.modulesList, { name: "", description: "" }]
+    }));
+  };
+
+  const handleRemoveModule = (index) => {
+    setFormData(prev => {
+      const newList = [...prev.modulesList];
+      newList.splice(index, 1);
+      return {
+        ...prev,
+        modulesList: newList.length > 0 ? newList : [{ name: "", description: "" }]
+      };
+    });
+  };
+
+  const handleModuleChange = (index, field, value) => {
+    setFormData(prev => {
+      const newList = [...prev.modulesList];
+      newList[index] = { ...newList[index], [field]: value };
+      return {
+        ...prev,
+        modulesList: newList
+      };
+    });
+  };
+
+  // Dynamic Projects List Handlers
+  const handleAddProject = () => {
+    setFormData(prev => ({
+      ...prev,
+      projectsList: [...prev.projectsList, { title: "", technology: "", description: "" }]
+    }));
+  };
+
+  const handleRemoveProject = (index) => {
+    setFormData(prev => {
+      const newList = [...prev.projectsList];
+      newList.splice(index, 1);
+      return {
+        ...prev,
+        projectsList: newList.length > 0 ? newList : [{ title: "", technology: "", description: "" }]
+      };
+    });
+  };
+
+  const handleProjectChange = (index, field, value) => {
+    setFormData(prev => {
+      const newList = [...prev.projectsList];
+      newList[index] = { ...newList[index], [field]: value };
+      return {
+        ...prev,
+        projectsList: newList
+      };
+    });
+  };
+
   // Handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      const filteredModules = formData.modulesList.filter(m => m.name.trim() !== "");
+      const filteredProjects = formData.projectsList.filter(p => p.title.trim() !== "");
+
+      const submitData = {
+        ...formData,
+        fees: formData.fees ? parseFloat(formData.fees) : null,
+        modules: JSON.stringify(filteredModules),
+        projects: filteredProjects,
+      };
       if (isEditModalOpen && selectedCourse) {
-        await updateCourse(selectedCourse.id, {
-          ...formData,
-          fees: formData.fees ? parseFloat(formData.fees) : null,
-        });
+        await updateCourse(selectedCourse.id, submitData);
       } else {
-        await createCourse({
-          ...formData,
-          fees: formData.fees ? parseFloat(formData.fees) : null,
-        });
+        await createCourse(submitData);
       }
       setFormData({
         name: "",
@@ -204,6 +355,22 @@ export default function CoursesPage() {
         duration: "",
         fees: "",
         status: "Active",
+        imageUrl: "",
+        technologies: "",
+        modules: "",
+        modulesList: [{ name: "", description: "" }],
+        learningOutcomes: "",
+        prerequisites: "",
+        trainerId: "",
+        projectTitle: "",
+        projectDescription: "",
+        projectTechnology: "",
+        projectsList: [{ title: "", technology: "", description: "" }],
+        batchStartDate: "",
+        batchEndDate: "",
+        batchTiming: "",
+        batchDaysOfWeek: "",
+        batchRoomNumber: "",
       });
     } catch (error) {
       console.error("Submit failed:", error);
@@ -628,7 +795,7 @@ export default function CoursesPage() {
             }}
           />
 
-          <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+          <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-center justify-between p-6 border-b border-gray-200">
               <h2 className="text-2xl font-bold text-gray-900">
@@ -646,104 +813,369 @@ export default function CoursesPage() {
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Course Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  className="input-field"
-                  placeholder="e.g., Full Stack Web Development"
-                />
-              </div>
+            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+              
+              {/* SECTION: GENERAL COURSE INFORMATION */}
+              <div className="border border-gray-100 rounded-xl p-4 bg-slate-50/50 space-y-4">
+                <h3 className="font-semibold text-gray-900 text-sm border-b pb-2">General Information</h3>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      Course Name <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.name}
+                      onChange={(e) =>
+                        setFormData({ ...formData, name: e.target.value })
+                      }
+                      className="input-field text-sm"
+                      placeholder="e.g., Full Stack Web Development"
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Course Code <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.code}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      code: e.target.value.toUpperCase(),
-                    })
-                  }
-                  className="input-field font-mono"
-                  placeholder="e.g., FSWD-2024"
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      Course Code <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.code}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          code: e.target.value.toUpperCase(),
+                        })
+                      }
+                      className="input-field font-mono text-sm"
+                      placeholder="e.g., FSWD-2024"
+                    />
+                  </div>
+                </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Description
-                </label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) =>
-                    setFormData({ ...formData, description: e.target.value })
-                  }
-                  className="input-field"
-                  rows={3}
-                  placeholder="Brief description of the course..."
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Duration
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    value={formData.description}
+                    onChange={(e) =>
+                      setFormData({ ...formData, description: e.target.value })
+                    }
+                    className="input-field text-sm"
+                    rows={2}
+                    placeholder="Brief description of the course..."
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      Duration
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.duration}
+                      onChange={(e) =>
+                        setFormData({ ...formData, duration: e.target.value })
+                      }
+                      className="input-field text-sm"
+                      placeholder="e.g., 6 Months"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      Fees (₹)
+                    </label>
+                    <input
+                      type="number"
+                      value={formData.fees}
+                      onChange={(e) =>
+                        setFormData({ ...formData, fees: e.target.value })
+                      }
+                      className="input-field text-sm"
+                      placeholder="e.g., 25000"
+                      min="0"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      Status
+                    </label>
+                    <select
+                      value={formData.status}
+                      onChange={(e) =>
+                        setFormData({ ...formData, status: e.target.value })
+                      }
+                      className="input-field text-sm"
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Inactive">Inactive</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    Image URL
                   </label>
                   <input
                     type="text"
-                    value={formData.duration}
+                    value={formData.imageUrl}
                     onChange={(e) =>
-                      setFormData({ ...formData, duration: e.target.value })
+                      setFormData({ ...formData, imageUrl: e.target.value })
                     }
-                    className="input-field"
-                    placeholder="e.g., 6 Months"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Fees (₹)
-                  </label>
-                  <input
-                    type="number"
-                    value={formData.fees}
-                    onChange={(e) =>
-                      setFormData({ ...formData, fees: e.target.value })
-                    }
-                    className="input-field"
-                    placeholder="e.g., 25000"
-                    min="0"
+                    className="input-field text-sm"
+                    placeholder="e.g., https://example.com/image.jpg"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Status
-                </label>
-                <select
-                  value={formData.status}
-                  onChange={(e) =>
-                    setFormData({ ...formData, status: e.target.value })
-                  }
-                  className="input-field"
-                >
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
-                </select>
+              {/* SECTION: ACADEMIC DETAILS */}
+              <div className="border border-gray-100 rounded-xl p-4 bg-slate-50/50 space-y-4">
+                <h3 className="font-semibold text-gray-900 text-sm border-b pb-2">Academic Curriculum & Outcomes</h3>
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    Technologies Covered (Comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.technologies}
+                    onChange={(e) =>
+                      setFormData({ ...formData, technologies: e.target.value })
+                    }
+                    className="input-field text-sm"
+                    placeholder="e.g., React, Node.js, Express, PostgreSQL"
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex justify-between items-center">
+                    <label className="block text-xs font-medium text-gray-700">
+                      Course Modules (Dynamic List)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleAddModule}
+                      className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                    >
+                      <Plus size={14} /> Add Module
+                    </button>
+                  </div>
+                  
+                  {formData.modulesList && formData.modulesList.map((mod, idx) => (
+                    <div key={idx} className="flex gap-2 items-start border border-gray-200 p-3 rounded-lg bg-white relative group">
+                      <div className="flex-1 grid grid-cols-1 gap-2">
+                        <input
+                          type="text"
+                          value={mod.name}
+                          onChange={(e) => handleModuleChange(idx, "name", e.target.value)}
+                          placeholder={`Module ${idx + 1} Title (e.g., HTML & CSS)`}
+                          className="input-field text-xs py-1"
+                          required
+                        />
+                        <textarea
+                          value={mod.description}
+                          onChange={(e) => handleModuleChange(idx, "description", e.target.value)}
+                          placeholder="Module Content / Description..."
+                          className="input-field text-xs py-1"
+                          rows={2}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveModule(idx)}
+                        className="p-1 text-red-500 hover:bg-red-50 rounded transition-colors self-center"
+                        title="Remove Module"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    Learning Outcomes (Comma-separated or lines)
+                  </label>
+                  <textarea
+                    value={formData.learningOutcomes}
+                    onChange={(e) =>
+                      setFormData({ ...formData, learningOutcomes: e.target.value })
+                    }
+                    className="input-field text-sm"
+                    rows={2}
+                    placeholder="e.g., Build premium frontend apps, Design relational database tables"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    Prerequisites
+                  </label>
+                  <textarea
+                    value={formData.prerequisites}
+                    onChange={(e) =>
+                      setFormData({ ...formData, prerequisites: e.target.value })
+                    }
+                    className="input-field text-sm"
+                    rows={2}
+                    placeholder="e.g., Basic programming concepts, understanding of web operations"
+                  />
+                </div>
+              </div>
+
+              {/* SECTION: EXPERT TRAINER & UPCOMING BATCH */}
+              <div className="border border-gray-100 rounded-xl p-4 bg-slate-50/50 space-y-4">
+                <h3 className="font-semibold text-gray-900 text-sm border-b pb-2">Meet the Expert Trainer & Upcoming Batch</h3>
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    Select Expert Trainer
+                  </label>
+                  <select
+                    value={formData.trainerId}
+                    onChange={(e) =>
+                      setFormData({ ...formData, trainerId: e.target.value })
+                    }
+                    className="input-field text-sm"
+                  >
+                    <option value="">-- Select Trainer --</option>
+                    {trainers.map((trainer) => (
+                      <option key={trainer.id} value={trainer.id}>
+                        {trainer.fullName} ({trainer.specialization || "Generalist"})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="bg-white border rounded-lg p-3 space-y-3">
+                  <h4 className="text-xs font-extrabold text-indigo-650 tracking-wide uppercase">Upcoming Batch Details</h4>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Start Date</label>
+                      <input
+                        type="date"
+                        value={formData.batchStartDate}
+                        onChange={(e) => setFormData({ ...formData, batchStartDate: e.target.value })}
+                        className="input-field text-xs py-1"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 mb-0.5">End Date</label>
+                      <input
+                        type="date"
+                        value={formData.batchEndDate}
+                        onChange={(e) => setFormData({ ...formData, batchEndDate: e.target.value })}
+                        className="input-field text-xs py-1"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Batch Timing</label>
+                      <input
+                        type="text"
+                        value={formData.batchTiming}
+                        onChange={(e) => setFormData({ ...formData, batchTiming: e.target.value })}
+                        className="input-field text-xs py-1"
+                        placeholder="e.g., 9:00 AM - 12:00 PM"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Days of Week</label>
+                      <input
+                        type="text"
+                        value={formData.batchDaysOfWeek}
+                        onChange={(e) => setFormData({ ...formData, batchDaysOfWeek: e.target.value })}
+                        className="input-field text-xs py-1"
+                        placeholder="e.g., Mon,Wed,Fri"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Room Number</label>
+                      <input
+                        type="text"
+                        value={formData.batchRoomNumber}
+                        onChange={(e) => setFormData({ ...formData, batchRoomNumber: e.target.value })}
+                        className="input-field text-xs py-1"
+                        placeholder="e.g., Room 102"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION: PROJECTS INCLUDED */}
+              <div className="border border-gray-100 rounded-xl p-4 bg-slate-50/50 space-y-4">
+                <div className="flex justify-between items-center border-b pb-2">
+                  <h3 className="font-semibold text-gray-900 text-sm">Projects Included</h3>
+                  <button
+                    type="button"
+                    onClick={handleAddProject}
+                    className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                  >
+                    <Plus size={14} /> Add Project
+                  </button>
+                </div>
+                
+                {formData.projectsList && formData.projectsList.map((proj, idx) => (
+                  <div key={idx} className="border border-gray-200 p-3 rounded-lg bg-white space-y-3 relative">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-bold text-indigo-500 uppercase">Project #{idx + 1}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveProject(idx)}
+                        className="text-xs text-red-500 hover:text-red-700 flex items-center gap-0.5"
+                      >
+                        <Trash2 size={14} /> Remove
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Project Title</label>
+                      <input
+                        type="text"
+                        value={proj.title}
+                        onChange={(e) => handleProjectChange(idx, "title", e.target.value)}
+                        className="input-field text-xs py-1"
+                        placeholder="e.g., E-commerce Platform"
+                        required
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Technology Stack</label>
+                        <input
+                          type="text"
+                          value={proj.technology}
+                          onChange={(e) => handleProjectChange(idx, "technology", e.target.value)}
+                          className="input-field text-xs py-1"
+                          placeholder="e.g., Next.js, Tailwind, Prisma"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Description</label>
+                        <input
+                          type="text"
+                          value={proj.description}
+                          onChange={(e) => handleProjectChange(idx, "description", e.target.value)}
+                          className="input-field text-xs py-1"
+                          placeholder="e.g., Build a complete storefront..."
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               {/* Form Footer */}
@@ -800,77 +1232,167 @@ export default function CoursesPage() {
             </div>
 
             {/* Content */}
-            <div className="p-6 space-y-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="text-xl font-semibold text-gray-900">
-                    {viewingCourse.name}
-                  </h3>
-                  <p className="text-blue-700 font-mono text-lg">
+            <div className="p-6 space-y-6">
+              
+              {/* Core Header Card */}
+              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 border-b pb-6">
+                {viewingCourse.imageUrl ? (
+                  <img
+                    src={viewingCourse.imageUrl}
+                    alt={viewingCourse.name}
+                    className="w-24 h-24 rounded-2xl object-cover border"
+                  />
+                ) : (
+                  <div className="w-24 h-24 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500 font-extrabold text-2xl">
+                    {viewingCourse.code?.substring(0, 2)}
+                  </div>
+                )}
+                <div className="flex-1 text-center sm:text-left space-y-1">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h3 className="text-xl font-bold text-gray-900">
+                      {viewingCourse.name}
+                    </h3>
+                    <StatusBadge status={viewingCourse.status} />
+                  </div>
+                  <p className="text-blue-700 font-mono text-sm font-black">
                     {viewingCourse.code}
                   </p>
+                  <p className="text-xs text-gray-500">
+                    Created on {formatDate(viewingCourse.createdAt)}
+                  </p>
                 </div>
-                <StatusBadge status={viewingCourse.status} />
               </div>
 
+              {/* Description Block */}
               {viewingCourse.description && (
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-gray-700">{viewingCourse.description}</p>
+                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                  <span className="text-[10px] font-black uppercase text-gray-400 block mb-1">Description</span>
+                  <p className="text-sm text-gray-700 leading-relaxed">{viewingCourse.description}</p>
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium text-gray-600">
-                    Duration
-                  </label>
-                  <p className="text-gray-900 mt-1">
-                    {viewingCourse.duration || "N/A"}
+              {/* Primary Stats */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="border rounded-xl p-3 bg-slate-50/30">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase">Duration</label>
+                  <p className="text-sm font-black text-gray-800 mt-1">{viewingCourse.duration || "N/A"}</p>
+                </div>
+                <div className="border rounded-xl p-3 bg-slate-50/30">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase">Fees</label>
+                  <p className="text-sm font-black text-gray-800 mt-1">{formatCurrency(viewingCourse.fees)}</p>
+                </div>
+                <div className="border rounded-xl p-3 bg-slate-50/30">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase">Prerequisites</label>
+                  <p className="text-xs font-semibold text-gray-700 mt-1 truncate" title={viewingCourse.prerequisites}>
+                    {viewingCourse.prerequisites || "None specified"}
                   </p>
                 </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-600">
-                    Fees
-                  </label>
-                  <p className="text-gray-900 font-semibold mt-1">
-                    {formatCurrency(viewingCourse.fees)}
-                  </p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-600">
-                    Batches
-                  </label>
-                  <p className="text-gray-900 mt-1">
-                    {viewingCourse.batches?.length || 0}
-                  </p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-600">
-                    Created On
-                  </label>
-                  <p className="text-gray-900 mt-1">
-                    {formatDate(viewingCourse.createdAt)}
-                  </p>
+                <div className="border rounded-xl p-3 bg-slate-50/30">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase">Batches count</label>
+                  <p className="text-sm font-black text-gray-800 mt-1">{viewingCourse.batches?.length || 0}</p>
                 </div>
               </div>
 
+              {/* Curriculum detail blocks */}
+              <div className="space-y-4">
+                {viewingCourse.technologies && (
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wider text-gray-400 mb-2">Technologies Covered</h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {viewingCourse.technologies.split(",").map((tech, idx) => (
+                        <span key={idx} className="bg-indigo-50 border border-indigo-100 text-indigo-650 text-xs px-2.5 py-1 rounded-lg font-bold">
+                          {tech.trim()}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {viewingCourse.modules && (
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wider text-gray-400 mb-2">Modules</h4>
+                    <div className="space-y-2">
+                      {(() => {
+                        const trimmed = viewingCourse.modules.trim();
+                        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                          try {
+                            const parsed = JSON.parse(trimmed);
+                            return parsed.map((mod, idx) => (
+                              <div key={idx} className="bg-gray-50 p-3 rounded-lg border border-gray-100">
+                                <h5 className="text-xs font-bold text-gray-900">{mod.name || mod.title}</h5>
+                                {mod.description && <p className="text-[11px] text-gray-500 mt-1">{mod.description}</p>}
+                              </div>
+                            ));
+                          } catch (e) {
+                            return <p className="text-xs text-gray-700 font-medium leading-relaxed bg-gray-50 p-3 rounded-lg border border-gray-100">{viewingCourse.modules}</p>;
+                          }
+                        }
+                        return viewingCourse.modules.split(",").map((mod, idx) => (
+                          <div key={idx} className="bg-gray-50 p-2 rounded-lg border border-gray-100 text-xs text-gray-700">
+                            {mod.trim()}
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  </div>
+                )}
+
+                {/* Projects Included */}
+                {viewingCourse.projects && viewingCourse.projects.length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wider text-gray-400 mb-2">Projects Included</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {viewingCourse.projects.map((proj, idx) => (
+                        <div key={proj.id || idx} className="bg-blue-50/50 border border-blue-100 rounded-xl p-3 space-y-1">
+                          <div className="flex justify-between items-center">
+                            <h5 className="text-xs font-bold text-gray-900">{proj.title}</h5>
+                            {proj.technology && <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">{proj.technology}</span>}
+                          </div>
+                          {proj.description && <p className="text-[11px] text-gray-500">{proj.description}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {viewingCourse.learningOutcomes && (
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wider text-gray-400 mb-2">Learning Outcomes</h4>
+                    <p className="text-xs text-gray-700 font-medium leading-relaxed bg-gray-50 p-3 rounded-lg border border-gray-100">
+                      {viewingCourse.learningOutcomes}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Batches & Trainers */}
               {viewingCourse.batches && viewingCourse.batches.length > 0 && (
                 <div className="pt-4 border-t border-gray-200">
-                  <h4 className="text-sm font-medium text-gray-700 mb-3">
-                    Associated Batches
+                  <h4 className="text-sm font-bold text-gray-800 mb-3">
+                    Batches & Trainers
                   </h4>
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     {viewingCourse.batches.map((batch) => (
                       <div
                         key={batch.id}
-                        className="bg-gray-50 rounded-lg p-3 flex items-center justify-between"
+                        className="bg-indigo-50/30 border border-indigo-100/30 rounded-xl p-3 space-y-2"
                       >
-                        <span className="font-mono text-sm">
-                          {batch.batchCode}
-                        </span>
-                        <span className="text-sm text-gray-600">
-                          {batch._count?.students || 0} students
-                        </span>
+                        <div className="flex justify-between items-center">
+                          <span className="font-mono text-sm font-black text-indigo-950">
+                            {batch.batchCode}
+                          </span>
+                          <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
+                            {batch._count?.students || 0} students
+                          </span>
+                        </div>
+                        {batch.trainer && (
+                          <div className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+                            <span>Trainer:</span>
+                            <span className="text-gray-900 font-bold">{batch.trainer.fullName}</span>
+                            <span className="text-gray-400">|</span>
+                            <span>{batch.timing || "No timing"}</span>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

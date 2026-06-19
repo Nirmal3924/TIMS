@@ -19,7 +19,6 @@ enum Role {
   HR        // Explicit role allocation enabled globally
   TRAINER
   STUDENT
-  HR
 }
 
 enum UserStatus {
@@ -60,24 +59,6 @@ enum CertificateStatus {
 // ============================================
 
 model User {
-<<<<<<< HEAD
-  id         String    @id @default(uuid())
-  email      String    @unique
-  password   String
-  role       Role      @default(STUDENT)
-  name       String?
-  phone      String?
-  avatar     String?
-  isActive   Boolean   @default(true)
-  lastLogin  DateTime? @map("last_login")
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  student    Student?
-  trainer    Trainer?
-  hrProfile  HrProfile? // Establishes clean 1:1 structural bounds with HR Identity
-
-=======
   id              String      @id @default(uuid())
   email           String      @unique
   password        String
@@ -85,9 +66,9 @@ model User {
   name            String?
   phone           String?
   avatar          String?
-  isActive        Boolean     @default(true)
+  isActive        Boolean     @default(true) @map("is_active")
   status          UserStatus  @default(APPROVED)
-  isApproved      Boolean     @default(true)
+  isApproved      Boolean     @default(true) @map("is_approved")
   approvedBy      String?     @map("approved_by")
   approvedAt      DateTime?   @map("approved_at")
   rejectionReason String?     @map("rejection_reason")
@@ -97,8 +78,8 @@ model User {
 
   student         Student?
   trainer         Trainer?
+  hrProfile       HrProfile? // Establishes clean 1:1 structural bounds with HR Identity
   
->>>>>>> nirmal
   // Relations
   notifications Notification[]
   
@@ -214,7 +195,11 @@ model Course {
   price         Float?
   syllabus      String?
   prerequisites String?
-  isActive      Boolean  @default(true)
+  imageUrl      String?  @map("image_url")
+  technologies     String?
+  modules          String?
+  learningOutcomes String?  @map("learning_outcomes")
+  isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -306,8 +291,8 @@ model Fee {
 
 model Project {
   id             String        @id @default(uuid())
-  studentId      String        @map("student_id")
-  student        Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId      String?       @map("student_id")
+  student        Student?      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   courseId       String?       @map("course_id")
   course         Course?       @relation(fields: [courseId], references: [id])
   title          String

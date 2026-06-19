@@ -96,6 +96,17 @@ api.interceptors.response.use(
         });
 
       case 401:
+<<<<<<< HEAD
+<<<<<<< HEAD
+        // Check if the request was to the login endpoint
+        if (error.config?.url?.includes('/auth/login')) {
+          console.error("❌ [401] Unauthorized (Login):", data?.message || "Invalid credentials");
+          return Promise.reject({
+            message: data?.message || "Invalid email or password",
+            type: "LOGIN_ERROR",
+=======
+=======
+>>>>>>> origin/main
         // Check if the request is to a public auth endpoint
         const isPublicAuth =
           error.config?.url &&
@@ -110,6 +121,10 @@ api.interceptors.response.use(
             message: data?.message || "Invalid credentials",
             type: "AUTH_ERROR",
             data: data,
+<<<<<<< HEAD
+>>>>>>> 7fec24d0a744ae76578dd9bcc48dc5aa67eb244d
+=======
+>>>>>>> origin/main
           });
         }
 

@@ -6,7 +6,10 @@ import Navbar from "@/components/common/Navbar";
 
 export default function StudentLayout({ children }) {
   const pathname = usePathname();
-  const isPortal = pathname === "/student" || pathname === "/student/";
+  const isPortal =
+    pathname === "/student" ||
+    pathname === "/student/" ||
+    pathname.startsWith("/student/admission");
 
   if (isPortal) {
     return (

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   BookOpen,
   Calendar,
@@ -33,7 +34,12 @@ import {
   X,
   Phone,
   Mail,
+  LogOut,
+  Settings,
+  ChevronDown,
 } from "lucide-react";
+import api from "@/services/api";
+import useAuthStore from "@/store/authStore";
 
 export default function StudentPortal() {
   const router = useRouter();
@@ -44,6 +50,13 @@ export default function StudentPortal() {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+
+  const { user, isAuthenticated, logout, hydrateFromStorage } = useAuthStore();
+
+  // Dynamic state:
+  const [coursesList, setCoursesList] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Simulation State:
   // "UNENROLLED" - Prospective student, elegant empty state
@@ -55,159 +68,75 @@ export default function StudentPortal() {
   // Setup initial mock data
   useEffect(() => {
     setMounted(true);
+    hydrateFromStorage();
+    const savedTheme = localStorage.getItem("theme");
+    if (savedTheme === "dark") {
+      setDarkMode(true);
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
   }, []);
+
+  // Fetch courses dynamically from the API
+  useEffect(() => {
+    const fetchPortalCourses = async () => {
+      try {
+        setIsLoading(true);
+        const response = await api.get("/courses?limit=100&status=Active");
+        if (response.data?.success) {
+          setCoursesList(response.data.data || []);
+        }
+      } catch (error) {
+        console.error("Failed to load courses for Student Portal:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (mounted) {
+      fetchPortalCourses();
+    }
+  }, [mounted]);
 
   if (!mounted) return null;
 
-  // Courses data
-  const courses = [
-    {
-      id: "mern",
-      name: "MERN Stack Development",
-      duration: "4 Months",
-      location: "Sector 62, Noida Campus",
-      trainer: "Prashant Sir",
-      startDate: "July 05, 2026",
-      timing: "10:30 AM - 12:30 PM",
-      seats: 8,
-      fee: "₹35,000",
-      color: "from-pink-100 to-indigo-100",
-      textColor: "text-indigo-600",
-      badgeBg: "bg-indigo-50 border-indigo-100/40",
-      tags: ["React", "Node.js", "Express", "MongoDB"],
-      description: "Master full stack development with modern JavaScript. Build real-world projects and earn dual certificates.",
-    },
-    {
-      id: "java",
-      name: "Java Full Stack",
-      duration: "6 Months",
-      location: "Sector 18, Noida Campus",
-      trainer: "Animesh Sir",
-      startDate: "July 12, 2026",
-      timing: "02:00 PM - 04:30 PM",
-      seats: 12,
-      fee: "₹42,000",
-      color: "from-purple-100 to-pink-100",
-      textColor: "text-purple-600",
-      badgeBg: "bg-purple-50 border-purple-100/40",
-      tags: ["Java", "Spring Boot", "Hibernate", "React"],
-      description: "Enterprise-level application development training covering Hibernate, Spring Boot, Microservices, and cloud deployment.",
-    },
-    {
-      id: "python",
-      name: "Python Programming",
-      duration: "3 Months",
-      location: "Sector 62, Noida Campus",
-      trainer: "Dr. Ritika Sen",
-      startDate: "July 10, 2026",
-      timing: "09:00 AM - 11:00 AM",
-      seats: 5,
-      fee: "₹25,000",
-      color: "from-yellow-100 to-amber-100",
-      textColor: "text-amber-700",
-      badgeBg: "bg-amber-50 border-amber-100/40",
-      tags: ["Python", "Django", "PostgreSQL", "Flask"],
-      description: "From programming fundamentals to backend web architectures. Ideal for beginners and computer science graduates.",
-    },
-    {
-      id: "data-science",
-      name: "Data Science",
-      duration: "6 Months",
-      location: "Sector 62, Noida Campus",
-      trainer: "Sudhanshu Verma",
-      startDate: "July 20, 2026",
-      timing: "04:30 PM - 07:00 PM",
-      seats: 15,
-      fee: "₹48,000",
-      color: "from-emerald-100 to-teal-100",
-      textColor: "text-emerald-700",
-      badgeBg: "bg-emerald-50 border-emerald-100/40",
-      tags: ["Python", "Pandas", "Scikit-Learn", "Tableau"],
-      description: "Statistical models, data cleanup, visualization, machine learning algorithms, and real database case studies.",
-    },
-    {
-      id: "uiux",
-      name: "UI/UX Design",
-      duration: "3 Months",
-      location: "Sector 18, Noida Campus",
-      trainer: "Neha Roy",
-      startDate: "July 08, 2026",
-      timing: "11:30 AM - 01:30 PM",
-      seats: 6,
-      fee: "₹28,000",
-      color: "from-rose-100 to-pink-100",
-      textColor: "text-pink-600",
-      badgeBg: "bg-rose-50 border-rose-100/40",
-      tags: ["Figma", "Wireframing", "User Research", "Prototyping"],
-      description: "Learn UX psychology, typography, design systems, modern layouts, and Figma prototyping. Focus on design logic.",
-    },
-    {
-      id: "devops",
-      name: "DevOps",
-      duration: "4 Months",
-      location: "Online/Offline Hybrid",
-      trainer: "Raman Preet Singh",
-      startDate: "July 15, 2026",
-      timing: "07:30 PM - 09:30 PM",
-      seats: 10,
-      fee: "₹38,000",
-      color: "from-blue-100 to-indigo-100",
-      textColor: "text-blue-600",
-      badgeBg: "bg-blue-50 border-blue-100/40",
-      tags: ["Docker", "Kubernetes", "AWS", "Jenkins"],
-      description: "Continuous integration, deployment pipelines, cluster management, virtualization, security policies, and AWS cloud management.",
-    },
-    {
-      id: "ai-ml",
-      name: "AI & Machine Learning",
-      duration: "6 Months",
-      location: "Sector 62, Noida Campus",
-      trainer: "Dr. Ritika Sen",
-      startDate: "July 25, 2026",
-      timing: "02:00 PM - 04:30 PM",
-      seats: 4,
-      fee: "₹50,000",
-      color: "from-violet-100 to-fuchsia-100",
-      textColor: "text-violet-600",
-      badgeBg: "bg-violet-50 border-violet-100/40",
-      tags: ["PyTorch", "TensorFlow", "NLP", "Deep Learning"],
-      description: "Advanced model building. Deep Neural Networks, Natural Language Processing, computer vision, and cognitive computing.",
-    },
-    {
-      id: "cyber-security",
-      name: "Cyber Security",
-      duration: "4 Months",
-      location: "Sector 18, Noida Campus",
-      trainer: "Karan Johar",
-      startDate: "July 18, 2026",
-      timing: "09:30 AM - 11:30 AM",
-      seats: 7,
-      fee: "₹40,000",
-      color: "from-cyan-100 to-blue-100",
-      textColor: "text-cyan-700",
-      badgeBg: "bg-cyan-50 border-cyan-100/40",
-      tags: ["Penetration Testing", "Linux", "Ethical Hacking", "OWASP"],
-      description: "Defensive and offensive security methodologies. Secure network configurations, software auditing, and system threat analysis.",
-    },
-  ];
+  // Extract trainers dynamically from active course batches
+  const trainers = [];
+  const trainerIds = new Set();
+  coursesList.forEach((c) => {
+    c.batches?.forEach((b) => {
+      if (b.trainer && !trainerIds.has(b.trainer.id)) {
+        trainerIds.add(b.trainer.id);
+        trainers.push({
+          name: b.trainer.fullName,
+          experience: b.trainer.experience ? `${b.trainer.experience} Years` : "5+ Years",
+          specialization: b.trainer.specialization || "Expert Instructor",
+          tech: b.trainer.specialization
+            ? b.trainer.specialization.split(",").map((s) => s.trim())
+            : ["HTML", "CSS", "Javascript"],
+          photo: b.trainer.photo || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300",
+        });
+      }
+    });
+  });
 
-  // Batches data
-  const batches = [
-    { name: "MERN_CLASSROOM_A", course: "MERN Stack Development", trainer: "Prashant Sir", startDate: "Jul 05, 2026", time: "10:30 AM - 12:30 PM", room: "Room 402", seats: 8 },
-    { name: "JAVA_CORE_ENTERPRISE", course: "Java Full Stack", trainer: "Animesh Sir", startDate: "Jul 12, 2026", time: "02:00 PM - 04:30 PM", room: "Room 101", seats: 12 },
-    { name: "PYTHON_BASIC_DJANGO", course: "Python Programming", trainer: "Dr. Ritika Sen", startDate: "Jul 10, 2026", time: "09:00 AM - 11:00 AM", room: "Room 205", seats: 5 },
-    { name: "DATA_SCIENCE_VIZ", course: "Data Science", trainer: "Sudhanshu Verma", startDate: "Jul 20, 2026", time: "04:30 PM - 07:00 PM", room: "Lab 3", seats: 15 },
-    { name: "UIUX_FIGMA_CLASS", course: "UI/UX Design", trainer: "Neha Roy", startDate: "Jul 08, 2026", time: "11:30 AM - 01:30 PM", room: "Design Studio 1", seats: 6 },
-    { name: "DEVOPS_AWS_K8S", course: "DevOps", trainer: "Raman Preet Singh", startDate: "Jul 15, 2026", time: "07:30 PM - 09:30 PM", room: "Lab 2", seats: 10 },
-  ];
-
-  // Trainers data
-  const trainers = [
-    { name: "Prashant Sir", experience: "9+ Years", specialization: "MERN Full Stack & Cloud Arch", tech: ["React", "NodeJS", "AWS", "Next.js"], photo: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300" },
-    { name: "Animesh Sir", experience: "12+ Years", specialization: "Enterprise Java & Kubernetes", tech: ["Spring Boot", "Microservices", "K8s", "Docker"], photo: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300" },
-    { name: "Dr. Ritika Sen", experience: "8+ Years", specialization: "Python Core, AI/ML Research", tech: ["Python", "TensorFlow", "Scikit", "Django"], photo: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=300" },
-    { name: "Neha Roy", experience: "6+ Years", specialization: "Interaction Design & Figma Systems", tech: ["Figma", "User Research", "Adobe XD", "Webflow"], photo: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=300" },
-  ];
+  // Extract batches dynamically from active courses
+  const batches = [];
+  coursesList.forEach((c) => {
+    c.batches?.forEach((b) => {
+      batches.push({
+        name: b.batchCode,
+        course: c.name,
+        trainer: b.trainer?.fullName || "Trainer will be assigned soon.",
+        startDate: b.startDate ? new Date(b.startDate).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "TBA",
+        time: b.timing || "TBA",
+        room: b.roomNumber || "Lab TBA",
+        seats: b.maxStudents - b.currentStudents,
+        courseObj: c,
+      });
+    });
+  });
 
   // Facilities data
   const facilities = [
@@ -236,6 +165,26 @@ export default function StudentPortal() {
     { title: "Academic Holiday Notice", type: "Holiday Notice", time: "Institute will remain closed on June 30th for maintenance.", badge: "bg-amber-100 text-amber-800" },
   ];
 
+  // Helpers
+  const formatCurrency = (amount) => {
+    if (amount === null || amount === undefined) return "TBD";
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
+
+  const getGradientForIndex = (index) => {
+    const gradients = [
+      { color: "from-pink-100 to-indigo-100", textColor: "text-indigo-600", badgeBg: "bg-indigo-50 border-indigo-100/40" },
+      { color: "from-purple-100 to-pink-100", textColor: "text-purple-600", badgeBg: "bg-purple-50 border-purple-100/40" },
+      { color: "from-yellow-100 to-amber-100", textColor: "text-amber-700", badgeBg: "bg-amber-50 border-amber-100/40" },
+      { color: "from-emerald-100 to-teal-100", textColor: "text-emerald-700", badgeBg: "bg-emerald-50 border-emerald-100/40" }
+    ];
+    return gradients[index % gradients.length];
+  };
+
   // Handle Enrollment
   const handleEnroll = (course) => {
     setEnrolledCourse(course);
@@ -247,15 +196,20 @@ export default function StudentPortal() {
     }, 200);
   };
 
+  const handleCourseClick = (courseId) => {
+    router.push(`/course/${courseId}`);
+  };
+
   const handleSearchChange = (e) => {
     setSearchQuery(e.target.value);
   };
 
-  // Filter courses based on search
-  const filteredCourses = courses.filter(
+  // Filter courses based on search query
+  const filteredCourses = coursesList.filter(
     (c) =>
       c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()))
+      c.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.description && c.description.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
   return (
@@ -315,7 +269,17 @@ export default function StudentPortal() {
 
             {/* Dark Mode toggle */}
             <button
-              onClick={() => setDarkMode(!darkMode)}
+              onClick={() => {
+                const nextDark = !darkMode;
+                setDarkMode(nextDark);
+                if (nextDark) {
+                  document.documentElement.classList.add("dark");
+                  localStorage.setItem("theme", "dark");
+                } else {
+                  document.documentElement.classList.remove("dark");
+                  localStorage.setItem("theme", "light");
+                }
+              }}
               className="p-2.5 bg-gray-50 border border-gray-100 hover:bg-gray-100 text-gray-600 rounded-xl transition"
               title="Toggle theme"
             >
@@ -354,18 +318,102 @@ export default function StudentPortal() {
               )}
             </div>
 
-            {/* Profile Avatar */}
-            <div className="flex items-center gap-2.5 pl-2 border-l border-gray-200">
-              <div className="w-10 h-10 bg-gradient-to-tr from-pink-400 via-purple-500 to-indigo-500 rounded-full p-0.5 shadow-sm">
-                <div className="w-full h-full bg-white rounded-full flex items-center justify-center font-bold text-xs text-indigo-900">
-                  NK
+            {/* Profile Avatar & Dropdown */}
+            {isAuthenticated && user ? (
+              <div
+                className="relative flex items-center gap-2.5 pl-2 border-l border-gray-200 cursor-pointer"
+                onMouseEnter={() => setIsProfileDropdownOpen(true)}
+                onMouseLeave={() => setIsProfileDropdownOpen(false)}
+              >
+                <div className="w-10 h-10 bg-gradient-to-tr from-pink-400 via-purple-500 to-indigo-500 rounded-full p-0.5 shadow-sm">
+                  {user.avatar ? (
+                    <img
+                      src={user.avatar}
+                      alt={user.fullName || user.name}
+                      className="w-full h-full rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-white rounded-full flex items-center justify-center font-bold text-xs text-indigo-900">
+                      {String(user.fullName || user.name || "U")
+                        .split(" ")
+                        .map((n) => n[0])
+                        .join("")
+                        .toUpperCase()
+                        .slice(0, 2)}
+                    </div>
+                  )}
                 </div>
+                <div className="hidden xl:flex flex-col items-start text-left leading-tight">
+                  <span className="font-black text-xs text-gray-900 dark:text-slate-100">
+                    {user.fullName || user.name || "Nirmal Kumar"}
+                  </span>
+                  <span className="text-[9px] text-gray-400 font-bold mt-1">
+                    {user.role === "STUDENT" ? "Student" : user.role === "ADMIN" ? "Super Admin" : user.role}
+                  </span>
+                </div>
+                <ChevronDown
+                  size={14}
+                  className={`text-gray-400 transition-transform duration-200 ${
+                    isProfileDropdownOpen ? "rotate-180" : ""
+                  }`}
+                />
+
+                {/* Dropdown Menu Overlay */}
+                {isProfileDropdownOpen && (
+                  <div className="absolute right-0 top-10 mt-2 w-56 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-100 dark:border-slate-800 py-1.5 z-50 animate-in fade-in-50 duration-200">
+                    <div className="px-4 py-3 border-b border-gray-50 dark:border-slate-800">
+                      <p className="text-xs font-bold text-gray-900 dark:text-slate-100">
+                        {user.fullName || user.name}
+                      </p>
+                      <p className="text-[10px] text-gray-400 truncate mt-0.5">
+                        {user.email}
+                      </p>
+                    </div>
+
+                    <div className="py-1 font-semibold">
+                      <Link
+                        href="/profile"
+                        className="flex items-center gap-3 px-4 py-2 text-xs text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition"
+                        onClick={() => setIsProfileDropdownOpen(false)}
+                      >
+                        <User size={14} className="text-gray-400" />
+                        My Profile
+                      </Link>
+                      <Link
+                        href="/settings"
+                        className="flex items-center gap-3 px-4 py-2 text-xs text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition"
+                        onClick={() => setIsProfileDropdownOpen(false)}
+                      >
+                        <Settings size={14} className="text-gray-400" />
+                        Settings
+                      </Link>
+                    </div>
+
+                    <div className="border-t border-gray-50 dark:border-slate-800 my-1"></div>
+
+                    <button
+                      onClick={() => {
+                        setIsProfileDropdownOpen(false);
+                        logout();
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/50 dark:hover:bg-rose-950/20 transition text-left"
+                    >
+                      <LogOut size={14} className="text-rose-400" />
+                      Logout
+                    </button>
+                  </div>
+                )}
               </div>
-              <div className="hidden xl:block text-left">
-                <p className="font-black text-xs leading-none text-gray-900">Nirmal Kumar</p>
-                <p className="text-[9px] text-gray-400 font-bold mt-1">Prospective Student</p>
+            ) : (
+              <div className="flex items-center gap-2.5 pl-2 border-l border-gray-200">
+                <Link
+                  href="/auth/login"
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[10px] rounded-xl shadow-sm transition"
+                >
+                  Login
+                </Link>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </header>
@@ -466,69 +514,116 @@ export default function StudentPortal() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {filteredCourses.length > 0 ? (
-            filteredCourses.map((c) => (
-              <div
-                key={c.id}
-                className="bg-white/80 backdrop-blur-md border border-gray-100/60 rounded-[24px] p-5 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between group relative overflow-hidden text-left"
-              >
-                {/* Course Decorative Header */}
-                <div className={`h-24 rounded-2xl bg-gradient-to-br ${c.color} p-4 mb-4 relative overflow-hidden flex flex-col justify-end`}>
-                  <div className="absolute top-2 right-2 flex gap-1.5">
-                    <span className="px-2 py-0.5 rounded-full bg-white/90 text-[8px] font-black text-gray-800 tracking-wider shadow-sm uppercase">
-                      {c.duration}
-                    </span>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-md bg-white/95 text-[9px] font-black text-indigo-600 w-max border border-indigo-100 shadow-sm uppercase tracking-wide">
-                    {c.tags[0]}
-                  </span>
+          {isLoading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="bg-white/80 border border-gray-100 rounded-[24px] p-5 shadow-sm animate-pulse h-[350px] flex flex-col justify-between">
+                <div className="h-24 rounded-2xl bg-gray-200"></div>
+                <div className="space-y-3 mt-4">
+                  <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                  <div className="h-3 bg-gray-200 rounded w-5/6"></div>
+                  <div className="h-3 bg-gray-200 rounded w-2/3"></div>
                 </div>
-
-                <div>
-                  <h3 className="font-extrabold text-base text-gray-900 group-hover:text-indigo-600 transition duration-250 leading-tight">
-                    {c.name}
-                  </h3>
-                  <p className="text-[11px] text-gray-500 font-medium mt-1.5 line-clamp-2 leading-relaxed">
-                    {c.description}
-                  </p>
-
-                  <div className="mt-4 pt-4 border-t border-gray-50 space-y-2 text-[10px] text-gray-600 font-bold">
-                    <div className="flex items-center gap-2">
-                      <User size={13} className="text-indigo-500" />
-                      <span>Trainer: <span className="text-gray-800">{c.trainer}</span></span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Clock size={13} className="text-indigo-500" />
-                      <span>{c.timing}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Calendar size={13} className="text-indigo-500" />
-                      <span>Starts: <span className="text-gray-800">{c.startDate}</span></span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MapPin size={13} className="text-indigo-500" />
-                      <span className="truncate">{c.location}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3.5 border-t border-gray-50 flex items-center justify-between">
-                  <div>
-                    <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Course Fee</span>
-                    <span className="text-base font-black text-gray-900">{c.fee}</span>
-                  </div>
-                  <button
-                    onClick={() => handleEnroll(c)}
-                    className="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-600 text-indigo-600 hover:text-white font-extrabold text-[10px] rounded-xl transition duration-200 flex items-center gap-1 shadow-sm border border-indigo-100/30"
-                  >
-                    Enroll Now <ArrowRight size={10} />
-                  </button>
-                </div>
+                <div className="h-10 bg-gray-200 rounded-xl mt-6"></div>
               </div>
             ))
+          ) : filteredCourses.length > 0 ? (
+            filteredCourses.map((c, index) => {
+              const grad = getGradientForIndex(index);
+              const activeBatch = c.batches?.[0];
+              const trainerName = activeBatch?.trainer?.fullName || "Trainer will be assigned soon.";
+              const batchStart = activeBatch?.startDate ? new Date(activeBatch.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
+              const timing = activeBatch?.timing || "Timing to be announced";
+              const availableSeats = activeBatch ? (activeBatch.maxStudents - activeBatch.currentStudents) : null;
+              const tags = c.syllabus ? c.syllabus.split(",").map(t => t.trim()) : [c.code];
+
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => handleCourseClick(c.id)}
+                  className="bg-white/80 backdrop-blur-md border border-gray-100/60 rounded-[24px] p-5 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between group relative overflow-hidden text-left cursor-pointer"
+                >
+                  {/* Course Decorative Header */}
+                  <div
+                    className={`h-24 rounded-2xl bg-gradient-to-br ${grad.color} p-4 mb-4 relative overflow-hidden flex flex-col justify-end`}
+                    style={c.imageUrl ? { backgroundImage: `url(${c.imageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}}
+                  >
+                    <div className="absolute inset-0 bg-black/10 backdrop-blur-[0.5px]" />
+                    <div className="absolute top-2 right-2 flex gap-1.5 z-10">
+                      <span className="px-2 py-0.5 rounded-full bg-white/90 text-[8px] font-black text-gray-800 tracking-wider shadow-sm uppercase">
+                        {c.duration || "6 Months"}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[8px] font-black tracking-wider shadow-sm uppercase">
+                        Offline Mode
+                      </span>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-md bg-white/95 text-[9px] font-black ${grad.textColor} w-max border border-indigo-100 shadow-sm uppercase tracking-wide relative z-10`}>
+                      {tags[0]}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="font-extrabold text-base text-gray-900 group-hover:text-indigo-600 transition duration-250 leading-tight">
+                      {c.name}
+                    </h3>
+                    <p className="text-[11px] text-gray-500 font-medium mt-1.5 line-clamp-2 leading-relaxed">
+                      {c.description || "No description available."}
+                    </p>
+
+                    <div className="mt-4 pt-4 border-t border-gray-50 space-y-2 text-[10px] text-gray-600 font-bold">
+                      <div className="flex items-center gap-2">
+                        <User size={13} className="text-indigo-500" />
+                        <span>Trainer: <span className="text-gray-800">{trainerName}</span></span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Clock size={13} className="text-indigo-500" />
+                        <span>{timing}</span>
+                      </div>
+                      {batchStart && (
+                        <div className="flex items-center gap-2">
+                          <Calendar size={13} className="text-indigo-500" />
+                          <span>Starts: <span className="text-gray-800">{batchStart}</span></span>
+                        </div>
+                      )}
+                      {availableSeats !== null && (
+                        <div className="flex items-center gap-2">
+                          <Users size={13} className="text-indigo-500" />
+                          <span>Available Seats: <span className="text-gray-800">{availableSeats}</span></span>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <MapPin size={13} className="text-indigo-500" />
+                        <span className="truncate">{activeBatch?.roomNumber ? `Room ${activeBatch.roomNumber}` : "Sector 62 Campus, Noida"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-3.5 border-t border-gray-50 flex items-center justify-between">
+                    <div>
+                      <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Course Fee</span>
+                      <span className="text-base font-black text-gray-900">{formatCurrency(c.fees)}</span>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCourseClick(c.id);
+                      }}
+                      className="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-600 text-indigo-600 hover:text-white font-extrabold text-[10px] rounded-xl transition duration-200 flex items-center gap-1 shadow-sm border border-indigo-100/30"
+                    >
+                      View Details <ArrowRight size={10} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
           ) : (
-            <div className="col-span-full py-12 text-center text-gray-500 bg-white/50 border border-dashed border-gray-200 rounded-3xl">
-              No courses matching your search. Try "MERN" or "Java".
+            <div className="col-span-full py-16 px-6 text-center bg-white/60 backdrop-blur-md border border-dashed border-gray-200 rounded-3xl max-w-lg mx-auto flex flex-col items-center">
+              <div className="w-16 h-16 bg-gray-50 border border-gray-100 text-gray-400 rounded-full flex items-center justify-center mb-6 shadow-inner">
+                <BookOpen size={24} className="text-indigo-500" />
+              </div>
+              <h3 className="font-black text-lg text-gray-900">No courses are available at the moment.</h3>
+              <p className="text-xs text-gray-500 font-medium max-w-sm mt-2 leading-relaxed">
+                Please check back later.
+              </p>
             </div>
           )}
         </div>
@@ -576,7 +671,7 @@ export default function StudentPortal() {
                     </td>
                     <td className="py-4 px-6 text-right">
                       <button
-                        onClick={() => handleEnroll(courses.find(c => c.name === b.course) || courses[0])}
+                        onClick={() => handleEnroll(b.courseObj)}
                         className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[9px] rounded-lg shadow-sm transition"
                       >
                         Enroll Now
@@ -780,28 +875,38 @@ export default function StudentPortal() {
               <div>
                 <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Classroom Batch</span>
                 <span className="text-xs font-black text-gray-800 block mt-1.5">
-                  {enrollmentState === "PENDING" ? "MERN_CLASS_A_JULY" : "MERN_FS_06_2026"}
+                  {enrolledCourse?.batches?.[0]?.batchCode || (enrollmentState === "PENDING" ? "MERN_CLASS_A_JULY" : "MERN_FS_06_2026")}
                 </span>
               </div>
               <div>
                 <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Expert Trainer</span>
-                <span className="text-xs font-black text-gray-800 block mt-1.5">{enrolledCourse?.trainer || "Prashant Sir"}</span>
+                <span className="text-xs font-black text-gray-800 block mt-1.5">
+                  {enrolledCourse?.batches?.[0]?.trainer?.fullName || "Trainer will be assigned soon."}
+                </span>
               </div>
               <div>
                 <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Classroom Room</span>
-                <span className="text-xs font-black text-gray-800 block mt-1.5">Room 402</span>
+                <span className="text-xs font-black text-gray-800 block mt-1.5">
+                  {enrolledCourse?.batches?.[0]?.roomNumber ? `Room ${enrolledCourse.batches[0].roomNumber}` : "Lab TBA"}
+                </span>
               </div>
               <div>
                 <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Batch Timing</span>
-                <span className="text-xs font-black text-gray-800 block mt-1.5">{enrolledCourse?.timing || "10:30 AM - 12:30 PM"}</span>
+                <span className="text-xs font-black text-gray-800 block mt-1.5">
+                  {enrolledCourse?.batches?.[0]?.timing || "Timing TBA"}
+                </span>
               </div>
               <div>
                 <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Joining Date</span>
-                <span className="text-xs font-black text-gray-800 block mt-1.5">{enrolledCourse?.startDate || "July 05, 2026"}</span>
+                <span className="text-xs font-black text-gray-800 block mt-1.5">
+                  {enrolledCourse?.batches?.[0]?.startDate ? new Date(enrolledCourse.batches[0].startDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "TBA"}
+                </span>
               </div>
               <div>
                 <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Course Price</span>
-                <span className="text-xs font-black text-gray-800 block mt-1.5">{enrolledCourse?.fee || "₹35,000"}</span>
+                <span className="text-xs font-black text-gray-800 block mt-1.5">
+                  {formatCurrency(enrolledCourse?.fees)}
+                </span>
               </div>
             </div>
 
