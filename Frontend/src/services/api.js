@@ -96,17 +96,6 @@ api.interceptors.response.use(
         });
 
       case 401:
-<<<<<<< HEAD
-<<<<<<< HEAD
-        // Check if the request was to the login endpoint
-        if (error.config?.url?.includes('/auth/login')) {
-          console.error("❌ [401] Unauthorized (Login):", data?.message || "Invalid credentials");
-          return Promise.reject({
-            message: data?.message || "Invalid email or password",
-            type: "LOGIN_ERROR",
-=======
-=======
->>>>>>> origin/main
         // Check if the request is to a public auth endpoint
         const isPublicAuth =
           error.config?.url &&
@@ -116,24 +105,25 @@ api.interceptors.response.use(
             error.config.url.includes("/auth/reset-password"));
 
         if (isPublicAuth) {
-          console.error("❌ [401] Authentication Failed:", data?.message || "Unauthorized");
+          console.error(
+            "❌ [401] Authentication Failed:",
+            data?.message || "Unauthorized"
+          );
+
           return Promise.reject({
             message: data?.message || "Invalid credentials",
             type: "AUTH_ERROR",
             data: data,
-<<<<<<< HEAD
->>>>>>> 7fec24d0a744ae76578dd9bcc48dc5aa67eb244d
-=======
->>>>>>> origin/main
           });
         }
 
         // Unauthorized - Token expired or invalid
         console.error("❌ [401] Unauthorized:", "Session expired");
-        // Clear token and redirect to login
+
         if (typeof window !== "undefined") {
           localStorage.removeItem("token");
           localStorage.removeItem("user");
+
           // Only redirect if not already on login page
           if (!window.location.pathname.includes("/auth/login")) {
             window.location.href =
@@ -141,6 +131,7 @@ api.interceptors.response.use(
               encodeURIComponent(window.location.pathname);
           }
         }
+
         return Promise.reject({
           message: data?.message || "Session expired. Please login again.",
           type: "AUTH_ERROR",
