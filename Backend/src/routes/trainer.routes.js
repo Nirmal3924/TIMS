@@ -22,4 +22,17 @@ router.get('/batches/:trainerId', authorize('ADMIN', 'TRAINER'), trainerControll
 router.get('/projects/:trainerId', authorize('ADMIN', 'TRAINER'), trainerController.getTrainerProjects);
 router.post('/projects/evaluate', authorize('ADMIN', 'TRAINER'), validateBody(evaluateProjectSchema), trainerController.evaluateProject);
 
+// My Students operations (accessible by ADMIN and TRAINER)
+router.get('/:trainerId/students', authorize('ADMIN', 'TRAINER'), trainerController.getTrainerStudents);
+router.get('/:trainerId/students/:studentId', authorize('ADMIN', 'TRAINER'), trainerController.getTrainerStudentProfile);
+router.post('/:trainerId/students/:studentId/notes', authorize('ADMIN', 'TRAINER'), trainerController.addStudentNote);
+router.delete('/:trainerId/students/:studentId/notes/:noteId', authorize('ADMIN', 'TRAINER'), trainerController.deleteStudentNote);
+router.get('/:trainerId/students/:studentId/export/:format', authorize('ADMIN', 'TRAINER'), trainerController.exportStudentReport);
+
+// My Batch operations (accessible by ADMIN and TRAINER)
+router.get('/:trainerId/batches/:batchId/details', authorize('ADMIN', 'TRAINER'), trainerController.getTrainerBatchDetails);
+router.get('/:trainerId/batches/:batchId/notes', authorize('ADMIN', 'TRAINER'), trainerController.getBatchNotes);
+router.post('/:trainerId/batches/:batchId/notes', authorize('ADMIN', 'TRAINER'), trainerController.addBatchNote);
+router.delete('/:trainerId/batches/:batchId/notes/:noteId', authorize('ADMIN', 'TRAINER'), trainerController.deleteBatchNote);
+
 module.exports = router;

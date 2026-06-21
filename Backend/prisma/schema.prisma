@@ -67,9 +67,9 @@ model User {
   name            String?
   phone           String?
   avatar          String?
-  isActive        Boolean     @default(true)
+  isActive        Boolean     @default(true) @map("is_active")
   status          UserStatus  @default(APPROVED)
-  isApproved      Boolean     @default(true)
+  isApproved      Boolean     @default(true) @map("is_approved")
   approvedBy      String?     @map("approved_by")
   approvedAt      DateTime?   @map("approved_at")
   rejectionReason String?     @map("rejection_reason")
@@ -147,6 +147,7 @@ model Student {
   enrollments   Enrollment[]
   submissions   Submission[]
   feedbacks     Feedback[]
+  notes         StudentNote[]
   
   @@map("students")
 }
@@ -180,6 +181,8 @@ model Trainer {
   enrollments  Enrollment[]
   assignments  Assignment[]
   feedbacks    Feedback[]
+  studentNotes StudentNote[]
+  batchNotes   BatchNote[]
   
   @@map("trainers")
 }
@@ -200,7 +203,7 @@ model Course {
   category      String?
   syllabus      String?
   prerequisites String?
-  isActive      Boolean  @default(true)
+  isActive      Boolean  @default(true) @map("is_active")
   status        String   @default("Active")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -237,9 +240,11 @@ model Batch {
 
   // Relations
   attendances Attendance[]
+  attendanceSessions AttendanceSession[]
   enrollments Enrollment[]
   assignments Assignment[]
   studentFees StudentFee[]
+  batchNotes  BatchNote[]
   
   @@map("batches")
 }
@@ -266,6 +271,20 @@ model Attendance {
   @@unique([studentId, date])
   @@map("attendances")
 }
+
+model AttendanceSession {
+  id        String   @id @default(uuid())
+  batchId   String   @map("batch_id")
+  batch     Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  date      DateTime @default(now())
+  status    String   @default("ACTIVE") // ACTIVE, LOCKED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([batchId, date])
+  @@map("attendance_sessions")
+}
+
 
 // ============================================
 // FEE MANAGEMENT
@@ -702,4 +721,30 @@ model Message {
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
   @@map("messages")
+}
+
+model StudentNote {
+  id        String   @id @default(uuid())
+  studentId String   @map("student_id")
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  trainerId String   @map("trainer_id")
+  trainer   Trainer  @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  note      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("student_notes")
+}
+
+model BatchNote {
+  id        String   @id @default(uuid())
+  batchId   String   @map("batch_id")
+  batch     Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  trainerId String   @map("trainer_id")
+  trainer   Trainer  @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  note      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("batch_notes")
 }

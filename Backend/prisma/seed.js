@@ -56,7 +56,7 @@ async function main() {
 
   console.log('✅ HR User & Profile created: hr@tims.com / password123');
 
-  // 2. Create Trainer (PENDING)
+  // 2. Create Trainer (APPROVED)
   const trainerUser = await prisma.user.upsert({
     where: { email: 'trainer@tims.com' },
     update: {},
@@ -66,12 +66,13 @@ async function main() {
       role: 'TRAINER',
       name: 'John Trainer',
       phone: '+91-8888888888',
-      status: 'PENDING',
-      isApproved: false,
+      status: 'APPROVED',
+      isApproved: true,
+      approvedAt: new Date(),
     },
   });
 
-  console.log('✅ Trainer created: trainer@tims.com / password123 (Pending approval)');
+  console.log('✅ Trainer created: trainer@tims.com / password123');
 
   // 4. Create Trainer Profile
   const trainer = await prisma.trainer.upsert({
@@ -175,7 +176,7 @@ async function main() {
   console.log('\n--- Login Credentials ---');
   console.log('Admin: admin@tims.com / password123');
   console.log('HR: hr@tims.com / password123');
-  console.log('Trainer: trainer@tims.com / password123 (Pending approval)');
+  console.log('Trainer: trainer@tims.com / password123');
   console.log('Student: student@tims.com / password123');
 }
 

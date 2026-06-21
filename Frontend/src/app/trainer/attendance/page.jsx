@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   Calendar,
   Users,
@@ -16,8 +16,11 @@ import {
   X,
   Save,
   TrendingUp,
+  Play,
+  Lock,
 } from "lucide-react";
 import attendanceService from "@/services/attendance.service";
+import batchService from "@/services/batch.service";
 import AnalyticsCard from "@/components/dashboard/AnalyticsCard";
 
 export default function TrainerAttendancePage() {
@@ -40,9 +43,27 @@ export default function TrainerAttendancePage() {
     excused: 0,
     percentage: 0,
   });
+  
+  // Session states
+  const [session, setSession] = useState(null);
+  const [timeRemaining, setTimeRemaining] = useState(0);
+
   const [searchQuery, setSearchQuery] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
+
+  // Remarks selector states
+  const [activeRemarkStudent, setActiveRemarkStudent] = useState(null);
+  const [customRemark, setCustomRemark] = useState("");
+  const [selectedPredefinedRemark, setSelectedPredefinedRemark] = useState("");
+
+  const timerRef = useRef(null);
+
+  const PREDEFINED_REMARKS = [
+    "Medical",
+    "Late due to reason",
+    "Emergency",
+  ];
 
   // ============================================
   // LIFECYCLE HOOKS
@@ -53,39 +74,53 @@ export default function TrainerAttendancePage() {
     fetchBatches();
   }, []);
 
-  // Fetch attendance when date or batch changes
+  // Fetch attendance and status when date or batch changes
   useEffect(() => {
     if (selectedBatch) {
+      fetchSessionStatus();
       fetchAttendance();
       fetchStudents();
     }
   }, [selectedDate, selectedBatch]);
 
+  // Handle countdown timer
+  useEffect(() => {
+    if (session?.status === "ACTIVE" && session?.createdAt) {
+      const updateTimer = () => {
+        const created = new Date(session.createdAt).getTime();
+        const elapsed = Date.now() - created;
+        const limit = 15 * 60 * 1000;
+        const remaining = Math.max(0, Math.floor((limit - elapsed) / 1000));
+        setTimeRemaining(remaining);
+        
+        if (remaining <= 0 && timerRef.current) {
+          clearInterval(timerRef.current);
+        }
+      };
+      updateTimer();
+      timerRef.current = setInterval(updateTimer, 1000);
+    } else {
+      setTimeRemaining(0);
+      if (timerRef.current) clearInterval(timerRef.current);
+    }
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [session]);
+
   // ============================================
   // API CALLS
   // ============================================
 
-  // Fetch batches assigned to trainer
+  // Fetch batches
   const fetchBatches = async () => {
     try {
-      // TODO: Replace with actual trainer batch service call
-      // For now, we'll use mock data
-      const mockBatches = [
-        {
-          id: "1",
-          batchCode: "WEBDEV-2025-01",
-          course: { name: "Full Stack Web Development" },
-        },
-        {
-          id: "2",
-          batchCode: "DSA-2025-02",
-          course: { name: "Data Structures & Algorithms" },
-        },
-      ];
-      setBatches(mockBatches);
-      // Auto-select first batch
-      if (mockBatches.length > 0) {
-        setSelectedBatch(mockBatches[0]);
+      const response = await batchService.getAllBatches(1, 100);
+      if (response && response.success && response.data && response.data.batches) {
+        setBatches(response.data.batches);
+        if (response.data.batches.length > 0) {
+          setSelectedBatch(response.data.batches[0]);
+        }
       }
     } catch (err) {
       setError("Failed to fetch batches");
@@ -93,7 +128,23 @@ export default function TrainerAttendancePage() {
     }
   };
 
-  // Fetch attendance for selected date and batch
+  // Fetch session status
+  const fetchSessionStatus = async () => {
+    if (!selectedBatch) return;
+    try {
+      const dateStr = formatDateForAPI(selectedDate);
+      const response = await attendanceService.getSessionStatus(selectedBatch.id, dateStr);
+      if (response && response.success) {
+        setSession(response.data);
+      } else {
+        setSession(null);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Fetch attendance
   const fetchAttendance = async () => {
     if (!selectedBatch) return;
     setIsLoading(true);
@@ -103,18 +154,15 @@ export default function TrainerAttendancePage() {
       const dateStr = formatDateForAPI(selectedDate);
       const response = await attendanceService.getAttendanceByDateAndBatch(
         selectedBatch.id,
-        dateStr,
+        dateStr
       );
 
-      // Build attendance map
       const attendanceMap = {};
       response.data.forEach((record) => {
         attendanceMap[record.studentId] = record;
       });
 
       setAttendance(attendanceMap);
-
-      // Calculate stats
       calculateStats(response.data);
     } catch (err) {
       setError("Failed to fetch attendance");
@@ -124,41 +172,66 @@ export default function TrainerAttendancePage() {
     }
   };
 
-  // Fetch students for selected batch
+  // Fetch enrolled students
   const fetchStudents = async () => {
     if (!selectedBatch) return;
-
     try {
-      // TODO: Replace with actual API call
-      const mockStudents = [
-        {
-          student: {
-            id: "1",
-            fullName: "Raj Patel",
-            studentId: "STU2025001",
-            email: "raj.patel@example.com",
-          },
-        },
-        {
-          student: {
-            id: "2",
-            fullName: "Priya Sharma",
-            studentId: "STU2025002",
-            email: "priya.sharma@example.com",
-          },
-        },
-        {
-          student: {
-            id: "3",
-            fullName: "Amit Singh",
-            studentId: "STU2025003",
-            email: "amit.singh@example.com",
-          },
-        },
-      ];
-      setStudents(mockStudents);
+      const response = await batchService.getBatchById(selectedBatch.id);
+      if (response && response.success && response.data && response.data.enrollments) {
+        const enriched = await Promise.all(
+          response.data.enrollments.map(async (item) => {
+            try {
+              const statsResponse = await attendanceService.getStudentAttendanceStats(item.student.id);
+              return {
+                ...item,
+                avgAttendance: statsResponse.data?.percentage || 0,
+              };
+            } catch {
+              return { ...item, avgAttendance: 100 };
+            }
+          })
+        );
+        setStudents(enriched);
+      } else {
+        setStudents([]);
+      }
     } catch (err) {
-      console.error("Failed to fetch students:", err);
+      console.error(err);
+    }
+  };
+
+  // ============================================
+  // SESSION CONTROLS
+  // ============================================
+
+  const handleStartSession = async () => {
+    if (!selectedBatch) return;
+    try {
+      const dateStr = formatDateForAPI(selectedDate);
+      const response = await attendanceService.startSession(selectedBatch.id, dateStr);
+      if (response && response.success) {
+        setSession(response.data);
+        setSuccess("Attendance session started!");
+        fetchAttendance();
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to start session");
+    }
+  };
+
+  const handleEndSession = async () => {
+    if (!selectedBatch) return;
+    if (!window.confirm("Lock this session? Changes will be blocked!")) return;
+    try {
+      const dateStr = formatDateForAPI(selectedDate);
+      const response = await attendanceService.endSession(selectedBatch.id, dateStr);
+      if (response && response.success) {
+        setSession(response.data);
+        setSuccess("Attendance session locked successfully!");
+        fetchAttendance();
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to lock session");
     }
   };
 
@@ -166,82 +239,156 @@ export default function TrainerAttendancePage() {
   // EVENT HANDLERS
   // ============================================
 
-  // Handle status change
-  const handleStatusChange = (studentId, status) => {
+  // Real-time Save status change
+  const handleStatusChange = async (studentId, status) => {
+    if (session?.status !== "ACTIVE" || timeRemaining <= 0) return;
+
+    const dateStr = formatDateForAPI(selectedDate);
+    const updatedRecord = {
+      studentId,
+      batchId: selectedBatch?.id,
+      date: dateStr,
+      status,
+      remarks: attendance[studentId]?.remarks || "",
+    };
+
     setAttendance((prev) => ({
       ...prev,
-      [studentId]: {
-        ...prev[studentId],
-        studentId,
-        status,
-        batchId: selectedBatch?.id,
-        date: formatDateForAPI(selectedDate),
-      },
+      [studentId]: updatedRecord,
     }));
-  };
-
-  // Save attendance
-  const handleSaveAttendance = async () => {
-    const attendanceRecords = Object.values(attendance).filter(
-      (record) => record.status,
-    );
-
-    if (attendanceRecords.length === 0) {
-      setError("No attendance records to save");
-      return;
-    }
-
-    setIsSaving(true);
-    setError(null);
 
     try {
-      await attendanceService.bulkMarkAttendance(attendanceRecords);
-      alert("Attendance saved successfully!");
-      fetchAttendance(); // Refresh
+      await attendanceService.bulkMarkAttendance([updatedRecord]);
+      // Update statistics live
+      const currentRecords = Object.values({
+        ...attendance,
+        [studentId]: updatedRecord,
+      });
+      calculateStats(currentRecords);
     } catch (err) {
-      setError("Failed to save attendance");
-      console.error(err);
+      setError(err.response?.data?.message || "Failed to auto-save status");
+      fetchAttendance();
+    }
+  };
+
+  // Open Remarks Picker
+  const handleOpenRemarks = (studentId) => {
+    if (session?.status !== "ACTIVE" || timeRemaining <= 0) return;
+    const current = attendance[studentId];
+    setActiveRemarkStudent(studentId);
+    setCustomRemark(current?.remarks || "");
+    setSelectedPredefinedRemark(
+      PREDEFINED_REMARKS.includes(current?.remarks)
+        ? current.remarks
+        : ""
+    );
+  };
+
+  // Save Remark
+  const handleSaveRemark = async () => {
+    if (!activeRemarkStudent) return;
+    const finalRemark = selectedPredefinedRemark === "Custom" || !selectedPredefinedRemark
+      ? customRemark
+      : selectedPredefinedRemark;
+
+    const dateStr = formatDateForAPI(selectedDate);
+    const updatedRecord = {
+      ...attendance[activeRemarkStudent],
+      studentId: activeRemarkStudent,
+      batchId: selectedBatch?.id,
+      date: dateStr,
+      status: attendance[activeRemarkStudent]?.status || "PRESENT",
+      remarks: finalRemark,
+    };
+
+    setAttendance((prev) => ({
+      ...prev,
+      [activeRemarkStudent]: updatedRecord,
+    }));
+
+    try {
+      await attendanceService.bulkMarkAttendance([updatedRecord]);
+      setActiveRemarkStudent(null);
+      setSuccess("Remarks updated!");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to save remarks");
+      fetchAttendance();
+    }
+  };
+
+  // Mark all present
+  const handleMarkAllPresent = async () => {
+    if (session?.status !== "ACTIVE" || timeRemaining <= 0) return;
+    setIsSaving(true);
+    try {
+      const dateStr = formatDateForAPI(selectedDate);
+      const records = students.map((e) => ({
+        studentId: e.student.id,
+        batchId: selectedBatch?.id,
+        date: dateStr,
+        status: "PRESENT",
+        remarks: attendance[e.student.id]?.remarks || "",
+      }));
+
+      await attendanceService.bulkMarkAttendance(records);
+      const newMap = {};
+      records.forEach(r => { newMap[r.studentId] = r; });
+      setAttendance(newMap);
+      calculateStats(records);
+      setSuccess("All marked as Present!");
+    } catch (err) {
+      setError("Failed to mark all present");
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Mark all as present
-  const handleMarkAllPresent = () => {
-    const attendanceMap = {};
-    students.forEach((enrollment) => {
-      const student = enrollment.student;
-      attendanceMap[student.id] = {
-        studentId: student.id,
+  // Mark all absent
+  const handleMarkAllAbsent = async () => {
+    if (session?.status !== "ACTIVE" || timeRemaining <= 0) return;
+    if (!window.confirm("Mark all students as Absent?")) return;
+    setIsSaving(true);
+    try {
+      const dateStr = formatDateForAPI(selectedDate);
+      const records = students.map((e) => ({
+        studentId: e.student.id,
         batchId: selectedBatch?.id,
-        date: formatDateForAPI(selectedDate),
-        status: "PRESENT",
-        markedBy: "current-user-id", // TODO: Get from auth
-      };
-    });
-    setAttendance(attendanceMap);
+        date: dateStr,
+        status: "ABSENT",
+        remarks: attendance[e.student.id]?.remarks || "",
+      }));
+
+      await attendanceService.bulkMarkAttendance(records);
+      const newMap = {};
+      records.forEach(r => { newMap[r.studentId] = r; });
+      setAttendance(newMap);
+      calculateStats(records);
+      setSuccess("All marked as Absent!");
+    } catch (err) {
+      setError("Failed to mark all absent");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  // Navigate to previous day
+  // Date Navigation
   const handlePreviousDay = () => {
     const newDate = new Date(selectedDate);
     newDate.setDate(newDate.getDate() - 1);
     setSelectedDate(newDate);
   };
 
-  // Navigate to next day
   const handleNextDay = () => {
     const newDate = new Date(selectedDate);
     newDate.setDate(newDate.getDate() + 1);
     setSelectedDate(newDate);
   };
 
-  // Go to today
   const handleGoToToday = () => {
     setSelectedDate(new Date());
   };
 
-  // Handle export
+  // Export
   const handleExport = async (format) => {
     try {
       const startDate = new Date(selectedDate);
@@ -257,7 +404,7 @@ export default function TrainerAttendancePage() {
 
       attendanceService.downloadFile(
         blob,
-        `attendance-${formatDateForAPI(selectedDate)}.${format.toLowerCase()}`,
+        `attendance-${formatDateForAPI(selectedDate)}.${format.toLowerCase()}`
       );
     } catch (err) {
       setError("Export failed");
@@ -265,7 +412,7 @@ export default function TrainerAttendancePage() {
     }
   };
 
-  // Handle refresh
+  // Refresh
   const handleRefresh = () => {
     fetchAttendance();
   };
@@ -274,12 +421,10 @@ export default function TrainerAttendancePage() {
   // HELPER FUNCTIONS
   // ============================================
 
-  // Format date for API
   const formatDateForAPI = (date) => {
     return date.toISOString().split("T")[0];
   };
 
-  // Format date for display
   const formatDateForDisplay = (date) => {
     return date.toLocaleDateString("en-IN", {
       weekday: "long",
@@ -289,26 +434,23 @@ export default function TrainerAttendancePage() {
     });
   };
 
-  // Calculate statistics
+  const formatTimer = (seconds) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, "0")}`;
+  };
+
   const calculateStats = (attendanceRecords) => {
     const total = attendanceRecords.length;
-    const present = attendanceRecords.filter(
-      (r) => r.status === "PRESENT",
-    ).length;
-    const absent = attendanceRecords.filter(
-      (r) => r.status === "ABSENT",
-    ).length;
+    const present = attendanceRecords.filter((r) => r.status === "PRESENT").length;
+    const absent = attendanceRecords.filter((r) => r.status === "ABSENT").length;
     const late = attendanceRecords.filter((r) => r.status === "LATE").length;
-    const excused = attendanceRecords.filter(
-      (r) => r.status === "EXCUSED",
-    ).length;
-    const percentage =
-      total > 0 ? Math.round(((present + late) / total) * 100) : 0;
+    const excused = attendanceRecords.filter((r) => r.status === "EXCUSED").length;
+    const percentage = total > 0 ? Math.round(((present + late) / total) * 100) : 0;
 
     setStats({ total, present, absent, late, excused, percentage });
   };
 
-  // Get status color
   const getStatusColor = (status) => {
     const colors = {
       PRESENT: "bg-green-100 text-green-800 border-green-300",
@@ -319,7 +461,6 @@ export default function TrainerAttendancePage() {
     return colors[status] || "bg-gray-100 text-gray-800 border-gray-300";
   };
 
-  // Get status icon
   const getStatusIcon = (status) => {
     const icons = {
       PRESENT: <CheckCircle size={16} />,
@@ -330,12 +471,10 @@ export default function TrainerAttendancePage() {
     return icons[status] || null;
   };
 
-  // Check if student has attendance
   const hasAttendance = (studentId) => {
     return attendance[studentId]?.status ? true : false;
   };
 
-  // Filter students by search
   const filteredStudents = students.filter((enrollment) => {
     const student = enrollment.student;
     return (
@@ -343,10 +482,6 @@ export default function TrainerAttendancePage() {
       student.studentId.toLowerCase().includes(searchQuery.toLowerCase())
     );
   });
-
-  // ============================================
-  // RENDER
-  // ============================================
 
   return (
     <div className="space-y-6">
@@ -358,7 +493,18 @@ export default function TrainerAttendancePage() {
           </h1>
           <p className="text-gray-600 mt-1">Mark and manage daily attendance</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
+          {session?.status === "ACTIVE" && timeRemaining > 0 && (
+            <span className="text-sm font-semibold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200">
+              Session window: {formatTimer(timeRemaining)}
+            </span>
+          )}
+          {session?.status === "ACTIVE" && timeRemaining <= 0 && (
+            <span className="text-sm font-semibold text-red-600 bg-red-50 px-3 py-1.5 rounded-lg border border-red-200">
+              Window Expired (Locked)
+            </span>
+          )}
+          
           <button
             onClick={handleRefresh}
             className="btn-secondary flex items-center gap-2"
@@ -393,28 +539,55 @@ export default function TrainerAttendancePage() {
               </button>
             </div>
           </div>
-          <button
-            onClick={handleSaveAttendance}
-            disabled={isSaving || Object.keys(attendance).length === 0}
-            className="btn-primary flex items-center gap-2 disabled:opacity-50"
-          >
-            <Save size={18} />
-            {isSaving ? "Saving..." : "Save Attendance"}
-          </button>
+
+          {!session && (
+            <button
+              onClick={handleStartSession}
+              className="btn-primary flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              <Play size={18} />
+              Start Attendance Session
+            </button>
+          )}
+
+          {session?.status === "ACTIVE" && (
+            <button
+              onClick={handleEndSession}
+              className="btn-primary flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white"
+            >
+              <Lock size={18} />
+              End Session
+            </button>
+          )}
+
+          {session?.status === "LOCKED" && (
+            <span className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-semibold flex items-center gap-2 border border-gray-300">
+              <Lock size={16} /> Locked
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Error Message */}
+      {/* Message Notifications */}
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertCircle size={20} />
             <span>{error}</span>
           </div>
-          <button
-            onClick={() => setError(null)}
-            className="text-red-600 hover:text-red-800"
-          >
+          <button onClick={() => setError(null)} className="text-red-600 hover:text-red-800">
+            <X size={18} />
+          </button>
+        </div>
+      )}
+
+      {success && (
+        <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CheckCircle size={20} className="text-green-600" />
+            <span>{success}</span>
+          </div>
+          <button onClick={() => setSuccess(null)} className="text-green-600 hover:text-green-800">
             <X size={18} />
           </button>
         </div>
@@ -548,10 +721,19 @@ export default function TrainerAttendancePage() {
             <div className="flex gap-2">
               <button
                 onClick={handleMarkAllPresent}
-                className="btn-secondary flex items-center gap-2"
+                disabled={session?.status !== "ACTIVE" || timeRemaining <= 0 || isSaving}
+                className="btn-secondary flex items-center gap-2 disabled:opacity-50"
               >
                 <CheckCircle size={18} />
                 Mark All Present
+              </button>
+              <button
+                onClick={handleMarkAllAbsent}
+                disabled={session?.status !== "ACTIVE" || timeRemaining <= 0 || isSaving}
+                className="btn-secondary flex items-center gap-2 disabled:opacity-50"
+              >
+                <XCircle size={18} />
+                Mark All Absent
               </button>
             </div>
           </div>
@@ -564,6 +746,11 @@ export default function TrainerAttendancePage() {
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            </div>
+          ) : !session ? (
+            <div className="text-center py-12 text-gray-500">
+              <Play size={48} className="mx-auto mb-4 text-gray-400" />
+              <p className="text-lg">Please click "Start Attendance Session" to initialize today's attendance sheet.</p>
             </div>
           ) : filteredStudents.length === 0 ? (
             <div className="text-center py-12">
@@ -582,10 +769,13 @@ export default function TrainerAttendancePage() {
                         Student ID
                       </th>
                       <th className="text-center py-3 px-4 text-sm font-semibold text-gray-700">
-                        Status
+                        Attendance Status (Avg Rate)
                       </th>
                       <th className="text-center py-3 px-4 text-sm font-semibold text-gray-700">
-                        Actions
+                        Current Status
+                      </th>
+                      <th className="text-center py-3 px-4 text-sm font-semibold text-gray-700">
+                        Remarks
                       </th>
                     </tr>
                   </thead>
@@ -593,13 +783,15 @@ export default function TrainerAttendancePage() {
                     {filteredStudents.map((enrollment) => {
                       const student = enrollment.student;
                       const currentStatus = attendance[student.id]?.status;
+                      const avg = enrollment.avgAttendance || 100;
+                      const isLow = avg < 75;
 
                       return (
                         <tr
                           key={student.id}
                           className={`border-b border-gray-100 hover:bg-gray-50 transition-colors ${
-                            hasAttendance(student.id) ? "bg-green-50" : ""
-                          }`}
+                            hasAttendance(student.id) ? "bg-green-50/40" : ""
+                          } ${isLow ? "bg-red-50/20 border-l-4 border-l-red-500" : ""}`}
                         >
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-3">
@@ -632,25 +824,34 @@ export default function TrainerAttendancePage() {
                             </span>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="flex items-center justify-center gap-2">
-                              {["PRESENT", "ABSENT", "LATE", "EXCUSED"].map(
-                                (status) => (
-                                  <button
-                                    key={status}
-                                    onClick={() =>
-                                      handleStatusChange(student.id, status)
-                                    }
-                                    className={`px-3 py-1 rounded-lg text-xs font-medium border transition-all ${
-                                      currentStatus === status
-                                        ? getStatusColor(status)
-                                        : "bg-gray-50 text-gray-600 border-gray-300 hover:bg-gray-100"
-                                    }`}
-                                    title={status}
-                                  >
-                                    {getStatusIcon(status)}
-                                  </button>
-                                ),
-                              )}
+                            <div className="flex flex-col items-center justify-center gap-1">
+                              <div className="flex items-center justify-center gap-2">
+                                {["PRESENT", "ABSENT", "LATE"].map(
+                                  (status) => {
+                                    const isDisabled = session?.status !== "ACTIVE" || timeRemaining <= 0;
+                                    return (
+                                      <button
+                                        key={status}
+                                        disabled={isDisabled}
+                                        onClick={() =>
+                                          handleStatusChange(student.id, status)
+                                        }
+                                        className={`px-3 py-1 rounded-lg text-xs font-medium border transition-all ${
+                                          currentStatus === status
+                                            ? getStatusColor(status)
+                                            : "bg-gray-50 text-gray-600 border-gray-300 hover:bg-gray-100 disabled:opacity-50"
+                                        }`}
+                                        title={status}
+                                      >
+                                        {getStatusIcon(status)}
+                                      </button>
+                                    );
+                                  }
+                                )}
+                              </div>
+                              <span className={`text-[11px] font-semibold mt-1 ${isLow ? "text-red-600" : "text-gray-500"}`}>
+                                Avg: {avg}% {isLow && "(Low Attendance)"}
+                              </span>
                             </div>
                           </td>
                           <td className="py-3 px-4 text-center">
@@ -664,6 +865,22 @@ export default function TrainerAttendancePage() {
                                 {currentStatus}
                               </span>
                             )}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex flex-col items-center justify-center gap-1">
+                              <button
+                                disabled={session?.status !== "ACTIVE" || timeRemaining <= 0}
+                                onClick={() => handleOpenRemarks(student.id)}
+                                className="px-2 py-1 text-xs border border-gray-300 rounded hover:bg-gray-100 text-gray-600 font-medium disabled:opacity-50"
+                              >
+                                {attendance[student.id]?.remarks ? "Edit Remarks" : "Add Remarks"}
+                              </button>
+                              {attendance[student.id]?.remarks && (
+                                <span className="text-[10px] text-gray-500 italic max-w-[120px] truncate">
+                                  {attendance[student.id].remarks}
+                                </span>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -695,6 +912,87 @@ export default function TrainerAttendancePage() {
           <p className="text-gray-500 text-lg">
             Select a batch to view attendance
           </p>
+        </div>
+      )}
+
+      {/* Remarks Selector Popover Modal */}
+      {activeRemarkStudent && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg border border-gray-200 w-full max-w-md p-6 shadow-xl space-y-4 text-gray-850">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-gray-900">
+                Add Student Remarks
+              </h3>
+              <button
+                onClick={() => setActiveRemarkStudent(null)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-2">
+                  Select Predefined Reason
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {PREDEFINED_REMARKS.map((remark) => (
+                    <button
+                      key={remark}
+                      onClick={() => setSelectedPredefinedRemark(remark)}
+                      className={`px-3 py-2 border rounded text-xs font-medium ${
+                        selectedPredefinedRemark === remark
+                          ? "bg-blue-600 border-blue-600 text-white"
+                          : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
+                      }`}
+                    >
+                      {remark}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setSelectedPredefinedRemark("Custom")}
+                    className={`px-3 py-2 border rounded text-xs font-medium ${
+                      selectedPredefinedRemark === "Custom"
+                        ? "bg-blue-600 border-blue-600 text-white"
+                        : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    Custom Reason
+                  </button>
+                </div>
+              </div>
+
+              {(selectedPredefinedRemark === "Custom" || !selectedPredefinedRemark) && (
+                <div>
+                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-2">
+                    Custom Remarks
+                  </label>
+                  <textarea
+                    placeholder="Enter reason..."
+                    value={customRemark}
+                    onChange={(e) => setCustomRemark(e.target.value)}
+                    className="w-full bg-slate-55 border border-gray-300 rounded px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 h-20"
+                  />
+                </div>
+              )}
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  onClick={() => setActiveRemarkStudent(null)}
+                  className="flex-1 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium rounded text-sm transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveRemark}
+                  className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded text-sm shadow-md transition-colors"
+                >
+                  Save Remark
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

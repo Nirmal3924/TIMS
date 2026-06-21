@@ -139,4 +139,17 @@ router.get('/rollcall/batch/:batchId/date/:date', authorize('TRAINER', 'ADMIN'),
 // POST /api/v1/attendance/rollcall/mark-all-present - Mark entire batch present
 router.post('/rollcall/mark-all-present', authorize('TRAINER', 'ADMIN'), attendanceController.markEntireBatchPresent);
 
+// ============================================
+// ATTENDANCE SESSION MANAGEMENT (Trainer & Admin Only)
+// ============================================
+
+// POST /api/v1/attendance/session/start - Start attendance session
+router.post('/session/start', authorize('TRAINER', 'ADMIN'), attendanceController.startSession);
+
+// POST /api/v1/attendance/session/end - End/Lock attendance session
+router.post('/session/end', authorize('TRAINER', 'ADMIN'), attendanceController.endSession);
+
+// GET /api/v1/attendance/session/:batchId/date/:date - Get session status
+router.get('/session/:batchId/date/:date', authorize('TRAINER', 'ADMIN'), attendanceController.getSessionStatus);
+
 module.exports = router;

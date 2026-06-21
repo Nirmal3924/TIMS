@@ -74,27 +74,47 @@ const mockBatches = [
   },
 ];
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import batchService from "@/services/batch.service";
+
 export default function TrainerBatchesPage() {
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
-  const [batches, setBatches] = useState(mockBatches);
+  const [batches, setBatches] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetchBatches();
+  }, []);
+
+  const fetchBatches = async () => {
+    setIsLoading(true);
+    try {
+      const response = await batchService.getAllBatches(1, 100);
+      if (response && response.success && response.data && response.data.batches) {
+        setBatches(response.data.batches);
+      }
+    } catch (err) {
+      setError("Failed to fetch batches from server");
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const filteredBatches = batches.filter((batch) => {
     const matchesSearch =
-      batch.course.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      batch.batchCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      batch.instructor.toLowerCase().includes(searchQuery.toLowerCase());
+      (batch.course?.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (batch.batchCode || "").toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesStatus =
       filterStatus === "All" || batch.status === filterStatus;
 
     return matchesSearch && matchesStatus;
   });
-
-  const getAttendancePercentage = (batch) => {
-    if (batch.totalStudents === 0) return 0;
-    return Math.round((batch.presentToday / batch.totalStudents) * 100);
-  };
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -117,11 +137,13 @@ export default function TrainerBatchesPage() {
           <h1 className="text-3xl font-bold text-gray-900">Batches</h1>
           <p className="text-gray-600 mt-1">Manage and monitor your batches</p>
         </div>
-        <button className="btn-primary flex items-center gap-2">
-          <Plus size={20} />
-          Create Batch
-        </button>
       </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-center justify-between">
+          <span>{error}</span>
+        </div>
+      )}
 
       {/* Search & Filter */}
       <div className="card">
@@ -135,7 +157,7 @@ export default function TrainerBatchesPage() {
 
             <input
               type="text"
-              placeholder="Search by course, batch code or instructor..."
+              placeholder="Search by course name or batch code..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="input-field pl-10"
@@ -172,94 +194,71 @@ export default function TrainerBatchesPage() {
       </div>
 
       {/* Batches Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-        {filteredBatches.map((batch) => (
-          <div
-            key={batch.id}
-            className="card hover:shadow-lg transition-all duration-200"
-          >
-            {/* Batch Header */}
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    {batch.course}
-                  </h3>
-                  <span
-                    className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(batch.status)}`}
-                  >
-                    {batch.status}
-                  </span>
+      {isLoading ? (
+        <div className="flex items-center justify-center py-20">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+          {filteredBatches.map((batch) => (
+            <div
+              key={batch.id}
+              onClick={() => router.push(`/trainer/batches/${batch.id}`)}
+              className="card hover:shadow-lg transition-all duration-200 cursor-pointer border border-gray-200 bg-white p-5 rounded-lg"
+            >
+              {/* Batch Header */}
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-semibold text-gray-900">
+                      {batch.course?.name || "No Course"}
+                    </h3>
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(batch.status)}`}
+                    >
+                      {batch.status}
+                    </span>
+                  </div>
+                  <p className="text-sm text-gray-600 mt-1 font-mono">{batch.batchCode}</p>
                 </div>
-                <p className="text-sm text-gray-600 mt-1">{batch.batchCode}</p>
               </div>
-              <button className="p-1 hover:bg-gray-100 rounded-lg">
-                <MoreHorizontal size={20} className="text-gray-500" />
-              </button>
-            </div>
 
-            {/* Instructor */}
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
-                <Award size={16} className="text-indigo-600" />
-              </div>
-              <span className="text-sm text-gray-700">{batch.instructor}</span>
-            </div>
-
-            {/* Schedule */}
-            <div className="flex items-center gap-2 mb-4 text-sm text-gray-600">
-              <Calendar size={16} />
-              <span>{batch.schedule}</span>
-            </div>
-
-            {/* Attendance Summary */}
-            <div className="mb-4">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <Users size={16} className="text-gray-500" />
-                  <span className="text-sm font-medium text-gray-700">
-                    {batch.presentToday} / {batch.totalStudents} Present Today
-                  </span>
+              {/* Instructor */}
+              <div className="flex items-center gap-2 mb-4">
+                <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
+                  <Award size={16} className="text-indigo-600" />
                 </div>
-                <span className="text-sm font-semibold text-emerald-600">
-                  {getAttendancePercentage(batch)}%
+                <span className="text-sm text-gray-700">{batch.trainer?.fullName || "Unassigned"}</span>
+              </div>
+
+              {/* Schedule */}
+              <div className="flex items-center gap-2 mb-4 text-sm text-gray-605">
+                <Calendar size={16} />
+                <span>{batch.daysOfWeek} - {batch.timing || "N/A"}</span>
+              </div>
+
+              {/* Student Count */}
+              <div className="flex items-center gap-2 mb-4">
+                <Users size={16} className="text-gray-500" />
+                <span className="text-sm font-medium text-gray-700">
+                  {batch._count?.enrollments || 0} Students Enrolled
                 </span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div
-                  className="bg-gradient-to-r from-emerald-400 to-emerald-600 h-2 rounded-full"
-                  style={{ width: `${getAttendancePercentage(batch)}%` }}
-                />
-              </div>
-              <div className="flex items-center gap-4 mt-2 text-xs text-gray-600">
-                <div className="flex items-center gap-1">
-                  <CheckCircle2 size={14} className="text-emerald-600" />
-                  <span>{batch.presentToday} Present</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Clock size={14} className="text-amber-600" />
-                  <span>{batch.lateToday} Late</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <XCircle size={14} className="text-red-600" />
-                  <span>{batch.absentToday} Absent</span>
-                </div>
-              </div>
-            </div>
 
-            {/* Duration */}
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-              <div className="text-sm text-gray-600">
-                {new Date(batch.startDate).toLocaleDateString("en-IN")} -{" "}
-                {new Date(batch.endDate).toLocaleDateString("en-IN")}
+              {/* Duration */}
+              <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+                <div className="text-sm text-gray-600">
+                  {new Date(batch.startDate).toLocaleDateString("en-IN")} -{" "}
+                  {new Date(batch.endDate).toLocaleDateString("en-IN")}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Empty State */}
-      {filteredBatches.length === 0 && (
+      {!isLoading && filteredBatches.length === 0 && (
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-gray-100 rounded-full mx-auto mb-4 flex items-center justify-center">
             <Users size={32} className="text-gray-400" />
@@ -268,16 +267,8 @@ export default function TrainerBatchesPage() {
             No batches found
           </h3>
           <p className="text-gray-600 mb-6">
-            {searchQuery || filterStatus !== "All"
-              ? "Try adjusting your search or filters"
-              : "Get started by creating your first batch"}
+            Try adjusting your search or filters
           </p>
-          {!searchQuery && filterStatus === "All" && (
-            <button className="btn-primary inline-flex items-center gap-2">
-              <Plus size={20} />
-              Create Batch
-            </button>
-          )}
         </div>
       )}
     </div>

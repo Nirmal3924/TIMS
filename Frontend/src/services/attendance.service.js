@@ -253,6 +253,25 @@ class AttendanceService {
   }
 
   // ============================================
+  // SESSION OPERATIONS
+  // ============================================
+
+  async startSession(batchId, date) {
+    const response = await api.post("/attendance/session/start", { batchId, date });
+    return response.data;
+  }
+
+  async endSession(batchId, date) {
+    const response = await api.post("/attendance/session/end", { batchId, date });
+    return response.data;
+  }
+
+  async getSessionStatus(batchId, date) {
+    const response = await api.get(`/attendance/session/${batchId}/date/${date}`);
+    return response.data;
+  }
+
+  // ============================================
   // UTILITY METHODS
   // ============================================
 

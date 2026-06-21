@@ -100,6 +100,117 @@ class TrainerController {
       next(error);
     }
   }
+
+  // ============================================
+  // MY STUDENTS OPERATIONS
+  // ============================================
+
+  async getTrainerStudents(req, res, next) {
+    try {
+      const trainerId = req.params.trainerId === 'me' ? req.user.trainerProfileId : req.params.trainerId;
+      const filters = {
+        search: req.query.search || '',
+        status: req.query.status || '',
+        attendanceRange: req.query.attendanceRange || '',
+      };
+      const result = await trainerService.getTrainerStudents(trainerId, filters);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTrainerStudentProfile(req, res, next) {
+    try {
+      const trainerId = req.params.trainerId === 'me' ? req.user.trainerProfileId : req.params.trainerId;
+      const { studentId } = req.params;
+      const result = await trainerService.getTrainerStudentProfile(trainerId, studentId);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async addStudentNote(req, res, next) {
+    try {
+      const trainerId = req.params.trainerId === 'me' ? req.user.trainerProfileId : req.params.trainerId;
+      const { studentId } = req.params;
+      const { note } = req.body;
+      const result = await trainerService.addStudentNote(trainerId, studentId, note);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteStudentNote(req, res, next) {
+    try {
+      const trainerId = req.params.trainerId === 'me' ? req.user.trainerProfileId : req.params.trainerId;
+      const { studentId, noteId } = req.params;
+      const result = await trainerService.deleteStudentNote(trainerId, studentId, noteId);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async exportStudentReport(req, res, next) {
+    try {
+      const { studentId, format } = req.params;
+      await trainerService.exportStudentReport(studentId, format, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ============================================
+  // BATCH DETAILS & NOTES FOR TRAINER
+  // ============================================
+
+  async getTrainerBatchDetails(req, res, next) {
+    try {
+      const trainerId = req.params.trainerId === 'me' ? req.user.trainerProfileId : req.params.trainerId;
+      const { batchId } = req.params;
+      const result = await trainerService.getTrainerBatchDetails(trainerId, batchId);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getBatchNotes(req, res, next) {
+    try {
+      const trainerId = req.params.trainerId === 'me' ? req.user.trainerProfileId : req.params.trainerId;
+      const { batchId } = req.params;
+      const result = await trainerService.getBatchNotes(trainerId, batchId);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async addBatchNote(req, res, next) {
+    try {
+      const trainerId = req.params.trainerId === 'me' ? req.user.trainerProfileId : req.params.trainerId;
+      const { batchId } = req.params;
+      const { note } = req.body;
+      const result = await trainerService.addBatchNote(trainerId, batchId, note);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteBatchNote(req, res, next) {
+    try {
+      const trainerId = req.params.trainerId === 'me' ? req.user.trainerProfileId : req.params.trainerId;
+      const { batchId, noteId } = req.params;
+      const result = await trainerService.deleteBatchNote(trainerId, batchId, noteId);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new TrainerController();

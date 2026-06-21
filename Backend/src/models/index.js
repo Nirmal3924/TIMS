@@ -7,7 +7,6 @@ const sequelize = new Sequelize(dbUrl, {
   logging: process.env.NODE_ENV === 'development' ? console.log : false,
   define: {
     timestamps: true,
-    underscored: true,
   },
 });
 
@@ -47,7 +46,7 @@ const Student = sequelize.define('Student', {
   state: { type: DataTypes.STRING },
   pincode: { type: DataTypes.STRING },
   emergencyContact: { type: DataTypes.STRING, field: 'emergency_contact' },
-  userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
+  userId: { type: DataTypes.STRING, unique: true, field: 'user_id' },
 }, { tableName: 'students' });
 
 const Trainer = sequelize.define('Trainer', {
@@ -63,7 +62,7 @@ const Trainer = sequelize.define('Trainer', {
   photo: { type: DataTypes.STRING },
   status: { type: DataTypes.STRING, defaultValue: 'Active' },
   joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
-  userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
+  userId: { type: DataTypes.STRING, unique: true, field: 'user_id' },
 }, { tableName: 'trainers' });
 
 const HrProfile = sequelize.define('HrProfile', {
@@ -75,7 +74,7 @@ const HrProfile = sequelize.define('HrProfile', {
   department: { type: DataTypes.STRING, defaultValue: 'Talent Operations' },
   status: { type: DataTypes.STRING, defaultValue: 'Active' },
   joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
-  userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
+  userId: { type: DataTypes.STRING, unique: true, field: 'user_id' },
 }, { tableName: 'hr_profiles' });
 
 const Course = sequelize.define('Course', {
@@ -130,7 +129,7 @@ const Attendance = sequelize.define('Attendance', {
 
 const FeeStructure = sequelize.define('FeeStructure', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  courseId: { type: DataTypes.UUID, allowNull: false, unique: true, field: 'course_id' },
+  courseId: { type: DataTypes.STRING, allowNull: false, unique: true, field: 'course_id' },
   totalFee: { type: DataTypes.FLOAT, allowNull: false, field: 'total_fee' },
   registrationFee: { type: DataTypes.FLOAT, allowNull: false, field: 'registration_fee' },
   installmentAllowed: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'installment_allowed' },
@@ -139,9 +138,9 @@ const FeeStructure = sequelize.define('FeeStructure', {
 
 const StudentFee = sequelize.define('StudentFee', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  courseId: { type: DataTypes.UUID, allowNull: false, field: 'course_id' },
-  batchId: { type: DataTypes.UUID, field: 'batch_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
+  courseId: { type: DataTypes.STRING, allowNull: false, field: 'course_id' },
+  batchId: { type: DataTypes.STRING, field: 'batch_id' },
   totalFee: { type: DataTypes.FLOAT, allowNull: false, field: 'total_fee' },
   discountAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'discount_amount' },
   scholarshipAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'scholarship_amount' },
@@ -154,25 +153,25 @@ const StudentFee = sequelize.define('StudentFee', {
 const Payment = sequelize.define('Payment', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   receiptNumber: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'receipt_number' },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  feeRecordId: { type: DataTypes.UUID, allowNull: false, field: 'fee_record_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
+  feeRecordId: { type: DataTypes.STRING, allowNull: false, field: 'fee_record_id' },
   amount: { type: DataTypes.FLOAT, allowNull: false },
   paymentMethod: { type: DataTypes.STRING, allowNull: false, field: 'payment_method' },
   transactionId: { type: DataTypes.STRING, field: 'transaction_id' },
   remarks: { type: DataTypes.STRING },
   paymentDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'payment_date' },
-  collectedBy: { type: DataTypes.UUID, allowNull: false, field: 'collected_by' },
+  collectedBy: { type: DataTypes.STRING, allowNull: false, field: 'collected_by' },
   status: { type: DataTypes.STRING, defaultValue: 'SUCCESS' },
 }, { tableName: 'payments' });
 
 const RefundRequest = sequelize.define('RefundRequest', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  paymentId: { type: DataTypes.UUID, allowNull: false, field: 'payment_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
+  paymentId: { type: DataTypes.STRING, allowNull: false, field: 'payment_id' },
   refundAmount: { type: DataTypes.FLOAT, allowNull: false, field: 'refund_amount' },
   reason: { type: DataTypes.TEXT, allowNull: false },
   status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
-  approvedBy: { type: DataTypes.UUID, field: 'approved_by' },
+  approvedBy: { type: DataTypes.STRING, field: 'approved_by' },
   approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
 }, { tableName: 'refund_requests' });
 
@@ -195,8 +194,8 @@ const Project = sequelize.define('Project', {
 
 const Evaluation = sequelize.define('Evaluation', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  trainerId: { type: DataTypes.UUID, allowNull: false, field: 'trainer_id' },
-  projectId: { type: DataTypes.UUID, allowNull: false, field: 'project_id' },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
+  projectId: { type: DataTypes.STRING, allowNull: false, field: 'project_id' },
   criteria: { type: DataTypes.STRING, allowNull: false },
   marks: { type: DataTypes.FLOAT, allowNull: false },
   weightage: { type: DataTypes.FLOAT, defaultValue: 1.0 },
@@ -206,7 +205,7 @@ const Evaluation = sequelize.define('Evaluation', {
 
 const Certificate = sequelize.define('Certificate', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
   certificateNo: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'certificate_no' },
   course: { type: DataTypes.STRING, allowNull: false },
   batch: { type: DataTypes.STRING, allowNull: false },
@@ -232,8 +231,8 @@ const LeaveRequest = sequelize.define('LeaveRequest', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   name: { type: DataTypes.STRING, allowNull: false },
   role: { type: DataTypes.STRING, allowNull: false }, // Student, Trainer, Staff
-  userId: { type: DataTypes.UUID, allowNull: false, field: 'user_id' },
-  batchId: { type: DataTypes.UUID, field: 'batch_id' },
+  userId: { type: DataTypes.STRING, allowNull: false, field: 'user_id' },
+  batchId: { type: DataTypes.STRING, field: 'batch_id' },
   departmentId: { type: DataTypes.STRING, field: 'department_id' },
   leaveType: { type: DataTypes.STRING, allowNull: false, field: 'leave_type' }, // SICK_LEAVE, CASUAL_LEAVE, etc.
   startDate: { type: DataTypes.DATE, allowNull: false, field: 'start_date' },
@@ -243,7 +242,7 @@ const LeaveRequest = sequelize.define('LeaveRequest', {
   appliedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'applied_at' },
   status: { type: DataTypes.STRING, defaultValue: 'PENDING' }, // PENDING, APPROVED, etc.
   remarks: { type: DataTypes.TEXT },
-  approvedBy: { type: DataTypes.UUID, field: 'approved_by' },
+  approvedBy: { type: DataTypes.STRING, field: 'approved_by' },
   approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
 }, { tableName: 'leave_requests' });
 
@@ -258,7 +257,7 @@ const Setting = sequelize.define('Setting', {
 
 const AuditLog = sequelize.define('AuditLog', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  userId: { type: DataTypes.UUID, field: 'user_id' },
+  userId: { type: DataTypes.STRING, field: 'user_id' },
   action: { type: DataTypes.STRING, allowNull: false },
   entityType: { type: DataTypes.STRING, allowNull: false, field: 'entity_type' },
   entityId: { type: DataTypes.STRING, field: 'entity_id' },
@@ -321,10 +320,10 @@ const Submission = sequelize.define('Submission', {
 
 const Feedback = sequelize.define('Feedback', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  trainerId: { type: DataTypes.UUID, field: 'trainer_id' },
-  courseId: { type: DataTypes.UUID, field: 'course_id' },
-  batchId: { type: DataTypes.UUID, field: 'batch_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
+  trainerId: { type: DataTypes.STRING, field: 'trainer_id' },
+  courseId: { type: DataTypes.STRING, field: 'course_id' },
+  batchId: { type: DataTypes.STRING, field: 'batch_id' },
   type: { type: DataTypes.STRING, allowNull: false },
   rating: { type: DataTypes.FLOAT, allowNull: false },
   title: { type: DataTypes.STRING },
@@ -337,7 +336,7 @@ const Feedback = sequelize.define('Feedback', {
 
 const Document = sequelize.define('Document', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  userId: { type: DataTypes.UUID, allowNull: false, field: 'user_id' },
+  userId: { type: DataTypes.STRING, allowNull: false, field: 'user_id' },
   userType: { type: DataTypes.STRING, allowNull: false, field: 'user_type' },
   documentType: { type: DataTypes.STRING, allowNull: false, field: 'document_type' },
   fileName: { type: DataTypes.STRING, allowNull: false, field: 'file_name' },
@@ -346,7 +345,7 @@ const Document = sequelize.define('Document', {
   mimeType: { type: DataTypes.STRING, allowNull: false, field: 'mime_type' },
   status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
   remarks: { type: DataTypes.TEXT },
-  verifiedBy: { type: DataTypes.UUID, field: 'verified_by' },
+  verifiedBy: { type: DataTypes.STRING, field: 'verified_by' },
   verifiedAt: { type: DataTypes.DATE, field: 'verified_at' },
   uploadedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'uploaded_at' },
   deletedAt: { type: DataTypes.DATE, field: 'deleted_at' },
@@ -354,12 +353,12 @@ const Document = sequelize.define('Document', {
 
 const VerificationHistory = sequelize.define('VerificationHistory', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  documentId: { type: DataTypes.UUID, allowNull: false, field: 'document_id' },
+  documentId: { type: DataTypes.STRING, allowNull: false, field: 'document_id' },
   action: { type: DataTypes.STRING, allowNull: false },
   oldStatus: { type: DataTypes.STRING, allowNull: false, field: 'old_status' },
   newStatus: { type: DataTypes.STRING, allowNull: false, field: 'new_status' },
   remarks: { type: DataTypes.TEXT },
-  performedBy: { type: DataTypes.UUID, allowNull: false, field: 'performed_by' },
+  performedBy: { type: DataTypes.STRING, allowNull: false, field: 'performed_by' },
   performedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'performed_at' },
 }, { tableName: 'verification_history' });
 
@@ -468,10 +467,10 @@ const Conversation = sequelize.define('Conversation', {
 
 const Message = sequelize.define('Message', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  senderId: { type: DataTypes.UUID, allowNull: false, field: 'sender_id' },
-  receiverId: { type: DataTypes.UUID, field: 'receiver_id' },
-  batchId: { type: DataTypes.UUID, field: 'batch_id' },
-  courseId: { type: DataTypes.UUID, field: 'course_id' },
+  senderId: { type: DataTypes.STRING, allowNull: false, field: 'sender_id' },
+  receiverId: { type: DataTypes.STRING, field: 'receiver_id' },
+  batchId: { type: DataTypes.STRING, field: 'batch_id' },
+  courseId: { type: DataTypes.STRING, field: 'course_id' },
   type: { type: DataTypes.STRING, allowNull: false },
   title: { type: DataTypes.STRING },
   content: { type: DataTypes.TEXT, allowNull: false },
@@ -487,6 +486,32 @@ User.hasMany(Message, { foreignKey: 'senderId', as: 'sentMessages' });
 Message.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
 User.hasMany(Message, { foreignKey: 'receiverId', as: 'receivedMessages' });
 Message.belongsTo(User, { foreignKey: 'receiverId', as: 'receiver' });
+
+const StudentNote = sequelize.define('StudentNote', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
+  note: { type: DataTypes.TEXT, allowNull: false },
+}, { tableName: 'student_notes' });
+
+Student.hasMany(StudentNote, { foreignKey: 'studentId', as: 'notes', onDelete: 'CASCADE' });
+StudentNote.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Trainer.hasMany(StudentNote, { foreignKey: 'trainerId', as: 'studentNotes', onDelete: 'CASCADE' });
+StudentNote.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
+
+const BatchNote = sequelize.define('BatchNote', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  batchId: { type: DataTypes.STRING, allowNull: false, field: 'batch_id' },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
+  note: { type: DataTypes.TEXT, allowNull: false },
+}, { tableName: 'batch_notes' });
+
+Batch.hasMany(BatchNote, { foreignKey: 'batchId', as: 'batchNotes', onDelete: 'CASCADE' });
+BatchNote.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
+
+Trainer.hasMany(BatchNote, { foreignKey: 'trainerId', as: 'batchNotes', onDelete: 'CASCADE' });
+BatchNote.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
 
 module.exports = {
   sequelize,
@@ -516,4 +541,6 @@ module.exports = {
   LeaveRequest,
   Conversation,
   Message,
+  StudentNote,
+  BatchNote,
 };

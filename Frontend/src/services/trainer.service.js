@@ -83,6 +83,60 @@ class TrainerService {
     }
   }
 
+  // ============================================
+  // MY STUDENTS OPERATIONS
+  // ============================================
+
+  async getTrainerStudents(trainerId, filters = {}) {
+    const response = await api.get(`/trainers/${trainerId}/students`, {
+      params: filters,
+    });
+    return response.data;
+  }
+
+  async getStudentProfile(trainerId, studentId) {
+    const response = await api.get(`/trainers/${trainerId}/students/${studentId}`);
+    return response.data;
+  }
+
+  async addStudentNote(trainerId, studentId, noteText) {
+    const response = await api.post(`/trainers/${trainerId}/students/${studentId}/notes`, {
+      note: noteText,
+    });
+    return response.data;
+  }
+
+  async deleteStudentNote(trainerId, studentId, noteId) {
+    const response = await api.delete(`/trainers/${trainerId}/students/${studentId}/notes/${noteId}`);
+    return response.data;
+  }
+
+  // ============================================
+  // MY BATCH OPERATIONS
+  // ============================================
+
+  async getTrainerBatchDetails(trainerId, batchId) {
+    const response = await api.get(`/trainers/${trainerId}/batches/${batchId}/details`);
+    return response.data;
+  }
+
+  async getBatchNotes(trainerId, batchId) {
+    const response = await api.get(`/trainers/${trainerId}/batches/${batchId}/notes`);
+    return response.data;
+  }
+
+  async addBatchNote(trainerId, batchId, noteText) {
+    const response = await api.post(`/trainers/${trainerId}/batches/${batchId}/notes`, {
+      note: noteText,
+    });
+    return response.data;
+  }
+
+  async deleteBatchNote(trainerId, batchId, noteId) {
+    const response = await api.delete(`/trainers/${trainerId}/batches/${batchId}/notes/${noteId}`);
+    return response.data;
+  }
+
   // Mock data generator for design preview
   getMockTrainers() {
     return [
