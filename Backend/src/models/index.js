@@ -10,6 +10,28 @@ const sequelize = new Sequelize(dbUrl, {
   },
 });
 
+const originalDefine = sequelize.define.bind(sequelize);
+sequelize.define = function(modelName, attributes, options) {
+  if (!options) options = {};
+  if (options.timestamps !== false) {
+    if (!attributes.createdAt) {
+      attributes.createdAt = {
+        type: DataTypes.DATE,
+        allowNull: false,
+        defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
+      };
+    }
+    if (!attributes.updatedAt) {
+      attributes.updatedAt = {
+        type: DataTypes.DATE,
+        allowNull: false,
+        defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
+      };
+    }
+  }
+  return originalDefine(modelName, attributes, options);
+};
+
 // Define Models
 const User = sequelize.define('User', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
