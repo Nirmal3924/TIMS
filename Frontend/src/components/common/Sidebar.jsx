@@ -156,6 +156,11 @@ const navigationConfig = {
       icon: MessageSquare,
     },
     {
+      name: "Leave Requests",
+      href: "/trainer/leaves",
+      icon: Calendar,
+    },
+    {
       name: "My Schedule",
       href: "/trainer/schedule",
       icon: Calendar,
@@ -227,6 +232,11 @@ const navigationConfig = {
       name: "Certificates",
       href: "/student/certificates",
       icon: Award,
+    },
+    {
+      name: "Leave Requests",
+      href: "/student/leaves",
+      icon: Calendar,
     },
     {
       name: "Notifications",

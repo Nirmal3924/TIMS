@@ -3,18 +3,26 @@ const AppError = require('../utils/AppError');
 
 class CourseService {
   // Get all courses with pagination and filters
-  async getAllCourses(page, limit, search, status) {
+  async getAllCourses(page, limit, search, status, category, user) {
     try {
       const result = await courseRepository.getAllCourses(
         parseInt(page),
         parseInt(limit),
         search,
-        status
+        status,
+        category,
+        user
       );
+      
+      const mappedCourses = result.courses.map(course => ({
+        ...course,
+        fees: course.price,
+        status: course.isActive ? 'Active' : 'Inactive'
+      }));
       
       return {
         success: true,
-        data: result.courses,
+        data: mappedCourses,
         pagination: {
           total: result.total,
           page: result.page,
@@ -38,7 +46,11 @@ class CourseService {
       
       return {
         success: true,
-        data: course,
+        data: {
+          ...course,
+          fees: course.price,
+          status: course.isActive ? 'Active' : 'Inactive'
+        },
       };
     } catch (error) {
       if (error instanceof AppError) throw error;
@@ -60,7 +72,11 @@ class CourseService {
       
       return {
         success: true,
-        data: course,
+        data: {
+          ...course,
+          fees: course.price,
+          status: course.isActive ? 'Active' : 'Inactive'
+        },
         message: 'Course created successfully',
       };
     } catch (error) {
@@ -92,7 +108,11 @@ class CourseService {
       
       return {
         success: true,
-        data: course,
+        data: {
+          ...course,
+          fees: course.price,
+          status: course.isActive ? 'Active' : 'Inactive'
+        },
         message: 'Course updated successfully',
       };
     } catch (error) {
@@ -137,7 +157,11 @@ class CourseService {
       
       return {
         success: true,
-        data: course,
+        data: {
+          ...course,
+          fees: course.price,
+          status: course.isActive ? 'Active' : 'Inactive'
+        },
         message: 'Course deactivated successfully',
       };
     } catch (error) {

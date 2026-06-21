@@ -1,6 +1,7 @@
 const studentService = require('../services/student.service');
 const studentRepository = require('../repositories/student.repository');
 const AppError = require('../utils/AppError');
+const { getPrisma } = require('../config/db');
 
 // Helper function to handle repository methods that don't exist in service
 const wrapRepositoryMethod = (methodName) => async (req, res, next) => {
@@ -79,7 +80,47 @@ class StudentController {
   // GET /api/v1/students - Get all students
   async getAllStudents(req, res, next) {
     try {
-      const { page = 1, limit = 10, search = '', status = '', course = '', batch = '' } = req.query;
+      const { page = 1, limit = 10, search = '', status = '', course = '' } = req.query;
+      let { batch = '' } = req.query;
+      
+      if (req.user && req.user.role === 'TRAINER') {
+        const prisma = getPrisma();
+        const batches = await prisma.batch.findMany({
+          where: { trainerId: req.user.trainerProfileId },
+          select: { batchCode: true }
+        });
+        const trainerBatches = batches.map(b => b.batchCode);
+        
+        if (trainerBatches.length === 0) {
+          return res.status(200).json({
+            success: true,
+            data: {
+              students: [],
+              total: 0,
+              page: parseInt(page),
+              limit: parseInt(limit),
+              totalPages: 0
+            }
+          });
+        }
+        
+        if (batch) {
+          if (!trainerBatches.includes(batch)) {
+            return res.status(200).json({
+              success: true,
+              data: {
+                students: [],
+                total: 0,
+                page: parseInt(page),
+                limit: parseInt(limit),
+                totalPages: 0
+              }
+            });
+          }
+        } else {
+          batch = trainerBatches;
+        }
+      }
       
       const result = await studentRepository.getAllStudents(
         parseInt(page),
@@ -99,7 +140,28 @@ class StudentController {
   // GET /api/v1/students/search - Advanced search
   async advancedSearch(req, res, next) {
     try {
-      const result = await studentRepository.advancedSearch(req.query);
+      const filters = { ...req.query };
+      if (req.user && req.user.role === 'TRAINER') {
+        const prisma = getPrisma();
+        const batches = await prisma.batch.findMany({
+          where: { trainerId: req.user.trainerProfileId },
+          select: { batchCode: true }
+        });
+        const trainerBatches = batches.map(b => b.batchCode);
+        
+        if (trainerBatches.length === 0) {
+          return res.status(200).json({ success: true, data: [] });
+        }
+        
+        if (filters.batch) {
+          if (!trainerBatches.includes(filters.batch)) {
+            return res.status(200).json({ success: true, data: [] });
+          }
+        } else {
+          filters.batch = { in: trainerBatches };
+        }
+      }
+      const result = await studentRepository.advancedSearch(filters);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -336,6 +398,30 @@ class StudentController {
   async getStudentById(req, res, next) {
     try {
       const { id } = req.params;
+      
+      // Perform role-based access scoping checks
+      if (req.user) {
+        if (req.user.role === 'STUDENT') {
+          if (req.user.studentProfileId !== id) {
+            throw new AppError('Access denied. You can only view your own profile.', 403);
+          }
+        } else if (req.user.role === 'TRAINER') {
+          const student = await studentRepository.getStudentById(id);
+          if (!student) {
+            throw new AppError('Student not found', 404);
+          }
+          const prisma = getPrisma();
+          const batches = await prisma.batch.findMany({
+            where: { trainerId: req.user.trainerProfileId },
+            select: { batchCode: true }
+          });
+          const trainerBatches = batches.map(b => b.batchCode);
+          if (!trainerBatches.includes(student.batch)) {
+            throw new AppError('Access denied. You can only view details of students assigned to your batches.', 403);
+          }
+        }
+      }
+      
       const result = await studentService.getStudentById(id);
       res.status(200).json(result);
     } catch (error) {

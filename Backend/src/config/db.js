@@ -13,7 +13,7 @@ const getPrisma = () => {
 
 const syncDatabase = async () => {
   // Synchronize database schemas with PostgreSQL
-  await sequelize.sync({ alter: true });
+  await sequelize.sync();
 
   lastSyncResult = {
     connected: true,

@@ -48,6 +48,58 @@ class TrainerController {
       next(error);
     }
   }
+
+  // ============================================
+  // TRAINER CRUD OPERATIONS
+  // ============================================
+
+  async getAllTrainers(req, res, next) {
+    try {
+      const result = await trainerService.getAllTrainers();
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTrainerById(req, res, next) {
+    try {
+      const { id } = req.params;
+      const result = await trainerService.getTrainerById(id);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createTrainer(req, res, next) {
+    try {
+      const result = await trainerService.createTrainer(req.body);
+      res.status(201).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateTrainer(req, res, next) {
+    try {
+      const { id } = req.params;
+      const result = await trainerService.updateTrainer(id, req.body);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteTrainer(req, res, next) {
+    try {
+      const { id } = req.params;
+      const result = await trainerService.deleteTrainer(id);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new TrainerController();

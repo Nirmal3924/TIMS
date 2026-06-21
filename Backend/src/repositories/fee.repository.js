@@ -1,9 +1,7 @@
-const { FeeStatus } = require('../config/db');
 const { getPrisma } = require('../config/db');
-
 const prisma = getPrisma();
 
-const feeInclude = {
+const studentFeeInclude = {
   student: {
     select: {
       id: true,
@@ -11,91 +9,142 @@ const feeInclude = {
       fullName: true,
       email: true,
       phone: true,
-      course: true,
-      batch: true,
     },
+  },
+  course: {
+    select: {
+      id: true,
+      name: true,
+      code: true,
+    },
+  },
+  batch: {
+    select: {
+      id: true,
+      name: true,
+      batchCode: true,
+    },
+  },
+  payments: {
+    orderBy: { paymentDate: 'desc' },
   },
 };
 
 class FeeRepository {
-  constructor(prismaClient = prisma) {
-    this.prismaClient = prismaClient;
+  // ============================================
+  // FEE STRUCTURE OPERATIONS
+  // ============================================
+  async createStructure(data) {
+    return prisma.feeStructure.create({
+      data,
+      include: { course: true },
+    });
   }
 
-  normalizeAmount(amount) {
-    return Number(Number(amount).toFixed(2));
+  async getStructureById(id) {
+    return prisma.feeStructure.findUnique({
+      where: { id },
+      include: { course: true },
+    });
   }
 
-  deriveStatus(paidAmount, remainingAmount) {
-    if (remainingAmount <= 0) {
-      return FeeStatus.PAID;
-    }
-
-    if (paidAmount > 0) {
-      return FeeStatus.PARTIAL;
-    }
-
-    return FeeStatus.PENDING;
+  async getStructureByCourseId(courseId) {
+    return prisma.feeStructure.findUnique({
+      where: { courseId },
+      include: { course: true },
+    });
   }
 
-  async withTransaction(operation) {
-    return this.prismaClient.$transaction(operation);
+  async getAllStructures() {
+    return prisma.feeStructure.findMany({
+      include: { course: true },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
-  buildWhere(filters = {}) {
-    const { search = '', status = '', studentId = '' } = filters;
+  async updateStructure(id, data) {
+    return prisma.feeStructure.update({
+      where: { id },
+      data,
+      include: { course: true },
+    });
+  }
+
+  async deleteStructure(id) {
+    return prisma.feeStructure.delete({
+      where: { id },
+    });
+  }
+
+  // ============================================
+  // STUDENT FEE OPERATIONS
+  // ============================================
+  async createStudentFee(data) {
+    return prisma.studentFee.create({
+      data,
+      include: studentFeeInclude,
+    });
+  }
+
+  async getStudentFeeById(id) {
+    return prisma.studentFee.findUnique({
+      where: { id },
+      include: studentFeeInclude,
+    });
+  }
+
+  async getStudentFees({
+    page = 1,
+    limit = 10,
+    search = '',
+    status = '',
+    studentId = '',
+    courseId = '',
+    batchId = '',
+  }) {
+    const skip = (page - 1) * limit;
     const where = {};
 
     if (studentId) {
       where.studentId = studentId;
     }
-
+    if (courseId) {
+      where.courseId = courseId;
+    }
+    if (batchId) {
+      where.batchId = batchId;
+    }
     if (status && status !== 'All') {
       where.status = status;
     }
 
     if (search) {
       where.OR = [
-        { feeType: { contains: search, mode: 'insensitive' } },
-        { transactionId: { contains: search, mode: 'insensitive' } },
-        { receiptNumber: { contains: search, mode: 'insensitive' } },
-        { remarks: { contains: search, mode: 'insensitive' } },
         {
           student: {
-            is: {
-              OR: [
-                { fullName: { contains: search, mode: 'insensitive' } },
-                { email: { contains: search, mode: 'insensitive' } },
-                { studentId: { contains: search, mode: 'insensitive' } },
-              ],
-            },
+            OR: [
+              { fullName: { contains: search, mode: 'insensitive' } },
+              { email: { contains: search, mode: 'insensitive' } },
+              { studentId: { contains: search, mode: 'insensitive' } },
+            ],
           },
         },
       ];
     }
 
-    return where;
-  }
-
-  async getAllFees(filters = {}) {
-    const page = Math.max(1, filters.page ?? 1);
-    const limit = Math.max(1, filters.limit ?? 10);
-    const skip = (page - 1) * limit;
-    const where = this.buildWhere(filters);
-
-    const [fees, total] = await this.prismaClient.$transaction([
-      this.prismaClient.fee.findMany({
+    const [studentFees, total] = await Promise.all([
+      prisma.studentFee.findMany({
         where,
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
-        include: feeInclude,
+        include: studentFeeInclude,
       }),
-      this.prismaClient.fee.count({ where }),
+      prisma.studentFee.count({ where }),
     ]);
 
     return {
-      fees,
+      studentFees,
       total,
       page,
       limit,
@@ -103,193 +152,240 @@ class FeeRepository {
     };
   }
 
-  async getFeeById(id) {
-    return this.prismaClient.fee.findUnique({
-      where: { id },
-      include: feeInclude,
-    });
-  }
-
-  async getFeeByReceiptNumber(receiptNumber) {
-    return this.prismaClient.fee.findFirst({
-      where: { receiptNumber },
-      include: feeInclude,
-    });
-  }
-
-  async getFeesByStudentId(studentId, status) {
-    return this.prismaClient.fee.findMany({
-      where: {
-        studentId,
-        ...(status && status !== 'All' ? { status } : {}),
-      },
-      orderBy: { dueDate: 'asc' },
-      include: feeInclude,
-    });
-  }
-
-  async getPendingFeesByStudentId(studentId) {
-    return this.prismaClient.fee.findMany({
-      where: {
-        studentId,
-        status: {
-          in: [FeeStatus.PENDING, FeeStatus.PARTIAL, FeeStatus.OVERDUE],
-        },
-      },
-      orderBy: { dueDate: 'asc' },
-      include: feeInclude,
-    });
-  }
-
-  async getOverdueFees() {
-    return this.prismaClient.fee.findMany({
-      where: {
-        status: FeeStatus.OVERDUE,
-      },
-      orderBy: { dueDate: 'asc' },
-      include: feeInclude,
-    });
-  }
-
-  async createFee(data) {
-    const paidAmount = this.normalizeAmount(data.paidAmount ?? 0);
-    const amount = this.normalizeAmount(data.amount);
-    const remainingAmount = this.normalizeAmount(
-      data.remainingAmount ?? amount - paidAmount,
-    );
-    const status = this.deriveStatus(paidAmount, remainingAmount);
-
-    return this.prismaClient.fee.create({
-      data: {
-        ...data,
-        paidAmount,
-        remainingAmount,
-        status,
-        paidAt: status === FeeStatus.PAID ? data.paidAt ?? new Date() : data.paidAt ?? null,
-      },
-      include: feeInclude,
-    });
-  }
-
-  async updateFee(id, data) {
-    return this.prismaClient.fee.update({
+  async updateStudentFee(id, data) {
+    return prisma.studentFee.update({
       where: { id },
       data,
-      include: feeInclude,
+      include: studentFeeInclude,
     });
   }
 
-  async deleteFee(id) {
-    return this.prismaClient.fee.delete({
+  async deleteStudentFee(id) {
+    return prisma.studentFee.delete({
       where: { id },
     });
   }
 
-  async recordPayment(feeId, paymentAmount, paymentData = {}) {
-    if (paymentAmount <= 0) {
-      throw new Error('Payment amount must be greater than zero');
-    }
-
-    return this.withTransaction(async (tx) => {
-      const fee = await tx.fee.findUnique({
-        where: { id: feeId },
-      });
-
-      if (!fee) {
-        throw new Error('Fee record not found');
-      }
-
-      const normalizedPayment = this.normalizeAmount(paymentAmount);
-      const newPaidAmount = this.normalizeAmount(fee.paidAmount + normalizedPayment);
-      const newRemainingAmount = this.normalizeAmount(fee.remainingAmount - normalizedPayment);
-
-      if (newRemainingAmount < 0) {
-        throw new Error('Payment amount exceeds remaining balance');
-      }
-
-      const status = this.deriveStatus(newPaidAmount, newRemainingAmount);
-
-      return tx.fee.update({
-        where: { id: feeId },
-        data: {
-          paidAmount: newPaidAmount,
-          remainingAmount: newRemainingAmount,
-          status,
-          paymentMethod: paymentData.paymentMethod ?? fee.paymentMethod,
-          transactionId: paymentData.transactionId ?? fee.transactionId,
-          receiptNumber: paymentData.receiptNumber ?? fee.receiptNumber,
-          remarks: paymentData.remarks ?? fee.remarks,
-          paidAt: status === FeeStatus.PAID ? paymentData.paidAt ?? new Date() : fee.paidAt,
+  // ============================================
+  // PAYMENT OPERATIONS
+  // ============================================
+  async createPayment(data) {
+    return prisma.payment.create({
+      data,
+      include: {
+        student: true,
+        feeRecord: {
+          include: { course: true, batch: true },
         },
-        include: feeInclude,
-      });
+      },
     });
   }
 
-  async adjustFeeAmount(feeId, amount) {
-    if (amount <= 0) {
-      throw new Error('Fee amount must be greater than zero');
-    }
-
-    return this.withTransaction(async (tx) => {
-      const fee = await tx.fee.findUnique({
-        where: { id: feeId },
-      });
-
-      if (!fee) {
-        throw new Error('Fee record not found');
-      }
-
-      const normalizedAmount = this.normalizeAmount(amount);
-      const remainingAmount = this.normalizeAmount(normalizedAmount - fee.paidAmount);
-
-      if (remainingAmount < 0) {
-        throw new Error('New fee amount cannot be less than the amount already paid');
-      }
-
-      return tx.fee.update({
-        where: { id: feeId },
-        data: {
-          amount: normalizedAmount,
-          remainingAmount,
-          status: this.deriveStatus(fee.paidAmount, remainingAmount),
-          paidAt: remainingAmount === 0 ? fee.paidAt ?? new Date() : fee.paidAt,
+  async getPaymentById(id) {
+    return prisma.payment.findUnique({
+      where: { id },
+      include: {
+        student: true,
+        feeRecord: {
+          include: { course: true, batch: true },
         },
-        include: feeInclude,
-      });
+      },
     });
   }
 
-  async getFeeStats() {
-    const [totalFees, totalPaidFees, totalPendingFees, totalOverdueFees, feeAmountSummary] =
-      await this.prismaClient.$transaction([
-        this.prismaClient.fee.count(),
-        this.prismaClient.fee.count({ where: { status: FeeStatus.PAID } }),
-        this.prismaClient.fee.count({ where: { status: FeeStatus.PENDING } }),
-        this.prismaClient.fee.count({ where: { status: FeeStatus.OVERDUE } }),
-        this.prismaClient.fee.aggregate({
-          _sum: {
-            amount: true,
-            paidAmount: true,
-            remainingAmount: true,
+  async getPayments({ page = 1, limit = 10, search = '' }) {
+    const skip = (page - 1) * limit;
+    const where = {};
+
+    if (search) {
+      where.OR = [
+        { receiptNumber: { contains: search, mode: 'insensitive' } },
+        { transactionId: { contains: search, mode: 'insensitive' } },
+        {
+          student: {
+            OR: [
+              { fullName: { contains: search, mode: 'insensitive' } },
+              { studentId: { contains: search, mode: 'insensitive' } },
+            ],
           },
-        }),
-      ]);
+        },
+      ];
+    }
+
+    const [payments, total] = await Promise.all([
+      prisma.payment.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { paymentDate: 'desc' },
+        include: {
+          student: true,
+          feeRecord: {
+            include: { course: true },
+          },
+        },
+      }),
+      prisma.payment.count({ where }),
+    ]);
 
     return {
-      totalFees,
-      totalPaidFees,
-      totalPendingFees,
-      totalOverdueFees,
-      totalAmount: feeAmountSummary._sum.amount ?? 0,
-      totalPaidAmount: feeAmountSummary._sum.paidAmount ?? 0,
-      totalRemainingAmount: feeAmountSummary._sum.remainingAmount ?? 0,
+      payments,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async getPaymentsByStudentId(studentId) {
+    return prisma.payment.findMany({
+      where: { studentId },
+      orderBy: { paymentDate: 'desc' },
+      include: {
+        feeRecord: {
+          include: { course: true },
+        },
+      },
+    });
+  }
+
+  // ============================================
+  // REFUND OPERATIONS
+  // ============================================
+  async createRefundRequest(data) {
+    return prisma.refundRequest.create({
+      data,
+      include: {
+        student: true,
+        payment: true,
+      },
+    });
+  }
+
+  async getRefundRequestById(id) {
+    return prisma.refundRequest.findUnique({
+      where: { id },
+      include: {
+        student: true,
+        payment: true,
+      },
+    });
+  }
+
+  async getRefundRequests() {
+    return prisma.refundRequest.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        student: true,
+        payment: true,
+      },
+    });
+  }
+
+  async updateRefundRequest(id, data) {
+    return prisma.refundRequest.update({
+      where: { id },
+      data,
+      include: {
+        student: true,
+        payment: true,
+      },
+    });
+  }
+
+  // ============================================
+  // DASHBOARD ANALYTICS STATS
+  // ============================================
+  async getFeeStats() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    const [
+      totalCollectedSummary,
+      todayCollectedSummary,
+      monthlyCollectedSummary,
+      pendingFeesSummary,
+      overdueFeesCount,
+      refundRequestsCount,
+    ] = await Promise.all([
+      // Total collected
+      prisma.payment.aggregate({
+        where: { status: 'SUCCESS' },
+        _sum: { amount: true },
+      }),
+      // Today's collection
+      prisma.payment.aggregate({
+        where: {
+          status: 'SUCCESS',
+          paymentDate: { gte: today },
+        },
+        _sum: { amount: true },
+      }),
+      // Monthly collection
+      prisma.payment.aggregate({
+        where: {
+          status: 'SUCCESS',
+          paymentDate: { gte: firstDayOfMonth },
+        },
+        _sum: { amount: true },
+      }),
+      // Pending Fees
+      prisma.studentFee.aggregate({
+        _sum: { pendingAmount: true },
+      }),
+      // Overdue count
+      prisma.studentFee.count({
+        where: { status: 'OVERDUE' },
+      }),
+      // Refund requests count
+      prisma.refundRequest.count({
+        where: { status: 'PENDING' },
+      }),
+    ]);
+
+    // Payment method distribution
+    const methodDistribution = await prisma.payment.groupBy({
+      by: ['paymentMethod'],
+      where: { status: 'SUCCESS' },
+      _sum: { amount: true },
+    });
+
+    // Course-wise collections
+    const courseWiseCollections = await prisma.studentFee.groupBy({
+      by: ['courseId'],
+      _sum: { paidAmount: true },
+    });
+
+    const enrichedCourseWise = await Promise.all(
+      courseWiseCollections.map(async (item) => {
+        const course = await prisma.course.findUnique({
+          where: { id: item.courseId },
+          select: { name: true, code: true },
+        });
+        return {
+          courseName: course?.name || 'Unknown Course',
+          courseCode: course?.code || '',
+          amount: item._sum.paidAmount || 0,
+        };
+      })
+    );
+
+    return {
+      totalCollected: totalCollectedSummary._sum.amount || 0,
+      todayCollection: todayCollectedSummary._sum.amount || 0,
+      monthlyCollection: monthlyCollectedSummary._sum.amount || 0,
+      pendingFees: pendingFeesSummary._sum.pendingAmount || 0,
+      overdueFeesCount,
+      refundRequestsCount,
+      paymentMethodDistribution: methodDistribution.map((m) => ({
+        method: m.paymentMethod,
+        amount: m._sum.amount || 0,
+      })),
+      courseWiseRevenue: enrichedCourseWise,
     };
   }
 }
 
-const feeRepository = new FeeRepository();
-
-module.exports = feeRepository;
-module.exports.FeeRepository = FeeRepository;
-module.exports.feeRepository = feeRepository;
+module.exports = new FeeRepository();

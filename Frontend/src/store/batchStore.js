@@ -726,6 +726,32 @@ const useBatchStore = create((set, get) => ({
   // Clear error
   clearError: () => set({ error: null, submitError: null }),
 
+  assignStudents: async (id, studentIds) => {
+    set({ isSubmitting: true, submitError: null });
+    try {
+      const result = await batchService.assignStudents(id, studentIds);
+      await get().fetchBatchById(id);
+      set({ isSubmitting: false });
+      return result;
+    } catch (error) {
+      set({ submitError: error.message || "Failed to assign students", isSubmitting: false });
+      throw error;
+    }
+  },
+
+  removeStudent: async (id, studentId) => {
+    set({ isSubmitting: true, error: null });
+    try {
+      const result = await batchService.removeStudent(id, studentId);
+      await get().fetchBatchById(id);
+      set({ isSubmitting: false });
+      return result;
+    } catch (error) {
+      set({ error: error.message || "Failed to remove student", isSubmitting: false });
+      throw error;
+    }
+  },
+
   // Reset entire store
   reset: () => set(initialState),
 

@@ -35,9 +35,15 @@ class StudentRepository {
       where.course = course;
     }
 
-    // Filter by batch
+    // Filter by batch (supports string, array, or object)
     if (batch) {
-      where.batch = batch;
+      if (Array.isArray(batch)) {
+        where.batch = { in: batch };
+      } else if (typeof batch === 'object') {
+        where.batch = batch;
+      } else {
+        where.batch = batch;
+      }
     }
     
     const [students, total] = await Promise.all([

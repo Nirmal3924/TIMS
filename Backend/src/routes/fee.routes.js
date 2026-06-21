@@ -1,73 +1,41 @@
 const express = require('express');
 const router = express.Router();
-
 const feeController = require('../controllers/fee.controller');
-const { authenticate, authorize } = require('../middleware/auth.middleware');
+const { authorize } = require('../middleware/auth.middleware');
 
-// ============================================
-// PUBLIC ROUTES (No Authentication Required)
-// ============================================
-// Add public routes here if needed
+// Note: gateway security middleware handles authenticate.
+// We configure role-based access rules.
 
-// ============================================
-// AUTHENTICATED ROUTES
-// ============================================
-router.use(authenticate);
-
-// ============================================
-// STATISTICS & ANALYTICS
-// ============================================
-
-// GET /api/v1/fees/stats - Get overall fee statistics
+// Stats & Reports
 router.get('/stats', feeController.getFeeStats);
+router.get('/reports/download', authorize('ADMIN', 'HR'), feeController.downloadReport);
 
-// GET /api/v1/fees/overdue - Get overdue fees
-router.get('/overdue', authorize('ADMIN'), feeController.getOverdueFees);
+// Fee Structures
+router.get('/structures', feeController.getAllStructures);
+router.get('/structures/:courseId', feeController.getStructureByCourseId);
+router.post('/structures', authorize('ADMIN', 'HR'), feeController.createStructure);
+router.put('/structures/:id', authorize('ADMIN', 'HR'), feeController.updateStructure);
+router.delete('/structures/:id', authorize('ADMIN', 'HR'), feeController.deleteStructure);
 
-// ============================================
-// READ OPERATIONS
-// ============================================
+// Student Fees
+router.get('/', feeController.getStudentFees);
+router.get('/:id', feeController.getStudentFeeById);
+router.post('/', authorize('ADMIN', 'HR'), feeController.createStudentFee);
+router.patch('/:id/discount', authorize('ADMIN', 'HR'), feeController.applyDiscount);
 
-// GET /api/v1/fees - Get all fees with pagination and filters
-router.get('/', feeController.getAllFees);
+// Payments & Receipts
+router.get('/payments', feeController.getPayments);
+router.get('/payments/student/:studentId', feeController.getPaymentsByStudentId);
+router.get('/payments/:id', feeController.getPaymentById);
+router.post('/payments', authorize('ADMIN', 'HR'), feeController.recordPayment);
 
-// GET /api/v1/fees/student/:studentId - Get fees by student ID
-router.get('/student/:studentId', feeController.getFeesByStudentId);
+router.get('/payments/:id/receipt', feeController.downloadReceipt);
+router.get('/payments/:id/download-receipt', feeController.downloadReceipt);
 
-// GET /api/v1/fees/student/:studentId/pending - Get pending fees for a student
-router.get('/student/:studentId/pending', feeController.getPendingFeesByStudentId);
-
-// GET /api/v1/fees/receipt/:receiptNumber - Get fee by receipt number
-router.get('/receipt/:receiptNumber', feeController.getFeeByReceiptNumber);
-
-// GET /api/v1/fees/:id - Get fee by ID
-router.get('/:id', feeController.getFeeById);
-
-// ============================================
-// CREATE OPERATIONS (Admin Only)
-// ============================================
-
-// POST /api/v1/fees - Create new fee record
-router.post('/', authorize('ADMIN'), feeController.createFee);
-
-// POST /api/v1/fees/:id/payment - Record a payment against a fee
-router.post('/:id/payment', authorize('ADMIN'), feeController.recordPayment);
-
-// ============================================
-// UPDATE OPERATIONS (Admin Only)
-// ============================================
-
-// PUT /api/v1/fees/:id - Update fee record
-router.put('/:id', authorize('ADMIN'), feeController.updateFee);
-
-// PATCH /api/v1/fees/:id/amount - Adjust fee amount
-router.patch('/:id/amount', authorize('ADMIN'), feeController.adjustFeeAmount);
-
-// ============================================
-// DELETE OPERATIONS (Admin Only)
-// ============================================
-
-// DELETE /api/v1/fees/:id - Delete fee record
-router.delete('/:id', authorize('ADMIN'), feeController.deleteFee);
+// Refunds
+router.get('/refunds', feeController.getRefundRequests);
+router.post('/refunds', authorize('ADMIN', 'HR'), feeController.createRefundRequest);
+router.patch('/refunds/:id/approve', authorize('ADMIN'), feeController.approveRefund);
+router.patch('/refunds/:id/reject', authorize('ADMIN'), feeController.rejectRefund);
 
 module.exports = router;

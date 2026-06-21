@@ -77,52 +77,61 @@ router.get('/next-code', batchController.getNextBatchCode);
 router.get('/:id', batchController.getBatchById);
 
 // ============================================
-// CREATE OPERATIONS (Admin Only)
+// CREATE OPERATIONS (Admin and HR)
 // ============================================
 
 // POST /api/v1/batches - Create new batch
-router.post('/', authorize('ADMIN'), batchController.createBatch);
+router.post('/', authorize('ADMIN', 'HR'), batchController.createBatch);
 
 // POST /api/v1/batches/bulk - Bulk create batches
-router.post('/bulk', authorize('ADMIN'), batchController.bulkCreateBatches);
+router.post('/bulk', authorize('ADMIN', 'HR'), batchController.bulkCreateBatches);
 
 // ============================================
-// UPDATE OPERATIONS (Admin Only)
+// UPDATE OPERATIONS (Admin and HR)
 // ============================================
 
 // PUT /api/v1/batches/:id - Update batch completely
-router.put('/:id', authorize('ADMIN'), batchController.updateBatch);
+router.put('/:id', authorize('ADMIN', 'HR'), batchController.updateBatch);
 
 // PATCH /api/v1/batches/:id - Update batch partially
-router.patch('/:id', authorize('ADMIN'), batchController.updateBatchPartial);
+router.patch('/:id', authorize('ADMIN', 'HR'), batchController.updateBatchPartial);
 
 // PATCH /api/v1/batches/:id/status - Update batch status
-router.patch('/:id/status', authorize('ADMIN'), batchController.updateBatchStatus);
+router.patch('/:id/status', authorize('ADMIN', 'HR'), batchController.updateBatchStatus);
 
 // PATCH /api/v1/batches/:id/trainer - Update batch trainer
-router.patch('/:id/trainer', authorize('ADMIN'), batchController.updateBatchTrainer);
+router.patch('/:id/trainer', authorize('ADMIN', 'HR'), batchController.updateBatchTrainer);
+
+// POST /api/v1/batches/:id/assign-trainer - Assign trainer to batch
+router.post('/:id/assign-trainer', authorize('ADMIN', 'HR'), batchController.assignTrainer);
+
+// POST /api/v1/batches/:id/assign-students - Assign students to batch
+router.post('/:id/assign-students', authorize('ADMIN', 'HR'), batchController.assignStudents);
+
+// DELETE /api/v1/batches/:id/students/:studentId - Remove student from batch
+router.delete('/:id/students/:studentId', authorize('ADMIN', 'HR'), batchController.removeStudent);
 
 // PATCH /api/v1/batches/:id/increment-students - Increment student count
-router.patch('/:id/increment-students', authorize('ADMIN'), batchController.incrementStudentCount);
+router.patch('/:id/increment-students', authorize('ADMIN', 'HR'), batchController.incrementStudentCount);
 
 // PATCH /api/v1/batches/:id/decrement-students - Decrement student count
-router.patch('/:id/decrement-students', authorize('ADMIN'), batchController.decrementStudentCount);
+router.patch('/:id/decrement-students', authorize('ADMIN', 'HR'), batchController.decrementStudentCount);
 
 // PATCH /api/v1/batches/bulk/status - Bulk update status
-router.patch('/bulk/status', authorize('ADMIN'), batchController.bulkUpdateStatus);
+router.patch('/bulk/status', authorize('ADMIN', 'HR'), batchController.bulkUpdateStatus);
 
 // ============================================
-// DELETE OPERATIONS (Admin Only)
+// DELETE OPERATIONS (Admin and HR)
 // ============================================
 
 // DELETE /api/v1/batches/:id - Delete batch (hard delete)
-router.delete('/:id', authorize('ADMIN'), batchController.deleteBatch);
+router.delete('/:id', authorize('ADMIN', 'HR'), batchController.deleteBatch);
 
 // DELETE /api/v1/batches/bulk - Bulk delete batches
-router.delete('/bulk', authorize('ADMIN'), batchController.bulkDeleteBatches);
+router.delete('/bulk', authorize('ADMIN', 'HR'), batchController.bulkDeleteBatches);
 
 // DELETE /api/v1/batches/:id/soft - Soft delete batch (set Cancelled)
-router.delete('/:id/soft', authorize('ADMIN'), batchController.softDeleteBatch);
+router.delete('/:id/soft', authorize('ADMIN', 'HR'), batchController.softDeleteBatch);
 
 // ============================================
 // VALIDATION ROUTES

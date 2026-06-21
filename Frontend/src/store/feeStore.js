@@ -1,121 +1,23 @@
 import { create } from "zustand";
-import api from "@/services/api";
-
-// ============================================
-// HELPERS
-// ============================================
-
-const roundAmount = (value) => Number(Number(value || 0).toFixed(2));
-
-const calculateCollectionRate = (paidAmount, totalAmount) => {
-  if (!totalAmount || totalAmount <= 0) {
-    return 0;
-  }
-
-  return roundAmount((paidAmount / totalAmount) * 100);
-};
-
-const calculateFeeStatusCounts = (fees = []) =>
-  fees.reduce(
-    (accumulator, fee) => {
-      const status = fee.status || "PENDING";
-      if (accumulator[status] !== undefined) {
-        accumulator[status] += 1;
-      }
-      return accumulator;
-    },
-    {
-      PENDING: 0,
-      PAID: 0,
-      OVERDUE: 0,
-      PARTIAL: 0,
-    },
-  );
-
-const calculateFeeSummary = (fees = []) => {
-  const summary = fees.reduce(
-    (accumulator, fee) => {
-      const amount = roundAmount(fee.amount);
-      const paidAmount = roundAmount(fee.paidAmount);
-      const remainingAmount = roundAmount(
-        fee.remainingAmount ?? amount - paidAmount,
-      );
-
-      accumulator.totalAmount += amount;
-      accumulator.totalPaidAmount += paidAmount;
-      accumulator.totalRemainingAmount += remainingAmount;
-
-      if (fee.status === "PAID") {
-        accumulator.paid += 1;
-      } else if (fee.status === "PARTIAL") {
-        accumulator.partial += 1;
-      } else if (fee.status === "OVERDUE") {
-        accumulator.overdue += 1;
-      } else {
-        accumulator.pending += 1;
-      }
-
-      return accumulator;
-    },
-    {
-      totalAmount: 0,
-      totalPaidAmount: 0,
-      totalRemainingAmount: 0,
-      paid: 0,
-      partial: 0,
-      overdue: 0,
-      pending: 0,
-    },
-  );
-
-  return {
-    ...summary,
-    totalFees: fees.length,
-    collectionRate: calculateCollectionRate(
-      summary.totalPaidAmount,
-      summary.totalAmount,
-    ),
-    outstandingAmount: roundAmount(summary.totalRemainingAmount),
-  };
-};
-
-const buildFeeSnapshot = (fees = []) => {
-  const stats = calculateFeeSummary(fees);
-  const statusCounts = calculateFeeStatusCounts(fees);
-
-  return {
-    fees,
-    stats: {
-      totalFees: stats.totalFees,
-      totalAmount: stats.totalAmount,
-      totalPaidAmount: stats.totalPaidAmount,
-      totalRemainingAmount: stats.totalRemainingAmount,
-      collectionRate: stats.collectionRate,
-      outstandingAmount: stats.outstandingAmount,
-      totalPendingFees: statusCounts.PENDING,
-      totalPaidFees: statusCounts.PAID,
-      totalOverdueFees: statusCounts.OVERDUE,
-      totalPartialFees: statusCounts.PARTIAL,
-    },
-  };
-};
-
-// ============================================
-// INITIAL STATE
-// ============================================
+import feeService from "@/services/fee.service";
 
 const initialState = {
-  fees: [],
-  selectedFee: null,
-  viewingFee: null,
+  // Structures
+  structures: [],
+  selectedStructure: null,
 
-  isLoading: false,
-  isSubmitting: false,
-  isDeleting: false,
+  // Student Fees
+  studentFees: [],
+  selectedStudentFee: null,
 
-  error: null,
-  submitError: null,
+  // Payments
+  payments: [],
+  selectedPayment: null,
 
+  // Refunds
+  refundRequests: [],
+
+  // Pagination
   pagination: {
     total: 0,
     page: 1,
@@ -123,497 +25,270 @@ const initialState = {
     totalPages: 1,
   },
 
+  // Filters
   filters: {
     search: "",
     status: "All",
-    studentId: "",
-    feeType: "",
-    dueFrom: "",
-    dueTo: "",
+    courseId: "",
+    batchId: "",
   },
 
+  // Stats
   stats: {
-    totalFees: 0,
-    totalPendingFees: 0,
-    totalPaidFees: 0,
-    totalOverdueFees: 0,
-    totalPartialFees: 0,
-    totalAmount: 0,
-    totalPaidAmount: 0,
-    totalRemainingAmount: 0,
-    collectionRate: 0,
-    outstandingAmount: 0,
+    totalCollected: 0,
+    todayCollection: 0,
+    monthlyCollection: 0,
+    pendingFees: 0,
+    overdueFeesCount: 0,
+    refundRequestsCount: 0,
+    paymentMethodDistribution: [],
+    courseWiseRevenue: [],
   },
 
-  paymentDraft: {
-    amount: 0,
-    paymentMethod: "",
-    transactionId: "",
-    receiptNumber: "",
-    remarks: "",
-    paidAt: "",
-  },
+  // Modals & UI loading states
+  isLoading: false,
+  isSubmitting: false,
+  error: null,
+  submitError: null,
 
-  selectedFees: [],
-  isSelectAll: false,
-
-  isAddModalOpen: false,
-  isEditModalOpen: false,
-  isViewModalOpen: false,
-  isDeleteModalOpen: false,
+  isStructureModalOpen: false,
   isPaymentModalOpen: false,
+  isDiscountModalOpen: false,
+  isRefundModalOpen: false,
 };
-
-// ============================================
-// ZUSTAND STORE
-// ============================================
 
 const useFeeStore = create((set, get) => ({
   ...initialState,
 
-  // ============================================
-  // DATA HYDRATION
-  // ============================================
-
-  setFees: (fees = []) => {
-    const snapshot = buildFeeSnapshot(fees);
-
-    set({
-      fees,
-      stats: snapshot.stats,
-      pagination: {
-        ...get().pagination,
-        total: fees.length,
-        totalPages: Math.max(
-          1,
-          Math.ceil(fees.length / get().pagination.limit),
-        ),
-      },
-    });
+  // Filters
+  setFilters: (newFilters) => {
+    set((state) => ({ filters: { ...state.filters, ...newFilters } }));
   },
 
-  setFeePageData: (payload = {}) => {
-    const fees = payload.fees ?? [];
-    const statsFromPayload = payload.stats ?? null;
-    const snapshot = buildFeeSnapshot(fees);
-
-    set({
-      fees,
-      stats: statsFromPayload
-        ? {
-            ...snapshot.stats,
-            ...statsFromPayload,
-          }
-        : snapshot.stats,
-      pagination: {
-        total: payload.total ?? fees.length,
-        page: payload.page ?? get().pagination.page,
-        limit: payload.limit ?? get().pagination.limit,
-        totalPages:
-          payload.totalPages ??
-          Math.max(
-            1,
-            Math.ceil(
-              (payload.total ?? fees.length) /
-                (payload.limit ?? get().pagination.limit),
-            ),
-          ),
-      },
-      isLoading: false,
-      error: null,
-    });
+  clearFilters: () => {
+    set({ filters: initialState.filters });
   },
 
-  setStats: (stats = {}) => {
-    set({
-      stats: {
-        ...get().stats,
-        ...stats,
-        collectionRate: calculateCollectionRate(
-          stats.totalPaidAmount ?? get().stats.totalPaidAmount,
-          stats.totalAmount ?? get().stats.totalAmount,
-        ),
-        outstandingAmount: roundAmount(
-          stats.totalRemainingAmount ?? get().stats.totalRemainingAmount,
-        ),
-      },
-    });
-  },
-
-  // ============================================
-  // FILTERS
-  // ============================================
-
-  setFilters: (filters = {}) =>
-    set({
-      filters: {
-        ...get().filters,
-        ...filters,
-      },
-    }),
-
-  updateFilter: (key, value) =>
-    set({
-      filters: {
-        ...get().filters,
-        [key]: value,
-      },
-    }),
-
-  resetFilters: () =>
-    set({
-      filters: initialState.filters,
-      pagination: {
-        ...get().pagination,
-        page: 1,
-      },
-    }),
-
-  // ============================================
-  // SELECTION
-  // ============================================
-
-  setSelectedFee: (fee) => set({ selectedFee: fee }),
-  setViewingFee: (fee) => set({ viewingFee: fee }),
-
-  toggleFeeSelection: (feeId) =>
-    set((state) => {
-      const isSelected = state.selectedFees.includes(feeId);
-
-      return {
-        selectedFees: isSelected
-          ? state.selectedFees.filter((selectedId) => selectedId !== feeId)
-          : [...state.selectedFees, feeId],
-        isSelectAll: false,
-      };
-    }),
-
-  selectAllFees: () =>
-    set((state) => ({
-      selectedFees: state.fees.map((fee) => fee.id),
-      isSelectAll: true,
-    })),
-
-  clearSelectedFees: () =>
-    set({
-      selectedFees: [],
-      isSelectAll: false,
-    }),
-
-  // ============================================
-  // PAYMENT CALCULATIONS
-  // ============================================
-
-  setPaymentDraft: (paymentDraft = {}) =>
-    set({
-      paymentDraft: {
-        ...get().paymentDraft,
-        ...paymentDraft,
-        amount:
-          paymentDraft.amount !== undefined
-            ? roundAmount(paymentDraft.amount)
-            : get().paymentDraft.amount,
-      },
-    }),
-
-  resetPaymentDraft: () =>
-    set({
-      paymentDraft: initialState.paymentDraft,
-    }),
-
-  calculateRemainingAmount: (amount, paidAmount = 0) =>
-    roundAmount(amount - paidAmount),
-
-  calculatePaidAmount: (amount, remainingAmount = 0) =>
-    roundAmount(amount - remainingAmount),
-
-  calculatePaymentPreview: (amount, paidAmount = 0) => {
-    const totalAmount = roundAmount(amount);
-    const currentPaidAmount = roundAmount(paidAmount);
-    const remainingAmount = roundAmount(totalAmount - currentPaidAmount);
-    const collectionRate = calculateCollectionRate(
-      currentPaidAmount,
-      totalAmount,
-    );
-
-    return {
-      totalAmount,
-      paidAmount: currentPaidAmount,
-      remainingAmount,
-      collectionRate,
-      status:
-        remainingAmount <= 0
-          ? "PAID"
-          : currentPaidAmount > 0
-            ? "PARTIAL"
-            : "PENDING",
-    };
-  },
-
-  // ============================================
-  // LIST MUTATIONS
-  // ============================================
-
-  addFee: (fee) => {
-    const fees = [fee, ...get().fees];
-    get().setFees(fees);
-  },
-
-  updateFeeInStore: (feeId, updates) => {
-    const fees = get().fees.map((fee) =>
-      fee.id === feeId
-        ? {
-            ...fee,
-            ...updates,
-            amount:
-              updates.amount !== undefined
-                ? roundAmount(updates.amount)
-                : roundAmount(fee.amount),
-            paidAmount:
-              updates.paidAmount !== undefined
-                ? roundAmount(updates.paidAmount)
-                : roundAmount(fee.paidAmount),
-            remainingAmount:
-              updates.remainingAmount !== undefined
-                ? roundAmount(updates.remainingAmount)
-                : roundAmount(
-                    fee.remainingAmount ?? fee.amount - fee.paidAmount,
-                  ),
-          }
-        : fee,
-    );
-
-    get().setFees(fees);
-  },
-
-  removeFeeFromStore: (feeId) => {
-    const fees = get().fees.filter((fee) => fee.id !== feeId);
-    get().setFees(fees);
-    set({
-      selectedFee: get().selectedFee?.id === feeId ? null : get().selectedFee,
-    });
-  },
-
-  recordPaymentInStore: (feeId, paymentAmount) => {
-    const normalizedPayment = roundAmount(paymentAmount);
-
-    const fees = get().fees.map((fee) => {
-      if (fee.id !== feeId) {
-        return fee;
-      }
-
-      const nextPaidAmount = roundAmount(fee.paidAmount + normalizedPayment);
-      const nextRemainingAmount = roundAmount(
-        (fee.remainingAmount ?? fee.amount - fee.paidAmount) -
-          normalizedPayment,
-      );
-
-      return {
-        ...fee,
-        paidAmount: nextPaidAmount,
-        remainingAmount: nextRemainingAmount,
-        status:
-          nextRemainingAmount <= 0
-            ? "PAID"
-            : nextPaidAmount > 0
-              ? "PARTIAL"
-              : "PENDING",
-      };
-    });
-
-    get().setFees(fees);
-  },
-
-  applyPaymentToSelection: (paymentAmount) => {
-    const selectedFees = get().selectedFees;
-    if (!selectedFees.length) {
-      return;
-    }
-
-    const paymentPerFee = roundAmount(paymentAmount / selectedFees.length);
-    const fees = get().fees.map((fee) => {
-      if (!selectedFees.includes(fee.id)) {
-        return fee;
-      }
-
-      const nextPaidAmount = roundAmount(fee.paidAmount + paymentPerFee);
-      const nextRemainingAmount = roundAmount(
-        (fee.remainingAmount ?? fee.amount - fee.paidAmount) - paymentPerFee,
-      );
-
-      return {
-        ...fee,
-        paidAmount: nextPaidAmount,
-        remainingAmount: nextRemainingAmount,
-        status:
-          nextRemainingAmount <= 0
-            ? "PAID"
-            : nextPaidAmount > 0
-              ? "PARTIAL"
-              : "PENDING",
-      };
-    });
-
-    get().setFees(fees);
-  },
-
-  // ============================================
-  // DERIVED LOOKUPS
-  // ============================================
-
-  getFeeById: (feeId) => get().fees.find((fee) => fee.id === feeId) || null,
-
-  getPendingFees: () =>
-    get().fees.filter((fee) =>
-      ["PENDING", "PARTIAL", "OVERDUE"].includes(fee.status),
-    ),
-
-  getOverdueFees: () => get().fees.filter((fee) => fee.status === "OVERDUE"),
-
-  getCollectedAmount: () =>
-    roundAmount(
-      get().fees.reduce((total, fee) => total + roundAmount(fee.paidAmount), 0),
-    ),
-
-  getOutstandingAmount: () =>
-    roundAmount(
-      get().fees.reduce(
-        (total, fee) =>
-          total +
-          roundAmount(fee.remainingAmount ?? fee.amount - fee.paidAmount),
-        0,
-      ),
-    ),
-
-  getCollectionRate: () =>
-    calculateCollectionRate(
-      get().getCollectedAmount(),
-      get().stats.totalAmount || get().getTotalAmount(),
-    ),
-
-  getTotalAmount: () =>
-    roundAmount(
-      get().fees.reduce((total, fee) => total + roundAmount(fee.amount), 0),
-    ),
-
-  // ============================================
-  // MODALS & UI STATE
-  // ============================================
-
-  openAddModal: () => set({ isAddModalOpen: true, submitError: null }),
-  closeAddModal: () => set({ isAddModalOpen: false, submitError: null }),
-
-  openEditModal: (fee = null) =>
-    set({ isEditModalOpen: true, selectedFee: fee, submitError: null }),
-  closeEditModal: () =>
-    set({ isEditModalOpen: false, selectedFee: null, submitError: null }),
-
-  openViewModal: (fee = null) =>
-    set({ isViewModalOpen: true, viewingFee: fee }),
-  closeViewModal: () => set({ isViewModalOpen: false, viewingFee: null }),
-
-  openDeleteModal: (fee = null) =>
-    set({ isDeleteModalOpen: true, selectedFee: fee, error: null }),
-  closeDeleteModal: () => set({ isDeleteModalOpen: false, selectedFee: null }),
-
-  openPaymentModal: (fee = null) =>
-    set({ isPaymentModalOpen: true, selectedFee: fee, submitError: null }),
-  closePaymentModal: () =>
-    set({ isPaymentModalOpen: false, selectedFee: null, submitError: null }),
-
-  // ============================================
-  // GENERIC STATE HELPERS
-  // ============================================
-
-  setLoading: (isLoading) => set({ isLoading }),
-  setSubmitting: (isSubmitting) => set({ isSubmitting }),
-  setDeleting: (isDeleting) => set({ isDeleting }),
-  setError: (error) => set({ error }),
-  setSubmitError: (submitError) => set({ submitError }),
-  clearError: () => set({ error: null, submitError: null }),
-
-  // ============================================
-  // API INTEGRATIONS
-  // ============================================
-
-  fetchFees: async (page = 1) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await api.get(`/fees?page=${page}&limit=${get().pagination.limit}`);
-      const data = response.data?.data || {};
-      get().setFeePageData({
-        fees: data.rows || [],
-        total: data.count || 0,
-        page,
-      });
-    } catch (err) {
-      set({ error: err.message || "Failed to load fee records", isLoading: false });
-    }
-  },
-
+  // API Actions
   fetchStats: async () => {
     try {
-      const response = await api.get("/fees/stats");
-      const stats = response.data?.data || {};
-      get().setStats(stats);
+      const response = await feeService.getStats();
+      if (response?.success) {
+        set({ stats: response.data });
+      }
     } catch (err) {
-      console.error("Failed to load fee statistics", err);
+      console.error("Failed to fetch fee statistics:", err);
     }
   },
 
-  createFee: async (payload) => {
+  fetchStructures: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await feeService.getAllStructures();
+      if (response?.success) {
+        set({ structures: response.data, isLoading: false });
+      }
+    } catch (err) {
+      set({ error: err.response?.data?.message || "Failed to load fee structures", isLoading: false });
+    }
+  },
+
+  createStructure: async (data) => {
     set({ isSubmitting: true, submitError: null });
     try {
-      const response = await api.post("/fees", payload);
-      const newFee = response.data?.data;
-      get().addFee(newFee);
-      set({ isSubmitting: false });
-      return newFee;
+      const response = await feeService.createStructure(data);
+      if (response?.success) {
+        set({ isSubmitting: false, isStructureModalOpen: false });
+        get().fetchStructures();
+        return response.data;
+      }
     } catch (err) {
-      set({ submitError: err.message || "Failed to create fee record", isSubmitting: false });
+      set({ submitError: err.response?.data?.message || "Failed to create fee structure", isSubmitting: false });
       throw err;
     }
   },
 
-  recordPayment: async (feeId, paymentDraft) => {
+  updateStructure: async (id, data) => {
     set({ isSubmitting: true, submitError: null });
     try {
-      const response = await api.post(`/fees/${feeId}/payment`, paymentDraft);
-      const updatedFee = response.data?.data;
-      get().updateFeeInStore(feeId, updatedFee);
-      set({ isSubmitting: false });
-      return updatedFee;
+      const response = await feeService.updateStructure(id, data);
+      if (response?.success) {
+        set({ isSubmitting: false, isStructureModalOpen: false });
+        get().fetchStructures();
+        return response.data;
+      }
     } catch (err) {
-      set({ submitError: err.message || "Failed to record payment", isSubmitting: false });
+      set({ submitError: err.response?.data?.message || "Failed to update fee structure", isSubmitting: false });
       throw err;
     }
   },
 
-  updateFee: async (feeId, payload) => {
+  deleteStructure: async (id) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await feeService.deleteStructure(id);
+      if (response?.success) {
+        get().fetchStructures();
+      }
+    } catch (err) {
+      set({ error: err.response?.data?.message || "Failed to delete fee structure", isLoading: false });
+      throw err;
+    }
+  },
+
+  fetchStudentFees: async (page = 1) => {
+    set({ isLoading: true, error: null });
+    try {
+      const { filters } = get();
+      const params = {
+        page,
+        limit: get().pagination.limit,
+        search: filters.search,
+        status: filters.status === "All" ? "" : filters.status,
+        courseId: filters.courseId,
+        batchId: filters.batchId,
+      };
+
+      const response = await feeService.getStudentFees(params);
+      if (response?.success) {
+        set({
+          studentFees: response.data || [],
+          pagination: {
+            page: response.pagination?.page || 1,
+            limit: response.pagination?.limit || 10,
+            total: response.pagination?.total || 0,
+            totalPages: response.pagination?.totalPages || 1,
+          },
+          isLoading: false,
+        });
+      }
+    } catch (err) {
+      set({ error: err.response?.data?.message || "Failed to load student fees", isLoading: false });
+    }
+  },
+
+  createStudentFee: async (data) => {
     set({ isSubmitting: true, submitError: null });
     try {
-      const response = await api.put(`/fees/${feeId}`, payload);
-      const updatedFee = response.data?.data;
-      get().updateFeeInStore(feeId, updatedFee);
-      set({ isSubmitting: false });
-      return updatedFee;
+      const response = await feeService.createStudentFee(data);
+      if (response?.success) {
+        set({ isSubmitting: false });
+        get().refreshData();
+        return response.data;
+      }
     } catch (err) {
-      set({ submitError: err.message || "Failed to update fee record", isSubmitting: false });
+      set({ submitError: err.response?.data?.message || "Failed to create student fee record", isSubmitting: false });
       throw err;
     }
   },
 
-  deleteFee: async (feeId) => {
-    set({ isDeleting: true, error: null });
+  applyDiscount: async (id, data) => {
+    set({ isSubmitting: true, submitError: null });
     try {
-      await api.delete(`/fees/${feeId}`);
-      get().removeFeeFromStore(feeId);
-      set({ isDeleting: false });
+      const response = await feeService.applyDiscount(id, data);
+      if (response?.success) {
+        set({ isSubmitting: false, isDiscountModalOpen: false });
+        get().refreshData();
+        return response.data;
+      }
     } catch (err) {
-      set({ error: err.message || "Failed to delete fee record", isDeleting: false });
+      set({ submitError: err.response?.data?.message || "Failed to apply discount/scholarship", isSubmitting: false });
       throw err;
     }
   },
+
+  recordPayment: async (data) => {
+    set({ isSubmitting: true, submitError: null });
+    try {
+      const response = await feeService.recordPayment(data);
+      if (response?.success) {
+        set({ isSubmitting: false, isPaymentModalOpen: false });
+        get().refreshData();
+        return response.data;
+      }
+    } catch (err) {
+      set({ submitError: err.response?.data?.message || "Failed to record payment", isSubmitting: false });
+      throw err;
+    }
+  },
+
+  fetchPayments: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await feeService.getPayments();
+      if (response?.success) {
+        set({ payments: response.data || [], isLoading: false });
+      }
+    } catch (err) {
+      set({ error: err.response?.data?.message || "Failed to load payments history", isLoading: false });
+    }
+  },
+
+  fetchRefundRequests: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await feeService.getRefundRequests();
+      if (response?.success) {
+        set({ refundRequests: response.data || [], isLoading: false });
+      }
+    } catch (err) {
+      set({ error: err.response?.data?.message || "Failed to load refund requests", isLoading: false });
+    }
+  },
+
+  createRefundRequest: async (data) => {
+    set({ isSubmitting: true, submitError: null });
+    try {
+      const response = await feeService.createRefundRequest(data);
+      if (response?.success) {
+        set({ isSubmitting: false, isRefundModalOpen: false });
+        get().fetchRefundRequests();
+        return response.data;
+      }
+    } catch (err) {
+      set({ submitError: err.response?.data?.message || "Failed to create refund request", isSubmitting: false });
+      throw err;
+    }
+  },
+
+  approveRefund: async (id) => {
+    set({ isSubmitting: true, submitError: null });
+    try {
+      const response = await feeService.approveRefund(id);
+      if (response?.success) {
+        set({ isSubmitting: false });
+        get().fetchRefundRequests();
+        get().refreshData();
+        return response.data;
+      }
+    } catch (err) {
+      set({ submitError: err.response?.data?.message || "Failed to approve refund", isSubmitting: false });
+      throw err;
+    }
+  },
+
+  rejectRefund: async (id) => {
+    set({ isSubmitting: true, submitError: null });
+    try {
+      const response = await feeService.rejectRefund(id);
+      if (response?.success) {
+        set({ isSubmitting: false });
+        get().fetchRefundRequests();
+        get().refreshData();
+        return response.data;
+      }
+    } catch (err) {
+      set({ submitError: err.response?.data?.message || "Failed to reject refund", isSubmitting: false });
+      throw err;
+    }
+  },
+
+  refreshData: () => {
+    get().fetchStudentFees(get().pagination.page);
+    get().fetchStats();
+  },
+
+  clearError: () => set({ error: null, submitError: null }),
 
   reset: () => set(initialState),
 }));

@@ -225,6 +225,89 @@ class ModelShim {
     return await this.model.count(seqOptions);
   }
 
+  async aggregate(options = {}, tx) {
+    const seqAttributes = [];
+    const resultKeyMap = {};
+
+    const where = translateWhere(options.where);
+
+    if (options._sum) {
+      for (const field of Object.keys(options._sum)) {
+        const colName = this.model.rawAttributes[field]?.field || field;
+        const alias = `sum_${field}`;
+        seqAttributes.push([models.sequelize.fn('SUM', models.sequelize.col(colName)), alias]);
+        if (!resultKeyMap._sum) resultKeyMap._sum = {};
+        resultKeyMap._sum[field] = alias;
+      }
+    }
+    if (options._avg) {
+      for (const field of Object.keys(options._avg)) {
+        const colName = this.model.rawAttributes[field]?.field || field;
+        const alias = `avg_${field}`;
+        seqAttributes.push([models.sequelize.fn('AVG', models.sequelize.col(colName)), alias]);
+        if (!resultKeyMap._avg) resultKeyMap._avg = {};
+        resultKeyMap._avg[field] = alias;
+      }
+    }
+    if (options._min) {
+      for (const field of Object.keys(options._min)) {
+        const colName = this.model.rawAttributes[field]?.field || field;
+        const alias = `min_${field}`;
+        seqAttributes.push([models.sequelize.fn('MIN', models.sequelize.col(colName)), alias]);
+        if (!resultKeyMap._min) resultKeyMap._min = {};
+        resultKeyMap._min[field] = alias;
+      }
+    }
+    if (options._max) {
+      for (const field of Object.keys(options._max)) {
+        const colName = this.model.rawAttributes[field]?.field || field;
+        const alias = `max_${field}`;
+        seqAttributes.push([models.sequelize.fn('MAX', models.sequelize.col(colName)), alias]);
+        if (!resultKeyMap._max) resultKeyMap._max = {};
+        resultKeyMap._max[field] = alias;
+      }
+    }
+    if (options._count) {
+      if (typeof options._count === 'object') {
+        for (const field of Object.keys(options._count)) {
+          const colName = this.model.rawAttributes[field]?.field || field;
+          const alias = `count_${field}`;
+          seqAttributes.push([models.sequelize.fn('COUNT', models.sequelize.col(colName)), alias]);
+          if (!resultKeyMap._count) resultKeyMap._count = {};
+          resultKeyMap._count[field] = alias;
+        }
+      } else {
+        const alias = `count_all`;
+        seqAttributes.push([models.sequelize.fn('COUNT', models.sequelize.col('*')), alias]);
+        resultKeyMap._count = alias;
+      }
+    }
+
+    if (seqAttributes.length === 0) return {};
+
+    const rawResult = await this.model.findOne({
+      attributes: seqAttributes,
+      where,
+      transaction: tx,
+      raw: true,
+    }) || {};
+
+    const finalResult = {};
+    for (const [topKey, fieldsMap] of Object.entries(resultKeyMap)) {
+      if (typeof fieldsMap === 'string') {
+        finalResult[topKey] = parseInt(rawResult[fieldsMap] || 0, 10);
+      } else {
+        finalResult[topKey] = {};
+        for (const [field, alias] of Object.entries(fieldsMap)) {
+          const val = rawResult[alias];
+          finalResult[topKey][field] = val !== null && val !== undefined ? Number(val) : null;
+        }
+      }
+    }
+
+    return finalResult;
+  }
+
   async upsert(options = {}, tx) {
     const existing = await this.model.findOne({
       where: translateWhere(options.where),
@@ -375,6 +458,7 @@ class PrismaShim {
               bound.count = (opt) => target[prop].count(opt, tx);
               bound.upsert = (opt) => target[prop].upsert(opt, tx);
               bound.groupBy = (opt) => target[prop].groupBy(opt, tx);
+              bound.aggregate = (opt) => target[prop].aggregate(opt, tx);
               return bound;
             }
             return target[prop];

@@ -15,7 +15,7 @@ const adminRoutes = require('./admin.routes');
 const studentRoutes = require('./student.routes');
 // const studentPortalRoutes = require('./studentPortal.routes'); // Not used
 const trainerRoutes = require('./trainer.routes');
-// const batchRoutes = require('./batch.routes'); // Not implemented yet
+const batchRoutes = require('./batch.routes');
 const courseRoutes = require('./course.routes');
 const feeRoutes = require('./fee.routes');
 const attendanceRoutes = require('./attendance.routes');
@@ -23,6 +23,10 @@ const projectRoutes = require('./project.routes');
 const hrRoutes = require('./hr.routes');
 const assignmentRoutes = require('./assignment.routes');
 const settingRoutes = require('./setting.routes');
+const documentRoutes = require('./document.routes');
+const leaveRoutes = require('./leave.routes');
+const reportRoutes = require('./report.routes');
+const communicationRoutes = require('./communication.routes');
 // const certificateRoutes = require('./certificate.routes'); // Not implemented yet
 // const reportRoutes = require('./report.routes'); // Not implemented yet
 
@@ -75,12 +79,12 @@ const centralRouteRegistry = [
     module: 'Trainer Management',
     routes: trainerRoutes,
   },
-  // {
-  //   path: '/batches',
-  //   label: 'batches',
-  //   module: 'Batch Management',
-  //   routes: batchRoutes,
-  // },
+  {
+    path: '/batches',
+    label: 'batches',
+    module: 'Batch Management',
+    routes: batchRoutes,
+  },
   {
     path: '/courses',
     label: 'courses',
@@ -123,19 +127,37 @@ const centralRouteRegistry = [
     module: 'System Settings',
     routes: settingRoutes,
   },
+  {
+    path: '/documents',
+    label: 'documents',
+    module: 'Document Verification',
+    routes: documentRoutes,
+  },
+  {
+    path: '/leaves',
+    label: 'leaves',
+    module: 'Leave Requests',
+    routes: leaveRoutes,
+  },
   // {
   //   path: '/certificates',
   //   label: 'certificates',
   //   module: 'Certificate Management',
   //   routes: certificateRoutes,
   // },
-  // {
-  //   path: '/reports',
-  //   label: 'reports',
-  //   module: 'Reports & Analytics',
-  //   routes: reportRoutes,
-  //   analytics: REPORT_ANALYTICS_ENDPOINTS,
-  // },
+  {
+    path: '/reports',
+    label: 'reports',
+    module: 'Reports & Analytics',
+    routes: reportRoutes,
+    analytics: REPORT_ANALYTICS_ENDPOINTS,
+  },
+  {
+    path: '/communication',
+    label: 'communication',
+    module: 'Communication System',
+    routes: communicationRoutes,
+  },
 ];
 
 // Legacy alias used by documentation and tests
