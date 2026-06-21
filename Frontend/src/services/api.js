@@ -105,14 +105,19 @@ api.interceptors.response.use(
             error.config.url.includes("/auth/reset-password"));
 
         if (isPublicAuth) {
+<<<<<<< HEAD
           console.error(
             "❌ [401] Authentication Failed:",
             data?.message || "Unauthorized"
           );
 
+=======
+          const isLogin = error.config.url.includes("/auth/login");
+          console.error(`❌ [401] Authentication Failed (${isLogin ? "Login" : "Auth"}):`, data?.message || "Unauthorized");
+>>>>>>> 076cfa1 (error login)
           return Promise.reject({
-            message: data?.message || "Invalid credentials",
-            type: "AUTH_ERROR",
+            message: data?.message || (isLogin ? "Invalid email or password" : "Invalid credentials"),
+            type: isLogin ? "LOGIN_ERROR" : "AUTH_ERROR",
             data: data,
           });
         }
