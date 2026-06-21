@@ -210,6 +210,106 @@ class HRRepository {
       take: 100 // Limit retrieval size to prevent lag
     });
   }
+
+  // 9. Fetch detailed enrollment by ID (for request management)
+  async findEnrollmentById(id) {
+    return prisma.enrollment.findUnique({
+      where: { id },
+      include: {
+        student: {
+          include: {
+            user: true
+          }
+        },
+        course: true,
+        batch: {
+          include: {
+            trainer: true
+          }
+        },
+        trainer: true
+      }
+    });
+  }
+
+  // 10. Fetch documents uploaded by student user
+  async findUserDocuments(userId) {
+    return prisma.document.findMany({
+      where: { userId },
+      include: {
+        history: true
+      },
+      orderBy: { uploadedAt: 'desc' }
+    });
+  }
+
+  // 11. Fetch a specific document
+  async findDocumentById(id) {
+    return prisma.document.findUnique({
+      where: { id }
+    });
+  }
+
+  // 12. Update a document status (verify/reject)
+  async updateDocumentStatus(id, updateData) {
+    return prisma.document.update({
+      where: { id },
+      data: updateData
+    });
+  }
+
+  // 13. Add document verification history entry
+  async createVerificationHistory(historyData) {
+    return prisma.verificationHistory.create({
+      data: historyData
+    });
+  }
+
+  // 14. Get batch enrollment count & max capacity
+  async getBatchCapacity(batchId) {
+    const batch = await prisma.batch.findUnique({
+      where: { id: batchId },
+      select: {
+        maxStudents: true,
+        batchCode: true,
+        trainer: {
+          select: {
+            fullName: true
+          }
+        }
+      }
+    });
+    if (!batch) return null;
+    const currentCount = await prisma.enrollment.count({
+      where: { batchId, status: { in: ['Active', 'Active Student', 'Batch Assigned'] } }
+    });
+    return {
+      batchCode: batch.batchCode,
+      maxStudents: batch.maxStudents || 30,
+      currentStudents: currentCount,
+      trainerName: batch.trainer?.fullName || 'Unassigned'
+    };
+  }
+
+  // 15. Fetch stats for document verification dashboard
+  async getDocumentStatsSummary() {
+    const pendingDocs = await prisma.document.count({
+      where: { status: 'PENDING', documentType: { in: ['RESUME', 'IDENTITY_CARD', 'QUALIFICATION_CERTIFICATE'] } }
+    });
+    const awaitingUploads = await prisma.enrollment.count({
+      where: { status: 'Documents Pending' }
+    });
+    const recentRequests = await prisma.auditLog.findMany({
+      where: { action: 'DOCUMENT_REQUEST' },
+      orderBy: { createdAt: 'desc' },
+      take: 5
+    });
+    return {
+      pendingDocuments: pendingDocs,
+      studentsAwaitingUploads: awaitingUploads,
+      recentRequests
+    };
+  }
 }
 
 module.exports = new HRRepository();
