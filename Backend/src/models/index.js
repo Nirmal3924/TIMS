@@ -27,6 +27,8 @@ const User = sequelize.define('User', {
   approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
   rejectionReason: { type: DataTypes.STRING, field: 'rejection_reason' },
   lastLogin: { type: DataTypes.DATE, field: 'last_login' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'users' });
 
 const Student = sequelize.define('Student', {
@@ -48,6 +50,8 @@ const Student = sequelize.define('Student', {
   pincode: { type: DataTypes.STRING },
   emergencyContact: { type: DataTypes.STRING, field: 'emergency_contact' },
   userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'students' });
 
 const Trainer = sequelize.define('Trainer', {
@@ -64,6 +68,8 @@ const Trainer = sequelize.define('Trainer', {
   status: { type: DataTypes.STRING, defaultValue: 'Active' },
   joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
   userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'trainers' });
 
 const HrProfile = sequelize.define('HrProfile', {
@@ -76,6 +82,8 @@ const HrProfile = sequelize.define('HrProfile', {
   status: { type: DataTypes.STRING, defaultValue: 'Active' },
   joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
   userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'hr_profiles' });
 
 const Course = sequelize.define('Course', {
@@ -96,6 +104,8 @@ const Course = sequelize.define('Course', {
   learningOutcomes: { type: DataTypes.TEXT, field: 'learning_outcomes' },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_active' },
   status: { type: DataTypes.STRING, defaultValue: 'Active' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'courses' });
 
 const Batch = sequelize.define('Batch', {
@@ -113,6 +123,8 @@ const Batch = sequelize.define('Batch', {
   timing: { type: DataTypes.STRING },
   daysOfWeek: { type: DataTypes.STRING, allowNull: false, field: 'days_of_week' },
   roomNumber: { type: DataTypes.STRING, field: 'room_number' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'batches' });
 
 const Attendance = sequelize.define('Attendance', {
@@ -139,6 +151,8 @@ const FeeStructure = sequelize.define('FeeStructure', {
   registrationFee: { type: DataTypes.FLOAT, allowNull: false, field: 'registration_fee' },
   installmentAllowed: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'installment_allowed' },
   numberOfInstallments: { type: DataTypes.INTEGER, defaultValue: 3, field: 'number_of_installments' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'fee_structures' });
 
 const StudentFee = sequelize.define('StudentFee', {
@@ -153,6 +167,8 @@ const StudentFee = sequelize.define('StudentFee', {
   paidAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'paid_amount' },
   pendingAmount: { type: DataTypes.FLOAT, allowNull: false, field: 'pending_amount' },
   status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'student_fees' });
 
 const Payment = sequelize.define('Payment', {
@@ -167,6 +183,8 @@ const Payment = sequelize.define('Payment', {
   paymentDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'payment_date' },
   collectedBy: { type: DataTypes.UUID, allowNull: false, field: 'collected_by' },
   status: { type: DataTypes.STRING, defaultValue: 'SUCCESS' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'payments' });
 
 const RefundRequest = sequelize.define('RefundRequest', {
@@ -178,6 +196,8 @@ const RefundRequest = sequelize.define('RefundRequest', {
   status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
   approvedBy: { type: DataTypes.UUID, field: 'approved_by' },
   approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'refund_requests' });
 
 const Project = sequelize.define('Project', {
@@ -195,6 +215,8 @@ const Project = sequelize.define('Project', {
   feedback: { type: DataTypes.TEXT },
   evaluatedBy: { type: DataTypes.STRING, field: 'evaluated_by' },
   evaluatedAt: { type: DataTypes.DATE, field: 'evaluated_at' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'projects' });
 
 const Evaluation = sequelize.define('Evaluation', {
@@ -206,6 +228,8 @@ const Evaluation = sequelize.define('Evaluation', {
   weightage: { type: DataTypes.FLOAT, defaultValue: 1.0 },
   comments: { type: DataTypes.TEXT },
   evaluatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'evaluated_at' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'evaluations' });
 
 const Certificate = sequelize.define('Certificate', {
@@ -219,6 +243,8 @@ const Certificate = sequelize.define('Certificate', {
   status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
   pdfUrl: { type: DataTypes.STRING, field: 'pdf_url' },
   remarks: { type: DataTypes.STRING },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'certificates' });
 
 const Notification = sequelize.define('Notification', {
@@ -230,6 +256,8 @@ const Notification = sequelize.define('Notification', {
   isRead: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_read' },
   link: { type: DataTypes.STRING },
   metadata: { type: DataTypes.TEXT },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'notifications' });
 
 const LeaveRequest = sequelize.define('LeaveRequest', {
@@ -249,6 +277,8 @@ const LeaveRequest = sequelize.define('LeaveRequest', {
   remarks: { type: DataTypes.TEXT },
   approvedBy: { type: DataTypes.UUID, field: 'approved_by' },
   approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'leave_requests' });
 
 const Setting = sequelize.define('Setting', {
@@ -258,6 +288,8 @@ const Setting = sequelize.define('Setting', {
   description: { type: DataTypes.STRING },
   category: { type: DataTypes.STRING },
   isPublic: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_public' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'settings' });
 
 const AuditLog = sequelize.define('AuditLog', {
@@ -269,6 +301,8 @@ const AuditLog = sequelize.define('AuditLog', {
   changes: { type: DataTypes.TEXT },
   ipAddress: { type: DataTypes.STRING, field: 'ip_address' },
   userAgent: { type: DataTypes.STRING, field: 'user_agent' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'audit_logs' });
 
 const Enrollment = sequelize.define('Enrollment', {
@@ -302,6 +336,8 @@ const Assignment = sequelize.define('Assignment', {
   maxMarks: { type: DataTypes.FLOAT, defaultValue: 100, field: 'max_marks' },
   dueDate: { type: DataTypes.DATE, allowNull: false, field: 'due_date' },
   status: { type: DataTypes.STRING, defaultValue: 'Active' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'assignments' });
 
 const Submission = sequelize.define('Submission', {
@@ -337,6 +373,8 @@ const Feedback = sequelize.define('Feedback', {
   isRead: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_read' },
   response: { type: DataTypes.TEXT },
   respondedAt: { type: DataTypes.DATE, field: 'responded_at' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'feedbacks' });
 
 const Document = sequelize.define('Document', {
@@ -354,6 +392,8 @@ const Document = sequelize.define('Document', {
   verifiedAt: { type: DataTypes.DATE, field: 'verified_at' },
   uploadedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'uploaded_at' },
   deletedAt: { type: DataTypes.DATE, field: 'deleted_at' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'documents', paranoid: true });
 
 const VerificationHistory = sequelize.define('VerificationHistory', {
@@ -365,6 +405,8 @@ const VerificationHistory = sequelize.define('VerificationHistory', {
   remarks: { type: DataTypes.TEXT },
   performedBy: { type: DataTypes.UUID, allowNull: false, field: 'performed_by' },
   performedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'performed_at' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'verification_history' });
 
 // Associations
@@ -468,6 +510,8 @@ const Conversation = sequelize.define('Conversation', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   participants: { type: DataTypes.ARRAY(DataTypes.STRING), allowNull: false },
   lastMessage: { type: DataTypes.TEXT, field: 'last_message' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'conversations' });
 
 const Message = sequelize.define('Message', {
@@ -485,6 +529,8 @@ const Message = sequelize.define('Message', {
   readAt: { type: DataTypes.DATE, field: 'read_at' },
   status: { type: DataTypes.STRING, defaultValue: 'SENT' },
   attachmentUrl: { type: DataTypes.STRING, field: 'attachment_url' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'messages' });
 
 User.hasMany(Message, { foreignKey: 'senderId', as: 'sentMessages' });

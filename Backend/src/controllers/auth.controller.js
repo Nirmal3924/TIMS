@@ -33,10 +33,12 @@ exports.login = async (req, res) => {
       token: result.tokens?.accessToken,
     });
   } catch (error) {
-    res.status(401).json({
+    const isAuthError = ['Invalid credentials', 'Account is disabled', 'Your account is awaiting admin approval.'].some(msg => error.message?.includes(msg)) || error.message?.includes('rejected');
+    
+    res.status(isAuthError ? 401 : 500).json({
       success: false,
       message: error.message || 'Login failed',
-      type: 'LOGIN_ERROR',
+      type: isAuthError ? 'LOGIN_ERROR' : 'INTERNAL_SERVER_ERROR',
     });
   }
 };
