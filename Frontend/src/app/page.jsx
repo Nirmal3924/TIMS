@@ -16,7 +16,7 @@ export default function HomePage() {
     <main className="min-h-screen bg-white">
       <HeroSection />
       <TrustedLogos />
-      <TrustedStats />
+      {/* <TrustedStats /> */}
       <BentoGrid />
       <PopularPaths />
       <StudentProjects />
