@@ -343,6 +343,7 @@ const Sidebar = () => {
   const pathname = usePathname();
   const role = useAuthStore((state) => state.role);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const isInitialized = useAuthStore((state) => state.isInitialized);
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
 
@@ -407,6 +408,26 @@ const Sidebar = () => {
   const isRouteActive = (href) => {
     return pathname === href || pathname.startsWith(href + "/");
   };
+
+  // Render a loading skeleton during hydration to prevent flashing or sudden layout shift
+  if (!isInitialized) {
+    return (
+      <aside className="fixed top-0 left-0 h-full bg-white z-40 border-r border-gray-100 shadow-sm w-0 md:w-20 lg:w-64 animate-pulse">
+        <div className="flex flex-col h-full justify-between p-5">
+          <div className="space-y-4">
+            <div className="h-10 w-10 bg-gray-50 rounded-xl"></div>
+            <div className="h-4 w-32 bg-gray-50 rounded mt-4"></div>
+            <div className="space-y-3 pt-8">
+              {[...Array(6)].map((_, i) => (
+                <div key={i} className="h-9 bg-gray-50 rounded-xl w-full"></div>
+              ))}
+            </div>
+          </div>
+          <div className="h-12 bg-gray-55 rounded-2xl w-full"></div>
+        </div>
+      </aside>
+    );
+  }
 
   // Don't render sidebar if not authenticated
   if (!isAuthenticated) {

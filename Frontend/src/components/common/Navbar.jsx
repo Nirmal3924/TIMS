@@ -20,7 +20,7 @@ import Button from "./Button";
 
 const Navbar = () => {
   const pathname = usePathname();
-  const { user, role, isAuthenticated, logout } = useAuthStore();
+  const { user, role, isAuthenticated, logout, isInitialized } = useAuthStore();
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -97,7 +97,7 @@ const Navbar = () => {
           {isAuthenticated && (
             <button
               onClick={toggleDarkMode}
-              className="p-2.5 hover:bg-gray-50 rounded-xl transition text-gray-600 hover:text-gray-900"
+              className="p-2.5 hover:bg-gray-50 rounded-xl transition text-gray-650 hover:text-gray-900"
               aria-label="Toggle dark mode"
             >
               {isDarkMode ? <Sun size={20} className="text-yellow-500" /> : <Moon size={20} />}
@@ -115,7 +115,15 @@ const Navbar = () => {
           )}
 
           {/* Profile Dropdown Section */}
-          {isAuthenticated && user ? (
+          {!isInitialized ? (
+            <div className="flex items-center gap-3 p-1.5 rounded-xl">
+              <div className="w-9 h-9 rounded-full bg-gray-50 animate-pulse border border-gray-100" />
+              <div className="hidden sm:flex flex-col gap-1 text-left">
+                <div className="w-20 h-3 bg-gray-50 rounded animate-pulse" />
+                <div className="w-12 h-2 bg-gray-50 rounded animate-pulse" />
+              </div>
+            </div>
+          ) : isAuthenticated && user ? (
             <div 
               className="relative"
               onMouseEnter={() => setIsProfileDropdownOpen(true)}

@@ -30,6 +30,13 @@ api.interceptors.request.use(
       typeof window !== "undefined" ? localStorage.getItem("token") : null;
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+      if (process.env.NODE_ENV === "development") {
+        console.log(`🔑 [API Interceptor] Injected Authorization token for ${config.url}`);
+      }
+    } else {
+      if (process.env.NODE_ENV === "development") {
+        console.log(`⚠️ [API Interceptor] No Authorization token found in localStorage for ${config.url}`);
+      }
     }
 
     // Add request timestamp for debugging
@@ -105,16 +112,8 @@ api.interceptors.response.use(
             error.config.url.includes("/auth/reset-password"));
 
         if (isPublicAuth) {
-<<<<<<< HEAD
-          console.error(
-            "❌ [401] Authentication Failed:",
-            data?.message || "Unauthorized"
-          );
-
-=======
           const isLogin = error.config.url.includes("/auth/login");
           console.error(`❌ [401] Authentication Failed (${isLogin ? "Login" : "Auth"}):`, data?.message || "Unauthorized");
->>>>>>> 076cfa1 (error login)
           return Promise.reject({
             message: data?.message || (isLogin ? "Invalid email or password" : "Invalid credentials"),
             type: isLogin ? "LOGIN_ERROR" : "AUTH_ERROR",
@@ -123,9 +122,10 @@ api.interceptors.response.use(
         }
 
         // Unauthorized - Token expired or invalid
-        console.error("❌ [401] Unauthorized:", "Session expired");
+        console.error("❌ [401] Unauthorized / Session expired. URL:", error.config?.url);
 
         if (typeof window !== "undefined") {
+          console.warn("⚠️ Clearing auth storage and redirecting to login page");
           localStorage.removeItem("token");
           localStorage.removeItem("user");
 
