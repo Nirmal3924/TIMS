@@ -783,6 +783,142 @@ class StudentController {
       next(error);
     }
   }
+
+  // POST /api/v1/students/purchase - Purchase a course and enroll
+  async purchaseCourse(req, res, next) {
+    try {
+      const { courseId } = req.body;
+      if (!courseId) {
+        throw new AppError('Course ID is required', 400);
+      }
+
+      const prisma = getPrisma();
+      
+      // 1. Verify course exists
+      const course = await prisma.course.findUnique({
+        where: { id: courseId },
+        include: { batches: true }
+      });
+      if (!course) {
+        throw new AppError('Course not found', 404);
+      }
+
+      // 2. Find student profile for the user
+      let student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+      
+      // If student profile not found, create one immediately (as safety fallback)
+      if (!student) {
+        const studentCount = await prisma.student.count();
+        const studentId = `STU${String(studentCount + 1).padStart(3, '0')}`;
+        student = await prisma.student.create({
+          data: {
+            studentId,
+            fullName: req.user.name || '',
+            email: req.user.email,
+            phone: req.user.phone || '',
+            userId: req.user.id,
+            course: course.name, // Link to first purchased course
+            batch: course.batches[0]?.batchCode || '',
+          }
+        });
+      }
+
+      // 3. Verify user is not already enrolled
+      const existingEnrollment = await prisma.enrollment.findFirst({
+        where: {
+          studentId: student.id,
+          courseId: courseId
+        }
+      });
+      if (existingEnrollment) {
+        throw new AppError('You are already enrolled in this course', 400);
+      }
+
+      // 4. Create Enrollment Record
+      const batch = course.batches[0];
+      const enrollment = await prisma.enrollment.create({
+        data: {
+          studentId: student.id,
+          courseId: courseId,
+          batchId: batch?.id || null,
+          status: 'Active',
+          progress: 0.0,
+        }
+      });
+
+      // 5. Create Fee/Invoice Record
+      const feeAmount = course.fees || course.price || 0;
+      
+      await prisma.studentFee.create({
+        data: {
+          studentId: student.id,
+          courseId: courseId,
+          batchId: batch?.id || null,
+          totalFee: feeAmount,
+          finalFee: feeAmount,
+          paidAmount: feeAmount,
+          pendingAmount: 0.0,
+          status: 'PAID',
+        }
+      });
+
+      // Update Student's primary course/batch if they are currently null or empty
+      if (!student.course || !student.batch) {
+        await prisma.student.update({
+          where: { id: student.id },
+          data: {
+            course: course.name,
+            batch: batch?.batchCode || '',
+          }
+        });
+      }
+
+      res.status(201).json({
+        success: true,
+        message: 'Course purchased and enrolled successfully',
+        data: {
+          enrollment,
+          studentId: student.id,
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // GET /api/v1/students/my-enrollments - Get logged in student's enrollments
+  async getMyEnrollments(req, res, next) {
+    try {
+      const prisma = getPrisma();
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!student) {
+        return res.status(200).json({
+          success: true,
+          data: []
+        });
+      }
+
+      const enrollments = await prisma.enrollment.findMany({
+        where: { studentId: student.id },
+        include: {
+          course: true,
+          batch: true
+        }
+      });
+
+      res.status(200).json({
+        success: true,
+        data: enrollments
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new StudentController();

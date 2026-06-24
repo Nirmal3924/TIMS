@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   BookOpen,
   Calendar,
@@ -25,13 +26,16 @@ import {
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import studentService from "@/services/student.service";
+import api from "@/services/api";
 
 export default function StudentDashboard() {
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const user = useAuthStore((state) => state.user);
 
   // Dynamic state hooks
   const [studentProfile, setStudentProfile] = useState(null);
+  const [enrollmentsList, setEnrollmentsList] = useState([]);
   const [attendanceStats, setAttendanceStats] = useState({ present: 48, absent: 4, percentage: 92.4, total: 52 });
   const [feeStats, setFeeStats] = useState({ total: 35000, paid: 30000, pending: 5000 });
   const [projectsList, setProjectsList] = useState([]);
@@ -45,12 +49,23 @@ export default function StudentDashboard() {
       if (!user?.email) return;
       try {
         setLoading(true);
+        
         // 1. Fetch student profile from database
         const profileRes = await studentService.getStudentByEmail(user.email);
         const student = profileRes?.data || profileRes;
         
         if (student && student.id) {
           setStudentProfile(student);
+
+          // 1.5 Fetch student enrollments
+          try {
+            const enrollRes = await api.get("/students/my-enrollments");
+            const enrollments = enrollRes.data?.data || [];
+            setEnrollmentsList(enrollments);
+          } catch (e) {
+            console.warn("Failed to load enrollments, fallback to empty list.");
+            setEnrollmentsList([]);
+          }
 
           // 2. Fetch attendance stats
           try {
@@ -117,6 +132,16 @@ export default function StudentDashboard() {
 
   if (!mounted) return null;
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-650"></div>
+      </div>
+    );
+  }
+
+
+
   // Fallback mocks if no projects fetched
   const displayProjects = projectsList.length > 0 ? projectsList.slice(0, 3) : [
     { title: "Redux Toolkit Todo", status: "PENDING", course: "React Framework Course" },
@@ -125,7 +150,7 @@ export default function StudentDashboard() {
   ];
 
   return (
-    <div className="space-y-8 pb-12 bg-gray-50/50 min-h-screen text-gray-800 antialiased text-left">
+    <div className="space-y-8 pb-12 relative text-gray-800 antialiased text-left">
       
       {/* Welcome Header Section */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-pink-100/60 via-yellow-100/40 to-indigo-100/50 p-6 md:p-8 border border-white/60 shadow-sm backdrop-blur-md">

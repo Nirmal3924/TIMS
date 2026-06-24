@@ -18,7 +18,7 @@ import {
 import useAuthStore from "@/store/authStore";
 import Button from "./Button";
 
-const Navbar = () => {
+const Navbar = ({ hideToggle = false }) => {
   const pathname = usePathname();
   const { user, role, isAuthenticated, logout, isInitialized } = useAuthStore();
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
@@ -72,12 +72,14 @@ const Navbar = () => {
         {/* Left section: Hamburger & Search Bar */}
         <div className="flex items-center gap-4 flex-1">
           {/* Hamburger Icon */}
-          <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200"
-          >
-            <Menu size={20} className="text-gray-800" />
-          </button>
+          {!hideToggle && (
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200"
+            >
+              <Menu size={20} className="text-gray-800" />
+            </button>
+          )}
 
           {/* Search Bar (Centered context style) */}
           <div className="hidden md:flex items-center bg-gray-50 border border-gray-100 rounded-xl px-3.5 py-2 w-full max-w-md focus-within:ring-2 focus-within:ring-pink-500/20 focus-within:border-pink-500/30 transition">

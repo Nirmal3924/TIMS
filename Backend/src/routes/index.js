@@ -29,6 +29,7 @@ const reportRoutes = require('./report.routes');
 const communicationRoutes = require('./communication.routes');
 // const certificateRoutes = require('./certificate.routes'); // Not implemented yet
 // const reportRoutes = require('./report.routes'); // Not implemented yet
+const paymentRoutes = require('./payment.routes');
 
 // ============================================
 // CENTRAL ROUTER CONFIGURATION
@@ -157,6 +158,12 @@ const centralRouteRegistry = [
     label: 'communication',
     module: 'Communication System',
     routes: communicationRoutes,
+  },
+  {
+    path: '/payments',
+    label: 'payments',
+    module: 'Razorpay Payments',
+    routes: paymentRoutes,
   },
 ];
 

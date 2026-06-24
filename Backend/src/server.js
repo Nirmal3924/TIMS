@@ -60,4 +60,5 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 startServer();
 
+// Trigger reload after database schema migration
 module.exports = server;

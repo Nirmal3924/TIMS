@@ -302,56 +302,59 @@ function FeeRow({
 }
 
 export default function FeesPage() {
-  const {
-    fees,
-    stats,
-    pagination,
-    filters,
-    selectedFee,
-    selectedFees,
-    isSelectAll,
-    isLoading,
-    error,
-    submitError,
-    isAddModalOpen,
-    isEditModalOpen,
-    isViewModalOpen,
-    isDeleteModalOpen,
-    isPaymentModalOpen,
-    paymentDraft,
-    fetchFees,
-    fetchStats,
-    recordPayment,
-    createFee,
-    deleteFee,
-    updateFee,
-    setFees,
-    setFilters,
-    setSelectedFee,
-    setViewingFee,
-    toggleFeeSelection,
-    selectAllFees,
-    clearSelectedFees,
-    openAddModal,
-    closeAddModal,
-    openEditModal,
-    closeEditModal,
-    openViewModal,
-    closeViewModal,
-    openDeleteModal,
-    closeDeleteModal,
-    openPaymentModal,
-    closePaymentModal,
-    setPaymentDraft,
-    resetPaymentDraft,
-    recordPaymentInStore,
-    applyPaymentToSelection,
-    removeFeeFromStore,
-    setLoading,
-    setSubmitting,
-    setDeleting,
-    clearError,
-  } = useFeeStore();
+  const store = useFeeStore();
+  
+  // Safe mapping of store properties and actions to prevent undefined errors during build
+  const fees = store.studentFees && store.studentFees.length > 0 ? store.studentFees : demoFees;
+  const stats = store.stats || {};
+  const pagination = store.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 };
+  const filters = store.filters || { search: "", status: "All" };
+  const selectedFee = store.selectedFee || null;
+  const selectedFees = store.selectedFees || [];
+  const isSelectAll = store.isSelectAll || false;
+  const isLoading = store.isLoading || false;
+  const error = store.error || null;
+  const submitError = store.submitError || null;
+  const isAddModalOpen = store.isAddModalOpen || false;
+  const isEditModalOpen = store.isEditModalOpen || false;
+  const isViewModalOpen = store.isViewModalOpen || false;
+  const isDeleteModalOpen = store.isDeleteModalOpen || false;
+  const isPaymentModalOpen = store.isPaymentModalOpen || false;
+  const paymentDraft = store.paymentDraft || {};
+  
+  const fetchFees = store.fetchStudentFees || (() => {});
+  const fetchStats = store.fetchStats || (() => {});
+  const recordPayment = store.recordPayment || (() => {});
+  
+  const createFee = store.createStudentFee || (() => {});
+  const deleteFee = store.deleteFee || (() => {});
+  const updateFee = store.updateFee || (() => {});
+  const setFees = store.setFees || (() => {});
+  const setFilters = store.setFilters || (() => {});
+  const setSelectedFee = store.setSelectedFee || (() => {});
+  const setViewingFee = store.setViewingFee || (() => {});
+  const toggleFeeSelection = store.toggleFeeSelection || (() => {});
+  const selectAllFees = store.selectAllFees || (() => {});
+  const clearSelectedFees = store.clearSelectedFees || (() => {});
+  const openAddModal = store.openAddModal || (() => {});
+  const closeAddModal = store.closeAddModal || (() => {});
+  const openEditModal = store.openEditModal || (() => {});
+  const closeEditModal = store.closeEditModal || (() => {});
+  const openViewModal = store.openViewModal || (() => {});
+  const closeViewModal = store.closeViewModal || (() => {});
+  const openDeleteModal = store.openDeleteModal || (() => {});
+  const closeDeleteModal = store.closeDeleteModal || (() => {});
+  const openPaymentModal = store.openPaymentModal || (() => {});
+  const closePaymentModal = store.closePaymentModal || (() => {});
+  const setPaymentDraft = store.setPaymentDraft || (() => {});
+  const resetPaymentDraft = store.resetPaymentDraft || (() => {});
+  const recordPaymentInStore = store.recordPaymentInStore || (() => {});
+  const applyPaymentToSelection = store.applyPaymentToSelection || (() => {});
+  const removeFeeFromStore = store.removeFeeFromStore || (() => {});
+  const setLoading = store.setLoading || (() => {});
+  const setSubmitting = store.setSubmitting || (() => {});
+  const setDeleting = store.setDeleting || (() => {});
+  const clearError = store.clearError || (() => {});
 
   const [activeStatus, setActiveStatus] = useState("All");
   const [queryPreset, setQueryPreset] = useState("feeType");

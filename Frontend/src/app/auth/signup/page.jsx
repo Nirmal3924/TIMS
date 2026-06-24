@@ -47,9 +47,16 @@ const Signup = () => {
       if (result?.pendingApproval || result?.user?.status === "PENDING") {
         router.replace("/auth/pending-approval");
       } else {
-        const redirectParam = new URLSearchParams(window.location.search).get("redirect");
+        const searchParams = new URLSearchParams(window.location.search);
+        const courseId = searchParams.get("course");
+        const redirectParam = searchParams.get("redirect");
         const userRole = result?.user?.role?.toLowerCase() || "student";
-        router.replace(redirectParam || `/${userRole}`);
+        
+        if (courseId) {
+          router.replace(`/courses/${courseId}`);
+        } else {
+          router.replace(redirectParam || `/${userRole}`);
+        }
       }
     } catch (err) {
       setError(err.message || "An error occurred during signup.");

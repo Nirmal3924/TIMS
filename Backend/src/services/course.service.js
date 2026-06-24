@@ -3,7 +3,7 @@ const AppError = require('../utils/AppError');
 
 class CourseService {
   // Get all courses with pagination and filters
-  async getAllCourses(page, limit, search, status, category, user) {
+  async getAllCourses(page, limit, search, status, category, user, enrolledOnly = false) {
     try {
       const result = await courseRepository.getAllCourses(
         parseInt(page),
@@ -11,7 +11,8 @@ class CourseService {
         search,
         status,
         category,
-        user
+        user,
+        enrolledOnly
       );
       
       const mappedCourses = result.courses.map(course => ({

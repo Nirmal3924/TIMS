@@ -190,23 +190,40 @@ const StudentFee = sequelize.define('StudentFee', {
   status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
   createdAt: { type: DataTypes.DATE, field: 'created_at' },
   updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'student_fees' });
+}, { 
+  tableName: 'student_fees',
+  indexes: [
+    { fields: ['student_id'] },
+    { fields: ['course_id'] }
+  ]
+});
 
 const Payment = sequelize.define('Payment', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  receiptNumber: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'receipt_number' },
+  receiptNumber: { type: DataTypes.STRING, unique: true, allowNull: true, field: 'receipt_number' },
   studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  feeRecordId: { type: DataTypes.UUID, allowNull: false, field: 'fee_record_id' },
+  courseId: { type: DataTypes.UUID, allowNull: true, field: 'course_id' },
+  feeRecordId: { type: DataTypes.UUID, allowNull: true, field: 'fee_record_id' },
   amount: { type: DataTypes.FLOAT, allowNull: false },
   paymentMethod: { type: DataTypes.STRING, allowNull: false, field: 'payment_method' },
   transactionId: { type: DataTypes.STRING, field: 'transaction_id' },
+  razorpayOrderId: { type: DataTypes.STRING, field: 'razorpay_order_id', allowNull: true },
+  razorpayPaymentId: { type: DataTypes.STRING, field: 'razorpay_payment_id', allowNull: true },
   remarks: { type: DataTypes.STRING },
   paymentDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'payment_date' },
-  collectedBy: { type: DataTypes.STRING, allowNull: false, field: 'collected_by' },
-  status: { type: DataTypes.STRING, defaultValue: 'SUCCESS' },
+  collectedBy: { type: DataTypes.STRING, allowNull: true, field: 'collected_by' },
+  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
   createdAt: { type: DataTypes.DATE, field: 'created_at' },
   updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'payments' });
+}, { 
+  tableName: 'payments',
+  indexes: [
+    { fields: ['student_id'] },
+    { fields: ['fee_record_id'] },
+    { fields: ['course_id'] },
+    { fields: ['razorpay_order_id'] }
+  ]
+});
 
 const RefundRequest = sequelize.define('RefundRequest', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -266,7 +283,12 @@ const Certificate = sequelize.define('Certificate', {
   remarks: { type: DataTypes.STRING },
   createdAt: { type: DataTypes.DATE, field: 'created_at' },
   updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'certificates' });
+}, { 
+  tableName: 'certificates',
+  indexes: [
+    { fields: ['student_id'] }
+  ]
+});
 
 const Notification = sequelize.define('Notification', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -279,7 +301,12 @@ const Notification = sequelize.define('Notification', {
   metadata: { type: DataTypes.TEXT },
   createdAt: { type: DataTypes.DATE, field: 'created_at' },
   updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'notifications' });
+}, { 
+  tableName: 'notifications',
+  indexes: [
+    { fields: ['user_id'] }
+  ]
+});
 
 const LeaveRequest = sequelize.define('LeaveRequest', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -466,6 +493,9 @@ StudentFee.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
 
 StudentFee.hasMany(Payment, { foreignKey: 'feeRecordId', as: 'payments', onDelete: 'CASCADE' });
 Payment.belongsTo(StudentFee, { foreignKey: 'feeRecordId', as: 'feeRecord' });
+
+Course.hasMany(Payment, { foreignKey: 'courseId', as: 'payments' });
+Payment.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
 
 Payment.hasMany(RefundRequest, { foreignKey: 'paymentId', as: 'refundRequests', onDelete: 'CASCADE' });
 RefundRequest.belongsTo(Payment, { foreignKey: 'paymentId', as: 'payment' });

@@ -81,6 +81,12 @@ router.get('/email/:email', authorize('ADMIN', 'HR'), studentController.getStude
 // GET /api/v1/students/student-id/:studentId - Get student by student ID
 router.get('/student-id/:studentId', authorize('ADMIN', 'HR', 'TRAINER'), studentController.getStudentByStudentId);
 
+// POST /api/v1/students/purchase - Purchase a course and enroll (defined before /:id wildcard)
+router.post('/purchase', authorize('STUDENT'), studentController.purchaseCourse);
+
+// GET /api/v1/students/my-enrollments - Get logged in student's enrollments (defined before /:id wildcard)
+router.get('/my-enrollments', authorize('STUDENT'), studentController.getMyEnrollments);
+
 // GET /api/v1/students/:id - Get student by ID (detailed)
 router.get('/:id', authorize('ADMIN', 'HR', 'TRAINER', 'STUDENT'), studentController.getStudentById);
 

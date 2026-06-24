@@ -8,9 +8,9 @@ class CourseController {
   async getAllCourses(req, res, next) {
     try {
       const parsedQuery = courseQuerySchema.parse(req.query);
-      const { page, limit, search, status, category } = parsedQuery;
+      const { page, limit, search, status, category, enrolledOnly } = parsedQuery;
       
-      const result = await courseService.getAllCourses(page, limit, search, status, category, req.user);
+      const result = await courseService.getAllCourses(page, limit, search, status, category, req.user, enrolledOnly);
       
       res.status(200).json(result);
     } catch (error) {
@@ -59,27 +59,7 @@ class CourseController {
       const { id } = req.params;
       const result = await courseService.getCourseById(id);
       
-      // Role protection enforcement
-      if (req.user && result?.data) {
-        if (req.user.role === 'TRAINER') {
-          const isAssigned = result.data.batches?.some(batch => batch.trainerId === req.user.trainerProfileId);
-          if (!isAssigned) {
-            throw new AppError('You do not have permission to view this course.', 403);
-          }
-        } else if (req.user.role === 'STUDENT') {
-          const prisma = getPrisma();
-          const enrollment = await prisma.enrollment.findFirst({
-            where: {
-              studentId: req.user.studentProfileId,
-              courseId: id
-            }
-          });
-          if (!enrollment) {
-            throw new AppError('You do not have permission to view this course.', 403);
-          }
-        }
-      }
-
+      // Anyone can view the public course details page, so no role restriction checks here.
       res.status(200).json(result);
     } catch (error) {
       next(error);

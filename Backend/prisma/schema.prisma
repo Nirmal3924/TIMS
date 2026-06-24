@@ -118,9 +118,9 @@ model Student {
   fullName         String   @map("full_name")
   email            String   @unique
   phone            String
-  college          String
-  course           String
-  batch            String
+  college          String?
+  course           String?
+  batch            String?
   status           String   @default("Active")
   joiningDate      DateTime @map("joining_date") @default(now())
   endDate          DateTime? @map("end_date")

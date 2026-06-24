@@ -60,6 +60,24 @@ const register = async (data) => {
     isApproved,
   });
 
+  // Create Student profile immediately if role is STUDENT
+  if (user.role === 'STUDENT') {
+    const { getPrisma } = require('../config/db');
+    const prisma = getPrisma();
+    const studentCount = await prisma.student.count();
+    const studentId = `STU${String(studentCount + 1).padStart(3, '0')}`;
+    
+    await prisma.student.create({
+      data: {
+        studentId,
+        fullName: name || '',
+        email,
+        phone: phone || '',
+        userId: user.id,
+      }
+    });
+  }
+
   // Create HR profile mapping if role is HR
   if (user.role === 'HR') {
     // NOTE: Our Prisma schema doesn't have hrProfile yet, so we'll skip this for now
