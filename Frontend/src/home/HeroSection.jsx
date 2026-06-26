@@ -1,8 +1,18 @@
 'use client';
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 export default function HeroSection() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.prefetch('/auth/login');
+    router.prefetch('/auth/signup');
+    router.prefetch('/courses');
+  }, [router]);
+
   return (
     <section className="relative w-full h-[100vh] min-h-[700px] bg-[#F2F2F2] overflow-hidden flex flex-col items-center justify-center">
       
@@ -21,7 +31,7 @@ export default function HeroSection() {
           <Link href="/auth/login" className="hidden sm:block text-[15px] font-semibold text-gray-700 hover:text-black transition-colors px-2">
             Login
           </Link>
-          <Link href="/auth/signup" className="bg-black text-white px-6 py-3 rounded-full text-[15px] font-semibold hover:bg-gray-800 transition-all hover:scale-105 active:scale-95 shadow-md">
+          <Link href="/auth/register" className="bg-black text-white px-6 py-3 rounded-full text-[15px] font-semibold hover:bg-gray-800 transition-all hover:scale-105 active:scale-95 shadow-md">
             Get Started
           </Link>
         </div>
@@ -110,11 +120,17 @@ export default function HeroSection() {
           transition={{ duration: 0.8, delay: 0.3, ease: "easeOut" }}
           className="flex flex-col sm:flex-row items-center gap-5"
         >
-          <button className="w-full sm:w-auto px-10 py-4 rounded-full text-white bg-black hover:bg-gray-900 text-lg font-semibold transition-all hover:scale-105 active:scale-95 shadow-xl">
+          <button 
+            onClick={() => router.push('/auth/register')}
+            className="w-full sm:w-auto px-10 py-4 rounded-full text-white bg-black hover:bg-gray-900 text-lg font-semibold transition-all hover:scale-105 active:scale-95 shadow-xl"
+          >
             Start Free Trial
           </button>
-          <button className="w-full sm:w-auto px-10 py-4 rounded-full text-black bg-transparent border-2 border-black/20 hover:border-black/100 hover:bg-black/5 text-lg font-semibold transition-all hover:scale-105 active:scale-95">
-            Watch Demo
+          <button 
+            onClick={() => router.push('/courses')}
+            className="w-full sm:w-auto px-10 py-4 rounded-full text-black bg-transparent border-2 border-black/20 hover:border-black/100 hover:bg-black/5 text-lg font-semibold transition-all hover:scale-105 active:scale-95"
+          >
+            Explore Courses
           </button>
         </motion.div>
       </div>

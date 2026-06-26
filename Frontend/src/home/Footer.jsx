@@ -294,7 +294,7 @@ export default function Footer() {
         render.canvas.remove();
       }
     };
-  }, [hasStarted]);
+  }, [hasStarted, Matter]);
 
   return (
     <section ref={sectionRef} className="relative w-full h-[900px] bg-[#EAF0F8] overflow-hidden">

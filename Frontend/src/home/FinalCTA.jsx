@@ -1,10 +1,18 @@
 'use client';
 import { motion } from 'framer-motion';
 import { useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function FinalCTA() {
+  const router = useRouter();
   const canvasRef = useRef(null);
   const mouseRef = useRef({ x: -1000, y: -1000, radius: 120 });
+
+  useEffect(() => {
+    router.prefetch('/courses');
+    router.prefetch('/auth/signup');
+    router.prefetch('/auth/login');
+  }, [router]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -209,15 +217,24 @@ export default function FinalCTA() {
             transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
             className="flex flex-wrap justify-center gap-4"
           >
-            <button className="flex items-center gap-3 px-6 py-3 bg-white rounded-full shadow-[0_5px_15px_rgba(0,0,0,0.05)] hover:shadow-[0_10px_25px_rgba(0,0,0,0.1)] hover:-translate-y-1 transition-all">
+            <button 
+              onClick={() => router.push('/courses')}
+              className="flex items-center gap-3 px-6 py-3 bg-white rounded-full shadow-[0_5px_15px_rgba(0,0,0,0.05)] hover:shadow-[0_10px_25px_rgba(0,0,0,0.1)] hover:-translate-y-1 transition-all"
+            >
               <span className="w-2.5 h-2.5 rounded-full bg-green-500"></span>
               <span className="font-semibold text-gray-800">Explore Programs</span>
             </button>
-            <button className="flex items-center gap-3 px-6 py-3 bg-white rounded-full shadow-[0_5px_15px_rgba(0,0,0,0.05)] hover:shadow-[0_10px_25px_rgba(0,0,0,0.1)] hover:-translate-y-1 transition-all">
+            <button 
+              onClick={() => router.push('mailto:support@tims.com')}
+              className="flex items-center gap-3 px-6 py-3 bg-white rounded-full shadow-[0_5px_15px_rgba(0,0,0,0.05)] hover:shadow-[0_10px_25px_rgba(0,0,0,0.1)] hover:-translate-y-1 transition-all"
+            >
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
               <span className="font-semibold text-gray-800">Contact Trainers</span>
             </button>
-            <button className="flex items-center gap-3 px-6 py-3 bg-white rounded-full shadow-[0_5px_15px_rgba(0,0,0,0.05)] hover:shadow-[0_10px_25px_rgba(0,0,0,0.1)] hover:-translate-y-1 transition-all">
+            <button 
+              onClick={() => router.push('/auth/register')}
+              className="flex items-center gap-3 px-6 py-3 bg-white rounded-full shadow-[0_5px_15px_rgba(0,0,0,0.05)] hover:shadow-[0_10px_25px_rgba(0,0,0,0.1)] hover:-translate-y-1 transition-all"
+            >
               <span className="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
               <span className="font-semibold text-gray-800">Start Learning</span>
             </button>

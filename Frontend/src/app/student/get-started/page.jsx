@@ -26,6 +26,8 @@ export default function GetStartedPage() {
 
   useEffect(() => {
     setMounted(true);
+    router.prefetch('/courses');
+    router.prefetch('/student/profile');
     const fetchCourses = async () => {
       try {
         const response = await api.get("/courses?limit=3&status=Active");
