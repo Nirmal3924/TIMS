@@ -375,6 +375,15 @@ const Sidebar = () => {
     return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
+  // Listen for toggle-sidebar custom event from Navbar
+  useEffect(() => {
+    const handleToggle = () => {
+      setIsOpen((prev) => !prev);
+    };
+    window.addEventListener("toggle-sidebar", handleToggle);
+    return () => window.removeEventListener("toggle-sidebar", handleToggle);
+  }, []);
+
   // Check if screen is mobile size
   useEffect(() => {
     const checkScreenSize = () => {
@@ -401,8 +410,103 @@ const Sidebar = () => {
     }
   };
 
-  // Get navigation items based on role
-  const navItems = (role && navigationConfig[role]) || [];
+  // Get navigation items based on role (Unified list for ADMIN and HR)
+  const navItems = (role === "ADMIN" || role === "HR") 
+    ? [
+        {
+          name: "Dashboard",
+          href: role === "ADMIN" ? "/admin" : "/hr",
+          icon: LayoutDashboard,
+        },
+        {
+          name: "User Approvals",
+          href: role === "ADMIN" ? "/admin" : "/hr",
+          icon: ShieldCheck,
+          badge: true,
+        },
+        {
+          name: "Student Enrollments",
+          href: "/hr/approvals",
+          icon: UserCheck,
+        },
+        {
+          name: "Students",
+          href: role === "ADMIN" ? "/admin/students" : "/hr/students",
+          icon: Users,
+        },
+        {
+          name: "Trainers",
+          href: role === "ADMIN" ? "/admin/trainers" : "/hr/trainers",
+          icon: UserCheck,
+        },
+        {
+          name: "Courses",
+          href: role === "ADMIN" ? "/admin/courses" : "/hr/courses",
+          icon: BookOpen,
+        },
+        {
+          name: "Batches",
+          href: role === "ADMIN" ? "/admin/batches" : "/hr/batches",
+          icon: GraduationCap,
+        },
+        {
+          name: "Attendance",
+          href: role === "ADMIN" ? "/admin/attendance" : "/hr/attendance",
+          icon: Calendar,
+        },
+        {
+          name: "Assignments",
+          href: role === "ADMIN" ? "/admin/assignments" : "/hr/assignments",
+          icon: ClipboardList,
+        },
+        {
+          name: "Projects",
+          href: role === "ADMIN" ? "/admin/projects" : "/hr/projects",
+          icon: Sparkles,
+        },
+        {
+          name: "Document Verification",
+          href: "/hr/documents",
+          icon: ClipboardList,
+        },
+        {
+          name: "Fees Management",
+          href: role === "ADMIN" ? "/admin/fees" : "/hr/fees",
+          icon: IndianRupee,
+        },
+        {
+          name: "Communication",
+          href: role === "ADMIN" ? "/admin/communication" : "/hr/communication",
+          icon: MessageSquare,
+        },
+        {
+          name: "ID Card Management",
+          href: "/hr/id-cards",
+          icon: User,
+        },
+        {
+          name: "Leave Requests",
+          href: role === "ADMIN" ? "/admin/leaves" : "/hr/leaves",
+          icon: Calendar,
+        },
+        {
+          name: "Reports & Analytics",
+          href: role === "ADMIN" ? "/admin/reports" : "/hr/reports",
+          icon: FileBarChart,
+        },
+        {
+          name: "Settings",
+          href: role === "ADMIN" ? "/admin/settings" : "/hr/settings",
+          icon: Settings,
+        },
+        {
+          name: "Logout",
+          href: "#",
+          icon: LogOut,
+          isLogout: true,
+        },
+      ]
+    : ((role && navigationConfig[role]) || []);
 
   // Check if route is active
   const isRouteActive = (href) => {
@@ -436,22 +540,11 @@ const Sidebar = () => {
 
   return (
     <>
-      {/* Mobile Toggle Button */}
-      {isMobile && (
-        <button
-          onClick={toggleSidebar}
-          className="fixed top-4 left-4 z-50 p-2 bg-pink-500 text-white rounded-lg shadow-lg md:hidden"
-          aria-label="Toggle sidebar"
-        >
-          {isOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
-      )}
-
       {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full bg-white text-gray-800 z-40 transition-all duration-300 ease-in-out border-r border-gray-100 shadow-sm
-          ${isOpen ? "w-64" : "w-0 md:w-20"} 
-          ${isMobile && !isOpen ? "-translate-x-full" : "translate-x-0"}
+          \${isOpen ? "w-64" : "w-0 md:w-20"} 
+          \${isMobile && !isOpen ? "-translate-x-full" : "translate-x-0"}
           md:translate-x-0
         `}
       >
@@ -459,7 +552,7 @@ const Sidebar = () => {
           <div>
             {/* Logo/Brand */}
             <div className="p-5 flex items-start gap-2.5">
-              <div className="p-2 bg-pink-50 rounded-xl flex items-center justify-center text-pink-500">
+              <div className="p-2 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-650">
                 <Star size={24} fill="currentColor" />
               </div>
               <div className={`${!isOpen && "md:hidden"} transition-opacity duration-300`}>
@@ -495,7 +588,7 @@ const Sidebar = () => {
                         className={`flex items-center justify-between p-3 rounded-xl transition-all duration-200 group font-semibold text-sm
                           ${
                             isActive
-                              ? "bg-pink-50 text-pink-600 shadow-sm shadow-pink-100"
+                              ? "bg-indigo-50 text-indigo-650 shadow-sm shadow-indigo-100"
                               : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
                           }
                           ${!isOpen && "md:justify-center md:px-0"}
@@ -505,7 +598,7 @@ const Sidebar = () => {
                           <item.icon
                             size={20}
                             className={`flex-shrink-0 transition-transform duration-200 ${
-                              isActive ? "scale-110 text-pink-600" : "text-gray-400 group-hover:scale-110 group-hover:text-gray-600"
+                              isActive ? "scale-110 text-indigo-650" : "text-gray-400 group-hover:scale-110 group-hover:text-gray-600"
                             }`}
                           />
 
@@ -515,7 +608,7 @@ const Sidebar = () => {
                         </div>
 
                         {/* Badge for pending approvals */}
-                        {item.badge && role === "ADMIN" && pendingApprovals > 0 && (
+                        {item.badge && (role === "ADMIN" || role === "HR") && pendingApprovals > 0 && (
                           <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-500 text-white shadow-sm ${!isOpen && "md:hidden"}`}>
                             {pendingApprovals}
                           </span>
@@ -534,9 +627,9 @@ const Sidebar = () => {
             {isOpen ? (
               <a
                 href="#"
-                className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md hover:border-pink-100 transition duration-200"
+                className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md hover:border-indigo-100 transition duration-200"
               >
-                <div className="p-2.5 bg-pink-50 rounded-xl text-pink-500 flex items-center justify-center">
+                <div className="p-2.5 bg-indigo-50 rounded-xl text-indigo-650 flex items-center justify-center">
                   <Headphones size={20} className="stroke-[2.5]" />
                 </div>
                 <div>
@@ -552,7 +645,7 @@ const Sidebar = () => {
               <div className="flex justify-center">
                 <a
                   href="#"
-                  className="p-2.5 bg-pink-50 text-pink-500 rounded-xl hover:bg-pink-100 transition"
+                  className="p-2.5 bg-indigo-50 text-indigo-650 rounded-xl hover:bg-indigo-100 transition"
                   title="Need Help?"
                 >
                   <Headphones size={20} className="stroke-[2.5]" />

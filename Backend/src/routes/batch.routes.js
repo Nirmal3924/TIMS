@@ -151,12 +151,12 @@ router.get('/:id/available-seats', batchController.getAvailableSeatsCount);
 // ============================================
 
 // GET /api/v1/batches/export/csv - Export as CSV
-router.get('/export/csv', authorize('ADMIN'), batchController.exportCSV);
+router.get('/export/csv', authorize('ADMIN', 'HR'), batchController.exportCSV);
 
 // GET /api/v1/batches/export/excel - Export as Excel
-router.get('/export/excel', authorize('ADMIN'), batchController.exportExcel);
+router.get('/export/excel', authorize('ADMIN', 'HR'), batchController.exportExcel);
 
 // GET /api/v1/batches/export/pdf - Export as PDF
-router.get('/export/pdf', authorize('ADMIN'), batchController.exportPDF);
+router.get('/export/pdf', authorize('ADMIN', 'HR'), batchController.exportPDF);
 
 module.exports = router;

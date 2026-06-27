@@ -39,48 +39,18 @@ class TrainerService {
   }
 
   async createTrainer(trainerData) {
-    try {
-      const response = await api.post("/trainers", trainerData);
-      return response.data;
-    } catch (error) {
-      // Mock local success
-      return {
-        success: true,
-        data: {
-          id: Math.random().toString(36).substring(2, 9),
-          trainerId: `TRN${Math.floor(100 + Math.random() * 900)}`,
-          ...trainerData,
-          joiningDate: new Date().toISOString(),
-        },
-      };
-    }
+    const response = await api.post("/trainers", trainerData);
+    return response.data;
   }
 
   async updateTrainer(id, trainerData) {
-    try {
-      const response = await api.put(`/trainers/${id}`, trainerData);
-      return response.data;
-    } catch (error) {
-      return {
-        success: true,
-        data: {
-          id,
-          ...trainerData,
-        },
-      };
-    }
+    const response = await api.put(`/trainers/${id}`, trainerData);
+    return response.data;
   }
 
   async deleteTrainer(id) {
-    try {
-      const response = await api.delete(`/trainers/${id}`);
-      return response.data;
-    } catch (error) {
-      return {
-        success: true,
-        message: "Deleted trainer successfully (simulated)",
-      };
-    }
+    const response = await api.delete(`/trainers/${id}`);
+    return response.data;
   }
 
   // Mock data generator for design preview

@@ -15,7 +15,7 @@ import {
   Clock,
   Sparkles,
 } from "lucide-react";
-import studentService from "@/services/student.service";
+import hrService from "@/services/hr.service";
 
 // High-fidelity fallback dataset matching Student, Enrollment, and Certificate models
 const MOCK_APPROVALS = [
@@ -107,24 +107,23 @@ export default function HRApprovalsPage() {
   const fetchApprovalsData = async () => {
     setLoading(true);
     try {
-      // Fetching all student records
-      const studentRes = await studentService.getAllStudents();
-      // Since student service returns paginated structure, we map it to approvals schema
-      if (studentRes?.success && studentRes.data?.length > 0) {
-        // Build approval statuses dynamically from database records or fallback on template
-        const mapped = studentRes.data.map((std, index) => ({
-          id: `appr-${std.id}`,
-          studentId: std.studentId || `std-00${index}`,
-          fullName: std.fullName,
-          email: std.email,
-          course: std.course || "General Training",
-          batch: std.batch || "Batch-A",
-          progress: std.status === "Completed" ? 100 : 85,
-          grade: "A",
-          enrollmentStatus: std.status,
-          certificateStatus: std.status === "Completed" ? "ISSUED" : "PENDING",
-          certificateNo: std.status === "Completed" ? `CERT-2026-880${index}` : null,
-          issueDate: std.status === "Completed" ? new Date().toISOString() : null,
+      // Fetching all student records from HR service
+      const res = await hrService.getAllEnrollments();
+      if (res?.success && res.data?.length > 0) {
+        // Build approval statuses dynamically from database records
+        const mapped = res.data.map((enr) => ({
+          id: enr.id,
+          studentId: enr.student?.studentId || `std-${enr.id}`,
+          fullName: enr.student?.fullName || "Unknown",
+          email: enr.student?.email || "",
+          course: enr.course?.name || "General Training",
+          batch: enr.batch?.batchCode || "N/A",
+          progress: Number(enr.progress || 0),
+          grade: enr.grade || "N/A",
+          enrollmentStatus: enr.status,
+          certificateStatus: enr.status === "Completed" ? "ISSUED" : "PENDING",
+          certificateNo: enr.status === "Completed" ? `CERT-2026-${enr.id}` : null,
+          issueDate: enr.completedAt || null,
         }));
         setApprovals(mapped);
       } else {
@@ -170,49 +169,45 @@ export default function HRApprovalsPage() {
   }, [approvals, searchQuery, progressFilter, statusFilter]);
 
   // Certificate Issuance Engine
-  const handleIssueCertificate = (id, name) => {
+  const handleIssueCertificate = async (id, name) => {
     const confirmIssue = confirm(`Confirm certificate issuance authorization for ${name}?`);
     if (!confirmIssue) return;
 
-    const certId = `CERT-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    setApprovals((prev) =>
-      prev.map((appr) =>
-        appr.id === id
-          ? {
-              ...appr,
-              certificateStatus: "ISSUED",
-              certificateNo: certId,
-              enrollmentStatus: "Completed",
-              issueDate: new Date().toISOString(),
-            }
-          : appr
-      )
-    );
-
-    setSuccessMessage(`Certificate ${certId} successfully generated and dispatched!`);
-    setTimeout(() => setSuccessMessage(null), 4000);
+    try {
+      const res = await hrService.updateEnrollmentClearance(id, {
+        status: "Completed",
+        remarks: "Clearance approved & certificate issued by HR"
+      });
+      if (res.success) {
+        setSuccessMessage(`Certificate successfully generated and dispatched!`);
+        fetchApprovalsData();
+        setTimeout(() => setSuccessMessage(null), 4000);
+      }
+    } catch (err) {
+      console.error(err);
+      alert(err.message || "Failed to issue certificate");
+    }
   };
 
   // Revert/Hold status
-  const handleHoldCertificate = (id, name) => {
+  const handleHoldCertificate = async (id, name) => {
     const confirmHold = confirm(`Place certificate issuance on hold for ${name}?`);
     if (!confirmHold) return;
 
-    setApprovals((prev) =>
-      prev.map((appr) =>
-        appr.id === id
-          ? {
-              ...appr,
-              certificateStatus: "PENDING",
-              certificateNo: null,
-              issueDate: null,
-            }
-          : appr
-      )
-    );
-
-    setSuccessMessage(`Issuance hold updated on student registry.`);
-    setTimeout(() => setSuccessMessage(null), 4000);
+    try {
+      const res = await hrService.updateEnrollmentClearance(id, {
+        status: "Active",
+        remarks: "Clearance placed on hold by HR"
+      });
+      if (res.success) {
+        setSuccessMessage(`Issuance hold updated on student registry.`);
+        fetchApprovalsData();
+        setTimeout(() => setSuccessMessage(null), 4000);
+      }
+    } catch (err) {
+      console.error(err);
+      alert(err.message || "Failed to place hold");
+    }
   };
 
   // Metric computations

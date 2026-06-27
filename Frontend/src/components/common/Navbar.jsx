@@ -15,8 +15,9 @@ import {
   Sun,
   Moon,
 } from "lucide-react";
+import GlobalSearch from "@/components/dashboard/GlobalSearch";
+import NotificationCenter from "@/components/dashboard/NotificationCenter";
 import useAuthStore from "@/store/authStore";
-import Button from "./Button";
 
 const Navbar = () => {
   const pathname = usePathname();
@@ -62,6 +63,7 @@ const Navbar = () => {
     if (role === "ADMIN") return "Super Admin";
     if (role === "TRAINER") return "Trainer";
     if (role === "STUDENT") return "Student";
+    if (role === "HR") return "HR Manager";
     return "User";
   };
 
@@ -73,22 +75,15 @@ const Navbar = () => {
         <div className="flex items-center gap-4 flex-1">
           {/* Hamburger Icon */}
           <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            onClick={() => window.dispatchEvent(new CustomEvent("toggle-sidebar"))}
             className="p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200"
+            aria-label="Toggle Navigation Sidebar"
           >
             <Menu size={20} className="text-gray-800" />
           </button>
 
-          {/* Search Bar (Centered context style) */}
-          <div className="hidden md:flex items-center bg-gray-50 border border-gray-100 rounded-xl px-3.5 py-2 w-full max-w-md focus-within:ring-2 focus-within:ring-pink-500/20 focus-within:border-pink-500/30 transition">
-            <Search size={16} className="text-gray-400 mr-2.5" />
-            <input
-              type="text"
-              placeholder="Search students, courses, batches..."
-              className="bg-transparent text-xs font-semibold text-gray-700 placeholder-gray-400 w-full outline-none"
-            />
-            <Search size={16} className="text-gray-400 ml-2.5 cursor-pointer hover:text-gray-600" />
-          </div>
+          {/* Reusable Global Search Bar */}
+          <GlobalSearch />
         </div>
 
         {/* Right section: Notifications & User Profile */}
@@ -104,15 +99,8 @@ const Navbar = () => {
             </button>
           )}
 
-          {/* Notifications Icon with Pink Badge */}
-          {isAuthenticated && (
-            <button className="p-2.5 hover:bg-gray-50 rounded-xl transition relative group">
-              <Bell size={20} className="text-gray-600 group-hover:text-gray-900 transition" />
-              <span className="absolute top-1.5 right-1.5 bg-pink-500 text-white text-[9px] font-black w-4.5 h-4.5 flex items-center justify-center rounded-full px-1 border-2 border-white shadow-sm">
-                12
-              </span>
-            </button>
-          )}
+          {/* Reusable Notification Center Component */}
+          {isAuthenticated && <NotificationCenter />}
 
           {/* Profile Dropdown Section */}
           {!isInitialized ? (

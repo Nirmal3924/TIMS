@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import attendanceService from "@/services/attendance.service";
 import AnalyticsCard from "@/components/dashboard/AnalyticsCard";
+import api from "@/services/api";
 
 export default function AttendancePage() {
   // ============================================
@@ -57,6 +58,7 @@ export default function AttendancePage() {
   useEffect(() => {
     if (selectedBatch) {
       fetchAttendance();
+      fetchStudents();
     }
   }, [selectedDate, selectedBatch]);
 
@@ -67,13 +69,8 @@ export default function AttendancePage() {
   // Fetch all active batches
   const fetchBatches = async () => {
     try {
-      // TODO: Replace with actual batch service call
-      const response = await fetch("/api/v1/batches/active", {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
-      });
-      const data = await response.json();
+      const response = await api.get("/batches/active");
+      const data = response.data;
       setBatches(data.data || []);
       // Auto-select first batch
       if (data.data && data.data.length > 0) {
@@ -121,13 +118,8 @@ export default function AttendancePage() {
     if (!selectedBatch) return;
 
     try {
-      // TODO: Replace with actual API call
-      const response = await fetch(`/api/v1/batches/${selectedBatch.id}`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
-      });
-      const data = await response.json();
+      const response = await api.get(`/batches/${selectedBatch.id}`);
+      const data = response.data;
       setStudents(data.data?.enrollments || []);
     } catch (err) {
       console.error("Failed to fetch students:", err);

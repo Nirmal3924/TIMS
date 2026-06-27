@@ -17,7 +17,7 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import reportService from "@/services/report.service";
+import hrService from "@/services/hr.service";
 
 // High-fidelity fallback database mock dataset matching Feedback schema
 const MOCK_FEEDBACKS = [
@@ -123,11 +123,23 @@ export default function HRFeedbackAuditPage() {
   const fetchLogsAndReviews = async () => {
     setLoading(true);
     try {
-      // Fetching reviews through operational / analytics schemas
-      const response = await reportService.getProjectEvaluationAnalytics();
-      setFeedbacks(MOCK_FEEDBACKS);
-      setAuditLogs(MOCK_AUDIT_LOGS);
+      // Fetch reviews and audit logs from live API
+      const feedbacksRes = await hrService.getAllFeedbacks();
+      const auditRes = await hrService.getAllAuditLogs();
+      
+      if (feedbacksRes?.success && feedbacksRes.data?.length > 0) {
+        setFeedbacks(feedbacksRes.data);
+      } else {
+        setFeedbacks(MOCK_FEEDBACKS);
+      }
+
+      if (auditRes?.success && auditRes.data?.length > 0) {
+        setAuditLogs(auditRes.data);
+      } else {
+        setAuditLogs(MOCK_AUDIT_LOGS);
+      }
     } catch (err) {
+      console.warn("Unable to load reviews/logs from backend, using fallbacks:", err);
       setFeedbacks(MOCK_FEEDBACKS);
       setAuditLogs(MOCK_AUDIT_LOGS);
     } finally {
@@ -176,25 +188,21 @@ export default function HRFeedbackAuditPage() {
   }, [activeTab, feedbacks, auditLogs, searchQuery, ratingFilter, auditActionFilter]);
 
   // Reply handler
-  const handleSendResponse = (e) => {
+  const handleSendResponse = async (e) => {
     e.preventDefault();
     if (!replyText.trim() || !replyTarget) return;
 
-    setFeedbacks((prev) =>
-      prev.map((fb) =>
-        fb.id === replyTarget.id
-          ? {
-              ...fb,
-              response: replyText,
-              isRead: true,
-              respondedAt: new Date().toISOString(),
-            }
-          : fb
-      )
-    );
-
-    setReplyTarget(null);
-    setReplyText("");
+    try {
+      const res = await hrService.replyToFeedback(replyTarget.id, replyText);
+      if (res.success) {
+        setReplyTarget(null);
+        setReplyText("");
+        fetchLogsAndReviews();
+      }
+    } catch (err) {
+      console.error("Failed to post reply:", err);
+      alert(err.message || "Failed to dispatch response");
+    }
   };
 
   // Log Drop handler

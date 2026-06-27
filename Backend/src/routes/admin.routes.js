@@ -5,7 +5,7 @@ const { authenticate, authorize } = require('../middleware/auth.middleware');
 const router = express.Router();
 
 // All admin routes require authentication and ADMIN role
-router.use(authenticate, authorize(['ADMIN']));
+router.use(authenticate, authorize(['ADMIN', 'HR']));
 
 // GET /api/v1/admin/stats - Get user statistics
 router.get('/stats', adminController.getStats);

@@ -5,19 +5,19 @@ import {
   Users,
   UserCheck,
   UserX,
-  UserPlus,
   Clock,
   CheckCircle,
   XCircle,
-  Filter,
-  ArrowUpRight,
-  Search,
-  Bell,
-  Settings,
   ShieldCheck
 } from "lucide-react";
-import Link from "next/link";
+import axios from "axios";
+import { getAuthToken } from "@/services/api";
 import adminService from "@/services/admin.service";
+import DashboardHeader from "@/components/dashboard/DashboardHeader";
+import DashboardStats from "@/components/dashboard/DashboardStats";
+import StatCard from "@/components/dashboard/StatCard";
+import DashboardTable from "@/components/dashboard/DashboardTable";
+import ActivityFeed from "@/components/dashboard/ActivityFeed";
 
 export default function AdminApprovalDashboard() {
   const [mounted, setMounted] = useState(false);
@@ -28,12 +28,15 @@ export default function AdminApprovalDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [rejectModal, setRejectModal] = useState({ open: false, userId: null });
   const [rejectReason, setRejectReason] = useState("");
+  const [activities, setActivities] = useState([]);
+  const [loadingActivity, setLoadingActivity] = useState(true);
 
   // Load data
   useEffect(() => {
     setMounted(true);
     loadStats();
     loadUsers(activeTab);
+    loadOverview();
   }, []);
 
   useEffect(() => {
@@ -50,6 +53,24 @@ export default function AdminApprovalDashboard() {
       }
     } catch (error) {
       console.error("Failed to load stats:", error);
+    }
+  };
+
+  const loadOverview = async () => {
+    setLoadingActivity(true);
+    try {
+      const token = getAuthToken();
+      if (!token) return;
+      const res = await axios.get("http://localhost:5000/api/v1/dashboard/overview", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.data?.success) {
+        setActivities(res.data.data.recentActivity || []);
+      }
+    } catch (err) {
+      console.error("Failed to load activities:", err);
+    } finally {
+      setLoadingActivity(false);
     }
   };
 
@@ -74,6 +95,7 @@ export default function AdminApprovalDashboard() {
       if (activeTab === "pending") {
         setUsers(prev => prev.filter(u => u.id !== userId));
       }
+      loadOverview();
     } catch (error) {
       console.error("Failed to approve user:", error);
       alert("Failed to approve user. Please try again.");
@@ -97,6 +119,7 @@ export default function AdminApprovalDashboard() {
       }
       setRejectModal({ open: false, userId: null });
       setRejectReason("");
+      loadOverview();
     } catch (error) {
       console.error("Failed to reject user:", error);
       alert("Failed to reject user. Please try again.");
@@ -111,238 +134,177 @@ export default function AdminApprovalDashboard() {
   if (!mounted) return null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50 text-gray-800">
-      {/* Header */}
-      <div className="px-6 py-8 bg-white/70 backdrop-blur-md border-b border-indigo-100">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold uppercase tracking-wider mb-3">
-              <ShieldCheck size={14} />
-              Admin Control Panel
-            </div>
-            <h1 className="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-              User Approval Dashboard
-            </h1>
-            <p className="text-sm font-semibold text-gray-600 mt-2">
-              Manage user registrations and approvals efficiently
-            </p>
+    <div className="bg-slate-50/50 text-slate-800">
+      {/* Dynamic Dashboard Header */}
+      <DashboardHeader
+        title="User Approval Dashboard"
+        subtitle="Manage user registrations and approvals efficiently"
+        role="ADMIN"
+        badgeText="Admin Panel Active"
+        actions={
+          <div className="relative flex-1 md:w-72">
+            <input 
+              type="text" 
+              placeholder="Search users by name or email..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-4 pr-4 py-2.5 rounded-2xl border border-slate-250 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition bg-white text-xs font-semibold"
+            />
           </div>
-          
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <div className="relative flex-1 md:w-72">
-              <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input 
-                type="text" 
-                placeholder="Search users by name or email..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-11 pr-4 py-3 rounded-2xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition bg-white shadow-sm"
-              />
-            </div>
-            <button className="p-3 rounded-2xl bg-white border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 transition">
-              <Bell size={20} className="text-gray-600" />
-            </button>
-            <button className="p-3 rounded-2xl bg-white border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 transition">
-              <Settings size={20} className="text-gray-600" />
-            </button>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-6 py-8">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-          {/* Pending */}
-          <div className="bg-white/85 backdrop-blur-md border border-amber-100 rounded-3xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-50 rounded-bl-full group-hover:scale-110 transition-transform duration-300" />
-            <div className="flex justify-between items-start mb-4 relative z-10">
-              <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Pending Approval</span>
-              <div className="p-3 bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl text-amber-600 shadow-sm group-hover:shadow-md transition-shadow">
-                <Clock size={24} />
+      <div className="max-w-7xl mx-auto py-2">
+        {/* Reusable stats grid layout */}
+        <DashboardStats>
+          <StatCard
+            icon={Clock}
+            title="Pending Approval"
+            value={stats.pending}
+            change="+5%"
+            trend="up"
+            color="amber"
+          />
+          <StatCard
+            icon={UserCheck}
+            title="Approved Users"
+            value={stats.approved}
+            change="+12%"
+            trend="up"
+            color="emerald"
+          />
+          <StatCard
+            icon={UserX}
+            title="Rejected Users"
+            value={stats.rejected}
+            change="-2%"
+            trend="down"
+            color="rose"
+          />
+        </DashboardStats>
+
+        {/* Unified grid layout for Main Data and Activity logs */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-8">
+            {/* Tabs */}
+            <div className="bg-white border border-slate-100 rounded-3xl p-2.5 shadow-sm">
+              <div className="flex gap-2">
+                {[
+                  { id: "pending", label: "Pending", icon: Clock, color: "amber" },
+                  { id: "approved", label: "Approved", icon: CheckCircle, color: "emerald" },
+                  { id: "rejected", label: "Rejected", icon: XCircle, color: "rose" }
+                ].map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-extrabold transition-all duration-200 ${
+                        isActive 
+                          ? `bg-indigo-600 text-white shadow-md shadow-indigo-100` 
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      <tab.icon size={16} />
+                      {tab.label}
+                      {tab.id === "pending" && stats.pending > 0 && (
+                        <span className="ml-1 px-2 py-0.5 bg-white/20 rounded-full text-[10px]">{stats.pending}</span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <div className="relative z-10">
-              <h3 className="text-3xl font-black text-gray-900 leading-none">{stats.pending}</h3>
-              <p className="text-xs text-gray-500 font-semibold mt-3">Awaiting admin review</p>
-            </div>
-          </div>
 
-          {/* Approved */}
-          <div className="bg-white/85 backdrop-blur-md border border-emerald-100 rounded-3xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50 rounded-bl-full group-hover:scale-110 transition-transform duration-300" />
-            <div className="flex justify-between items-start mb-4 relative z-10">
-              <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Approved Users</span>
-              <div className="p-3 bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl text-emerald-600 shadow-sm group-hover:shadow-md transition-shadow">
-                <UserCheck size={24} />
-              </div>
-            </div>
-            <div className="relative z-10">
-              <h3 className="text-3xl font-black text-gray-900 leading-none">{stats.approved}</h3>
-              <p className="text-xs text-gray-500 font-semibold mt-3">Active and verified</p>
-            </div>
-          </div>
-
-          {/* Rejected */}
-          <div className="bg-white/85 backdrop-blur-md border border-rose-100 rounded-3xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-rose-50 rounded-bl-full group-hover:scale-110 transition-transform duration-300" />
-            <div className="flex justify-between items-start mb-4 relative z-10">
-              <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Rejected Users</span>
-              <div className="p-3 bg-gradient-to-br from-rose-50 to-pink-50 rounded-2xl text-rose-600 shadow-sm group-hover:shadow-md transition-shadow">
-                <UserX size={24} />
-              </div>
-            </div>
-            <div className="relative z-10">
-              <h3 className="text-3xl font-black text-gray-900 leading-none">{stats.rejected}</h3>
-              <p className="text-xs text-gray-500 font-semibold mt-3">Not approved</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="bg-white/85 backdrop-blur-md border border-gray-100 rounded-3xl p-2 mb-8 shadow-sm">
-          <div className="flex gap-2">
-            {[
-              { id: "pending", label: "Pending", icon: Clock, color: "amber" },
-              { id: "approved", label: "Approved", icon: CheckCircle, color: "emerald" },
-              { id: "rejected", label: "Rejected", icon: XCircle, color: "rose" }
-            ].map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-extrabold transition-all duration-200 ${
-                    isActive 
-                      ? `bg-gradient-to-r from-${tab.color}-500 to-${tab.color}-600 text-white shadow-md` 
-                      : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                  }`}
-                >
-                  <tab.icon size={18} />
-                  {tab.label}
-                  {tab.id === "pending" && stats.pending > 0 && (
-                    <span className="ml-1 px-2 py-0.5 bg-white/20 rounded-full text-xs">{stats.pending}</span>
+            {/* Reusable DashboardTable */}
+            <DashboardTable
+              title={`${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Users`}
+              description={`Currently displaying list of registered ${activeTab} applications`}
+              count={filteredUsers.length}
+              loading={loading}
+              headers={
+                activeTab === "approved"
+                  ? ["User", "Role", "Registered", "Approved By"]
+                  : activeTab === "rejected"
+                    ? ["User", "Role", "Registered", "Reason"]
+                    : ["User", "Role", "Registered", "Actions"]
+              }
+            >
+              {filteredUsers.map((user) => (
+                <tr key={user.id} className="hover:bg-slate-50/50 transition-colors">
+                  <td className="py-3 px-2">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-indigo-650 rounded-2xl flex items-center justify-center text-white font-black shadow-sm">
+                        {(user.name || "U").charAt(0).toUpperCase()}
+                      </div>
+                      <div className="space-y-0.5">
+                        <h4 className="text-xs font-bold text-slate-800">{user.name || "Unnamed User"}</h4>
+                        <p className="text-[10px] text-slate-500 font-semibold">{user.email || "No email provided"}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3 px-2">
+                    <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-full border ${
+                      user.role === "ADMIN" 
+                        ? "bg-purple-50 text-purple-600 border-purple-100" 
+                        : user.role === "TRAINER" 
+                          ? "bg-blue-50 text-blue-600 border-blue-100" 
+                          : user.role === "HR" 
+                            ? "bg-amber-50 text-amber-600 border-amber-100" 
+                            : "bg-emerald-50 text-emerald-600 border-emerald-100"
+                    }`}>
+                      {user.role}
+                    </span>
+                  </td>
+                  <td className="py-3 px-2 text-xs text-slate-500 font-semibold">{user.registeredAt}</td>
+                  {activeTab === "approved" && (
+                    <td className="py-3 px-2 text-xs text-slate-500 font-semibold">{user.approvedBy}</td>
                   )}
-                </button>
-              );
-            })}
+                  {activeTab === "rejected" && (
+                    <td className="py-3 px-2 text-xs text-slate-500 font-semibold">{user.rejectionReason}</td>
+                  )}
+                  {activeTab === "pending" && (
+                    <td className="py-3 px-2 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button 
+                          onClick={() => handleApprove(user.id)}
+                          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-750 text-white font-bold text-[10px] rounded-xl shadow-sm hover:shadow transition-all"
+                        >
+                          Approve
+                        </button>
+                        <button 
+                          onClick={() => handleReject(user.id)}
+                          className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[10px] rounded-xl transition-all"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </DashboardTable>
           </div>
-        </div>
 
-        {/* Users List */}
-        <div className="bg-white/85 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-lg font-extrabold text-gray-900 flex items-center gap-2">
-              {activeTab === "pending" && <Clock size={20} className="text-amber-600" />}
-              {activeTab === "approved" && <CheckCircle size={20} className="text-emerald-600" />}
-              {activeTab === "rejected" && <XCircle size={20} className="text-rose-600" />}
-              {activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Users
-            </h3>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500 font-semibold">{filteredUsers.length} users</span>
-            </div>
+          {/* Right Column: Activity Feed */}
+          <div className="space-y-8 lg:col-span-1">
+            <ActivityFeed activities={activities} loading={loadingActivity} />
           </div>
-
-          {loading ? (
-            <div className="py-12 flex items-center justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
-            </div>
-          ) : filteredUsers.length === 0 ? (
-            <div className="py-12 text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
-                <Users size={32} className="text-gray-400" />
-              </div>
-              <h4 className="text-lg font-bold text-gray-700 mb-2">No users found</h4>
-              <p className="text-gray-500 text-sm">There are no users in this category.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-100">
-                    <th className="text-xs font-bold text-gray-500 uppercase tracking-wider pb-4 text-left">User</th>
-                    <th className="text-xs font-bold text-gray-500 uppercase tracking-wider pb-4 text-left">Role</th>
-                    <th className="text-xs font-bold text-gray-500 uppercase tracking-wider pb-4 text-left">Registered</th>
-                    {activeTab === "approved" && <th className="text-xs font-bold text-gray-500 uppercase tracking-wider pb-4 text-left">Approved By</th>}
-                    {activeTab === "rejected" && <th className="text-xs font-bold text-gray-500 uppercase tracking-wider pb-4 text-left">Reason</th>}
-                    {activeTab === "pending" && <th className="text-xs font-bold text-gray-500 uppercase tracking-wider pb-4 text-right">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {filteredUsers.map((user) => (
-                    <tr key={user.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center text-white font-extrabold shadow-lg">
-                            {(user.name || "U").charAt(0).toUpperCase()}
-                          </div>
-                          <div className="space-y-0.5">
-                            <h4 className="text-sm font-bold text-gray-900">{user.name || "Unnamed User"}</h4>
-                            <p className="text-xs text-gray-600">{user.email || "No email provided"}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-4">
-                        <span className={`px-3 py-1 text-xs font-black uppercase rounded-full border ${
-                          user.role === "ADMIN" 
-                            ? "bg-purple-50 text-purple-600 border-purple-100" 
-                            : user.role === "TRAINER" 
-                              ? "bg-blue-50 text-blue-600 border-blue-100" 
-                              : user.role === "HR" 
-                                ? "bg-amber-50 text-amber-600 border-amber-100" 
-                                : "bg-emerald-50 text-emerald-600 border-emerald-100"
-                        }`}>
-                          {user.role}
-                        </span>
-                      </td>
-                      <td className="py-4 text-sm text-gray-600">{user.registeredAt}</td>
-                      {activeTab === "approved" && (
-                        <td className="py-4 text-sm text-gray-600">{user.approvedBy}</td>
-                      )}
-                      {activeTab === "rejected" && (
-                        <td className="py-4 text-sm text-gray-600">{user.rejectionReason}</td>
-                      )}
-                      {activeTab === "pending" && (
-                        <td className="py-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <button 
-                              onClick={() => handleApprove(user.id)}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-xs rounded-2xl shadow-sm hover:shadow-md transition-all"
-                            >
-                              <CheckCircle size={14} />
-                              Approve
-                            </button>
-                            <button 
-                              onClick={() => handleReject(user.id)}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-bold text-xs rounded-2xl shadow-sm hover:shadow-md transition-all"
-                            >
-                              <XCircle size={14} />
-                              Reject
-                            </button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
       </div>
 
       {/* Reject Modal */}
       {rejectModal.open && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6">
-            <h3 className="text-xl font-extrabold text-gray-900 mb-2">Reject User</h3>
-            <p className="text-sm text-gray-600 mb-6">Please provide a reason for rejecting this user's application.</p>
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 border border-slate-100">
+            <h3 className="text-base font-extrabold text-slate-800 mb-2">Reject User Registration</h3>
+            <p className="text-xs text-slate-500 font-semibold mb-6">Please provide a reason for rejecting this user's application.</p>
             
             <textarea
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="Enter rejection reason..."
-              className="w-full px-4 py-3 rounded-2xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition mb-6 resize-none"
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition mb-6 text-xs resize-none"
               rows={4}
             />
 
@@ -352,14 +314,14 @@ export default function AdminApprovalDashboard() {
                   setRejectModal({ open: false, userId: null });
                   setRejectReason("");
                 }}
-                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm rounded-2xl transition"
+                className="px-4 py-2 bg-slate-50 hover:bg-slate-100 text-slate-600 font-bold text-xs rounded-xl transition"
               >
                 Cancel
               </button>
               <button
                 onClick={confirmReject}
                 disabled={!rejectReason.trim()}
-                className="px-4 py-2 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm rounded-2xl shadow-sm hover:shadow-md transition"
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-750 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-sm hover:shadow transition"
               >
                 Confirm Reject
               </button>

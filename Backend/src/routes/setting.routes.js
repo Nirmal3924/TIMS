@@ -6,7 +6,7 @@ const AppError = require('../utils/AppError');
 
 // Enforce auth + admin roles on all settings operations
 router.use(authenticate);
-router.use(authorize('ADMIN'));
+router.use(authorize('ADMIN', 'HR'));
 
 // GET /api/v1/settings - Get all settings
 router.get('/', async (req, res, next) => {

@@ -27,6 +27,10 @@ const documentRoutes = require('./document.routes');
 const leaveRoutes = require('./leave.routes');
 const reportRoutes = require('./report.routes');
 const communicationRoutes = require('./communication.routes');
+const dashboardRoutes = require('./dashboard.routes');
+const notificationRoutes = require('./notification.routes');
+const searchRoutes = require('./search.routes');
+const auditRoutes = require('./audit.routes');
 // const certificateRoutes = require('./certificate.routes'); // Not implemented yet
 // const reportRoutes = require('./report.routes'); // Not implemented yet
 
@@ -157,6 +161,30 @@ const centralRouteRegistry = [
     label: 'communication',
     module: 'Communication System',
     routes: communicationRoutes,
+  },
+  {
+    path: '/dashboard',
+    label: 'dashboard',
+    module: 'Dashboard Analytics',
+    routes: dashboardRoutes,
+  },
+  {
+    path: '/notifications',
+    label: 'notifications',
+    module: 'In-app Notifications',
+    routes: notificationRoutes,
+  },
+  {
+    path: '/search',
+    label: 'search',
+    module: 'Global Search',
+    routes: searchRoutes,
+  },
+  {
+    path: '/audit-logs',
+    label: 'audit',
+    module: 'Audit logs tracking',
+    routes: auditRoutes,
   },
 ];
 

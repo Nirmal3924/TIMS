@@ -500,6 +500,9 @@ Assignment.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
 Trainer.hasMany(Feedback, { foreignKey: 'trainerId', as: 'feedbacks' });
 Feedback.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
 
+Course.hasMany(Feedback, { foreignKey: 'courseId', as: 'feedbacks' });
+Feedback.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
 Course.hasMany(Batch, { foreignKey: 'courseId', as: 'batches' });
 Batch.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
 
@@ -559,6 +562,41 @@ Message.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
 User.hasMany(Message, { foreignKey: 'receiverId', as: 'receivedMessages' });
 Message.belongsTo(User, { foreignKey: 'receiverId', as: 'receiver' });
 
+// NotificationRecipient Model
+const NotificationRecipient = sequelize.define('NotificationRecipient', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  notificationId: { type: DataTypes.TEXT, allowNull: false, field: 'notification_id' },
+  userId: { type: DataTypes.TEXT, allowNull: false, field: 'user_id' },
+  isRead: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_read' },
+  readAt: { type: DataTypes.DATE, field: 'read_at' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
+}, { tableName: 'notification_recipients' });
+
+// ActivityLog Model
+const ActivityLog = sequelize.define('ActivityLog', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.TEXT, field: 'user_id' },
+  action: { type: DataTypes.STRING, allowNull: false },
+  entityType: { type: DataTypes.STRING, allowNull: false, field: 'entity_type' },
+  entityId: { type: DataTypes.STRING, field: 'entity_id' },
+  details: { type: DataTypes.TEXT },
+  ipAddress: { type: DataTypes.STRING, field: 'ip_address' },
+  userAgent: { type: DataTypes.STRING, field: 'user_agent' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
+}, { tableName: 'activity_logs' });
+
+// Associations for new models
+Notification.hasMany(NotificationRecipient, { foreignKey: 'notificationId', as: 'recipients', onDelete: 'CASCADE' });
+NotificationRecipient.belongsTo(Notification, { foreignKey: 'notificationId', as: 'notification' });
+
+User.hasMany(NotificationRecipient, { foreignKey: 'userId', as: 'notificationsReceived', onDelete: 'CASCADE' });
+NotificationRecipient.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+User.hasMany(ActivityLog, { foreignKey: 'userId', as: 'activities', onDelete: 'CASCADE' });
+ActivityLog.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 module.exports = {
   sequelize,
   User,
@@ -576,8 +614,10 @@ module.exports = {
   Evaluation,
   Certificate,
   Notification,
+  NotificationRecipient,
   Setting,
   AuditLog,
+  ActivityLog,
   Enrollment,
   Assignment,
   Submission,

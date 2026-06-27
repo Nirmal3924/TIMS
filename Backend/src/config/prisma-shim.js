@@ -32,6 +32,12 @@ function translateWhere(prismaWhere) {
           fieldOperators[Op.iLike] = `%${val}`;
         } else if (op === 'mode') {
           // Mode 'insensitive' is handled by iLike
+        } else if (op === 'has') {
+          fieldOperators[Op.contains] = [val];
+        } else if (op === 'hasEvery') {
+          fieldOperators[Op.contains] = val;
+        } else if (op === 'hasSome') {
+          fieldOperators[Op.overlap] = val;
         } else {
           // fallback
           fieldOperators[op] = val;
@@ -75,6 +81,44 @@ function translateOrderBy(orderBy) {
   return orderArray;
 }
 
+// Helper to process select and include for sequelize options
+function processSelectAndInclude(options) {
+  const seqOptions = {};
+  
+  if (options.include) {
+    seqOptions.include = translateInclude(options.include);
+  }
+  
+  if (options.select) {
+    const attributes = [];
+    const relationsToInclude = {};
+
+    for (const [key, val] of Object.entries(options.select)) {
+      if (!val) continue;
+      
+      const isRelation = typeof val === 'object' || models[key.charAt(0).toUpperCase() + key.slice(1)] !== undefined;
+      if (isRelation) {
+        relationsToInclude[key] = val;
+      } else {
+        attributes.push(key);
+      }
+    }
+    
+    if (attributes.length > 0) {
+      seqOptions.attributes = attributes;
+    }
+    
+    if (Object.keys(relationsToInclude).length > 0) {
+      const translatedIncludes = translateInclude(relationsToInclude);
+      if (translatedIncludes) {
+        seqOptions.include = (seqOptions.include || []).concat(translatedIncludes);
+      }
+    }
+  }
+  
+  return seqOptions;
+}
+
 // Helper to translate include
 function translateInclude(includeOptions) {
   if (!includeOptions) return undefined;
@@ -95,10 +139,30 @@ function translateInclude(includeOptions) {
 
       if (typeof val === 'object') {
         if (val.select) {
-          includeObj.attributes = Object.keys(val.select).filter(k => val.select[k]);
+          const attributes = [];
+          const relationsToInclude = {};
+          for (const [k, v] of Object.entries(val.select)) {
+            if (!v) continue;
+            const isRel = typeof v === 'object' || models[k.charAt(0).toUpperCase() + k.slice(1)] !== undefined;
+            if (isRel) {
+              relationsToInclude[k] = v;
+            } else {
+              attributes.push(k);
+            }
+          }
+          includeObj.attributes = attributes;
+          if (Object.keys(relationsToInclude).length > 0) {
+            const nestedIncludes = translateInclude(relationsToInclude);
+            if (nestedIncludes) {
+              includeObj.include = (includeObj.include || []).concat(nestedIncludes);
+            }
+          }
         }
         if (val.include) {
-          includeObj.include = translateInclude(val.include);
+          const nestedIncludes = translateInclude(val.include);
+          if (nestedIncludes) {
+            includeObj.include = (includeObj.include || []).concat(nestedIncludes);
+          }
         }
       }
       includeArray.push(includeObj);
@@ -116,49 +180,41 @@ class ModelShim {
   }
 
   async findMany(options = {}, tx) {
+    const selectInclude = processSelectAndInclude(options);
     const seqOptions = {
       where: translateWhere(options.where),
       order: translateOrderBy(options.orderBy),
-      include: translateInclude(options.include),
       transaction: tx,
+      ...selectInclude,
     };
 
     if (options.take) seqOptions.limit = options.take;
     if (options.skip) seqOptions.offset = options.skip;
-    if (options.select) {
-      seqOptions.attributes = Object.keys(options.select).filter(k => options.select[k]);
-    }
 
     const results = await this.model.findAll(seqOptions);
     return results.map(r => r.toJSON());
   }
 
   async findUnique(options = {}, tx) {
+    const selectInclude = processSelectAndInclude(options);
     const seqOptions = {
       where: translateWhere(options.where),
-      include: translateInclude(options.include),
       transaction: tx,
+      ...selectInclude,
     };
-
-    if (options.select) {
-      seqOptions.attributes = Object.keys(options.select).filter(k => options.select[k]);
-    }
 
     const result = await this.model.findOne(seqOptions);
     return result ? result.toJSON() : null;
   }
 
   async findFirst(options = {}, tx) {
+    const selectInclude = processSelectAndInclude(options);
     const seqOptions = {
       where: translateWhere(options.where),
       order: translateOrderBy(options.orderBy),
-      include: translateInclude(options.include),
       transaction: tx,
+      ...selectInclude,
     };
-
-    if (options.select) {
-      seqOptions.attributes = Object.keys(options.select).filter(k => options.select[k]);
-    }
 
     const result = await this.model.findOne(seqOptions);
     return result ? result.toJSON() : null;

@@ -370,7 +370,7 @@ const useAuthStore = create((set, get) => ({
     const path = String(pathname);
 
     if (path.startsWith("/admin")) {
-      return get().role === "ADMIN";
+      return get().role === "ADMIN" || get().role === "HR";
     }
 
     if (path.startsWith("/trainer")) {
@@ -382,7 +382,7 @@ const useAuthStore = create((set, get) => ({
     }
 
     if (path.startsWith("/hr")) {
-      return get().role === "HR";
+      return get().role === "HR" || get().role === "ADMIN";
     }
 
     return true;

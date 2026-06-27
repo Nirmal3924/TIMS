@@ -59,7 +59,7 @@ router.get('/:id/submissions', async (req, res, next) => {
 // ============================================
 
 // POST /api/v1/assignments - Create new assignment
-router.post('/', authorize('ADMIN', 'TRAINER'), async (req, res, next) => {
+router.post('/', authorize('ADMIN', 'TRAINER', 'HR'), async (req, res, next) => {
   try {
     const { batchId, title, description, instructions, maxMarks, dueDate } = req.body;
 
@@ -76,7 +76,7 @@ router.post('/', authorize('ADMIN', 'TRAINER'), async (req, res, next) => {
       }
       trainerId = trainer.id;
     } else {
-      // Admin: assign to a default trainer or the first one in batch
+      // Admin/HR: assign to a default trainer or the first one in batch
       const batch = await Batch.findByPk(batchId);
       trainerId = batch?.trainerId;
       if (!trainerId) {
@@ -112,7 +112,7 @@ router.post('/', authorize('ADMIN', 'TRAINER'), async (req, res, next) => {
 });
 
 // PATCH /api/v1/submissions/:id/grade - Grade a submission
-router.patch('/submissions/:id/grade', authorize('ADMIN', 'TRAINER'), async (req, res, next) => {
+router.patch('/submissions/:id/grade', authorize('ADMIN', 'TRAINER', 'HR'), async (req, res, next) => {
   try {
     const { marks, feedback } = req.body;
     const submission = await Submission.findByPk(req.params.id);
@@ -140,7 +140,7 @@ router.patch('/submissions/:id/grade', authorize('ADMIN', 'TRAINER'), async (req
 });
 
 // DELETE /api/v1/assignments/:id - Delete assignment
-router.delete('/:id', authorize('ADMIN', 'TRAINER'), async (req, res, next) => {
+router.delete('/:id', authorize('ADMIN', 'TRAINER', 'HR'), async (req, res, next) => {
   try {
     const assignment = await Assignment.findByPk(req.params.id);
 

@@ -35,7 +35,7 @@ router.get('/payments/:id/download-receipt', feeController.downloadReceipt);
 // Refunds
 router.get('/refunds', feeController.getRefundRequests);
 router.post('/refunds', authorize('ADMIN', 'HR'), feeController.createRefundRequest);
-router.patch('/refunds/:id/approve', authorize('ADMIN'), feeController.approveRefund);
-router.patch('/refunds/:id/reject', authorize('ADMIN'), feeController.rejectRefund);
+router.patch('/refunds/:id/approve', authorize('ADMIN', 'HR'), feeController.approveRefund);
+router.patch('/refunds/:id/reject', authorize('ADMIN', 'HR'), feeController.rejectRefund);
 
 module.exports = router;

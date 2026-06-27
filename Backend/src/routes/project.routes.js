@@ -75,42 +75,42 @@ router.get('/:id', projectController.getProjectById);
 // ============================================
 
 // POST /api/v1/projects - Create new project
-router.post('/', authorize('STUDENT', 'ADMIN'), projectController.createProject);
+router.post('/', authorize('STUDENT', 'ADMIN', 'HR'), projectController.createProject);
 
 // POST /api/v1/projects/bulk - Bulk create projects
-router.post('/bulk', authorize('ADMIN'), projectController.bulkCreateProjects);
+router.post('/bulk', authorize('ADMIN', 'HR'), projectController.bulkCreateProjects);
 
 // ============================================
 // UPDATE OPERATIONS (Student, Trainer & Admin)
 // ============================================
 
 // PUT /api/v1/projects/:id - Update project completely
-router.put('/:id', authorize('STUDENT', 'TRAINER', 'ADMIN'), projectController.updateProject);
+router.put('/:id', authorize('STUDENT', 'TRAINER', 'ADMIN', 'HR'), projectController.updateProject);
 
 // PATCH /api/v1/projects/:id - Update project partially
-router.patch('/:id', authorize('STUDENT', 'TRAINER', 'ADMIN'), projectController.updateProjectPartial);
+router.patch('/:id', authorize('STUDENT', 'TRAINER', 'ADMIN', 'HR'), projectController.updateProjectPartial);
 
 // PATCH /api/v1/projects/:id/status - Update project status
-router.patch('/:id/status', authorize('TRAINER', 'ADMIN'), projectController.updateProjectStatus);
+router.patch('/:id/status', authorize('TRAINER', 'ADMIN', 'HR'), projectController.updateProjectStatus);
 
 // PATCH /api/v1/projects/:id/evaluate - Evaluate project (marks & feedback)
-router.patch('/:id/evaluate', authorize('TRAINER', 'ADMIN'), projectController.evaluateProject);
+router.patch('/:id/evaluate', authorize('TRAINER', 'ADMIN', 'HR'), projectController.evaluateProject);
 
 // PATCH /api/v1/projects/:id/urls - Update project URLs (GitHub, Live)
-router.patch('/:id/urls', authorize('STUDENT', 'TRAINER', 'ADMIN'), projectController.updateProjectUrls);
+router.patch('/:id/urls', authorize('STUDENT', 'TRAINER', 'ADMIN', 'HR'), projectController.updateProjectUrls);
 
 // PATCH /api/v1/projects/bulk/status - Bulk update status
-router.patch('/bulk/status', authorize('TRAINER', 'ADMIN'), projectController.bulkUpdateStatus);
+router.patch('/bulk/status', authorize('TRAINER', 'ADMIN', 'HR'), projectController.bulkUpdateStatus);
 
 // ============================================
 // DELETE OPERATIONS (Trainer & Admin Only)
 // ============================================
 
 // DELETE /api/v1/projects/:id - Delete project
-router.delete('/:id', authorize('TRAINER', 'ADMIN'), projectController.deleteProject);
+router.delete('/:id', authorize('TRAINER', 'ADMIN', 'HR'), projectController.deleteProject);
 
 // DELETE /api/v1/projects/bulk - Bulk delete projects
-router.delete('/bulk', authorize('TRAINER', 'ADMIN'), projectController.bulkDeleteProjects);
+router.delete('/bulk', authorize('TRAINER', 'ADMIN', 'HR'), projectController.bulkDeleteProjects);
 
 // ============================================
 // VALIDATION ROUTES
@@ -124,12 +124,12 @@ router.get('/validate/title/:title', projectController.validateProjectTitle);
 // ============================================
 
 // GET /api/v1/projects/export/csv - Export as CSV
-router.get('/export/csv', authorize('TRAINER', 'ADMIN'), projectController.exportCSV);
+router.get('/export/csv', authorize('TRAINER', 'ADMIN', 'HR'), projectController.exportCSV);
 
 // GET /api/v1/projects/export/excel - Export as Excel
-router.get('/export/excel', authorize('TRAINER', 'ADMIN'), projectController.exportExcel);
+router.get('/export/excel', authorize('TRAINER', 'ADMIN', 'HR'), projectController.exportExcel);
 
 // GET /api/v1/projects/export/pdf - Export as PDF
-router.get('/export/pdf', authorize('TRAINER', 'ADMIN'), projectController.exportPDF);
+router.get('/export/pdf', authorize('TRAINER', 'ADMIN', 'HR'), projectController.exportPDF);
 
 module.exports = router;
