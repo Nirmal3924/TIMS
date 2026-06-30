@@ -13,11 +13,7 @@ async function main() {
   // 1. Create Admin User (APPROVED)
   const adminUser = await prisma.user.upsert({
     where: { email: 'admin@tims.com' },
-    update: {
-      role: 'ADMIN',
-      status: 'APPROVED',
-      isApproved: true,
-    },
+    update: {},
     create: {
       email: 'admin@tims.com',
       password,
@@ -35,11 +31,7 @@ async function main() {
   // 1b. Create HR User & Profile
   const hrUser = await prisma.user.upsert({
     where: { email: 'hr@tims.com' },
-    update: {
-      role: 'HR',
-      status: 'APPROVED',
-      isApproved: true,
-    },
+    update: {},
     create: {
       email: 'hr@tims.com',
       password,
@@ -54,10 +46,7 @@ async function main() {
 
   await prisma.hrProfile.upsert({
     where: { email: 'hr@tims.com' },
-    update: {
-      fullName: 'HR Manager',
-      phone: '+91-7777766666',
-    },
+    update: {},
     create: {
       hrId: 'HR-2026-001',
       fullName: 'HR Manager',
@@ -73,11 +62,7 @@ async function main() {
   // 2. Create Trainer (APPROVED)
   const trainerUser = await prisma.user.upsert({
     where: { email: 'trainer@tims.com' },
-    update: {
-      role: 'TRAINER',
-      status: 'APPROVED',
-      isApproved: true,
-    },
+    update: {},
     create: {
       email: 'trainer@tims.com',
       password,
@@ -145,11 +130,7 @@ async function main() {
   // 7. Create Student
   const studentUser = await prisma.user.upsert({
     where: { email: 'student@tims.com' },
-    update: {
-      role: 'STUDENT',
-      status: 'APPROVED',
-      isApproved: true,
-    },
+    update: {},
     create: {
       email: 'student@tims.com',
       password,
