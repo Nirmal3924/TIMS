@@ -159,6 +159,8 @@ const login = async (email, password) => {
       status: user.status,
       isApproved: user.isApproved,
       isActive: user.isActive,
+      trainerProfileId: user.trainer?.id || null,
+      studentProfileId: user.student?.id || null,
     },
     tokens,
   };

@@ -11,12 +11,20 @@ class UserRepository {
   async findByEmail(email) {
     return await prisma.user.findUnique({
       where: { email },
+      include: {
+        student: { select: { id: true, studentId: true } },
+        trainer: { select: { id: true, trainerId: true } },
+      },
     });
   }
 
   async findById(id) {
     return await prisma.user.findUnique({
       where: { id },
+      include: {
+        student: { select: { id: true, studentId: true } },
+        trainer: { select: { id: true, trainerId: true } },
+      },
     });
   }
 

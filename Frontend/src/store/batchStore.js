@@ -248,11 +248,18 @@ const useBatchStore = create((set, get) => ({
 
   // Get batches by trainer
   fetchBatchesByTrainer: async (trainerId) => {
+    set({ isLoading: true, error: null });
     try {
       const result = await batchService.getBatchesByTrainer(trainerId);
-      return result.data;
+      const batchesData = result.data || result;
+      set({
+        batches: Array.isArray(batchesData) ? batchesData : [],
+        isLoading: false,
+      });
+      return batchesData;
     } catch (error) {
       console.error("Failed to fetch batches by trainer:", error);
+      set({ isLoading: false });
       return [];
     }
   },

@@ -128,9 +128,11 @@ export default function TrainerDashboard() {
     // Fetch live data
     const loadTrainerData = async () => {
       try {
-        if (user?.id) {
-          await fetchBatchesByTrainer(user.id);
+        // Use trainerProfileId (Trainer table PK) for fetching batches assigned to this trainer
+        if (user?.trainerProfileId) {
+          await fetchBatchesByTrainer(user.trainerProfileId);
         } else {
+          // Fallback: fetchBatches uses server-side role filtering via JWT
           await fetchBatches(1);
         }
         await fetchProjects(1);

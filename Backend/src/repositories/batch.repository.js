@@ -214,13 +214,25 @@ class BatchRepository {
       include: {
         course: {
           select: {
+            id: true,
             name: true,
             code: true,
+            duration: true,
+          },
+        },
+        trainer: {
+          select: {
+            id: true,
+            fullName: true,
+            specialization: true,
+            photo: true,
           },
         },
         _count: {
           select: {
             enrollments: true,
+            attendances: true,
+            assignments: true,
           },
         },
       },

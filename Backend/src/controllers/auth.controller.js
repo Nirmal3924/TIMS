@@ -62,6 +62,8 @@ exports.getCurrentUser = async (req, res) => {
         phone: user.phone,
         role: user.role,
         isActive: user.isActive,
+        trainerProfileId: user.trainer?.id || null,
+        studentProfileId: user.student?.id || null,
       },
     });
   } catch (error) {

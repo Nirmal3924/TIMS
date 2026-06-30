@@ -94,8 +94,12 @@ export default function TrainerBatchesPage() {
     setIsLoading(true);
     try {
       const response = await batchService.getAllBatches(1, 100);
-      if (response && response.success && response.data && response.data.batches) {
-        setBatches(response.data.batches);
+      if (response && response.success) {
+        // response.data can be an array of batches directly, or wrapped as response.data.batches
+        const batchesData = Array.isArray(response.data)
+          ? response.data
+          : response.data?.batches || [];
+        setBatches(batchesData);
       }
     } catch (err) {
       setError("Failed to fetch batches from server");
