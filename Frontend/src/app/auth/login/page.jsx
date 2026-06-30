@@ -39,14 +39,6 @@ const Login = () => {
         const courseId = searchParams.get("course");
         const userRole = result?.user?.role?.toLowerCase() || "student";
         
-        console.log("=== LOGIN SUCCESS ===");
-        console.log("User Email:", result?.user?.email);
-        console.log("User Role:", result?.user?.role);
-        console.log("JWT Role:", result?.user?.role);
-        const targetPath = courseId ? `/courses/${courseId}` : `/${userRole}`;
-        console.log("Redirect Path:", targetPath);
-        console.log("Navigating to:", targetPath);
-
         if (courseId) {
           router.replace(`/courses/${courseId}`);
         } else {

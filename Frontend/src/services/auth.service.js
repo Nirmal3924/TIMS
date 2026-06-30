@@ -148,11 +148,6 @@ export const persistAuthSession = ({ token, user }) => {
   setAuthToken(token, user?.role);
   persistUserProfile(user);
 
-  console.log("=== AUTH SERVICE: persistAuthSession ===");
-  console.log("Stored User in Session:", user);
-  console.log("Stored Role:", user?.role);
-  console.log("Redirect Path:", getRoleHomePath(user?.role));
-
   return {
     token,
     user,
@@ -195,13 +190,7 @@ class AuthService {
       password,
     });
 
-    console.log("=== AUTH SERVICE: Raw API Login Response ===");
-    console.log(response);
-
     const parsed = unwrapAuthResponse(response);
-
-    console.log("=== AUTH SERVICE: Parsed Login Response ===");
-    console.log(parsed);
 
     if (!parsed.token) {
       throw {

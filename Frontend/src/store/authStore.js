@@ -41,17 +41,11 @@ const readSessionFromStorage = () => {
 
   const token = getAuthToken();
   const user = normalizeUser(getStoredUser());
-  const role = user?.role || null;
-
-  console.log("=== AUTH STORE: readSessionFromStorage ===");
-  console.log("Loaded User:", user);
-  console.log("Loaded Role:", role);
-  console.log("Is Authenticated:", Boolean(token));
 
   return {
     user,
     token,
-    role,
+    role: user?.role || null,
     isAuthenticated: Boolean(token),
   };
 };
@@ -90,9 +84,6 @@ const useAuthStore = create((set, get) => ({
    */
   hydrateFromStorage: () => {
     const session = readSessionFromStorage();
-    console.log("=== AUTH STORE: hydrateFromStorage ===");
-    console.log("Session:", session);
-    console.log("Redirect Path:", session.user ? getRoleHomePath(session.user.role) : null);
     set({
       ...session,
       isInitialized: true,
@@ -234,9 +225,6 @@ const useAuthStore = create((set, get) => ({
         lastMessage: "Logged out successfully",
         redirectTo: "/auth/login",
       });
-      if (typeof window !== "undefined") {
-        window.location.href = "/auth/login";
-      }
     }
   },
 
