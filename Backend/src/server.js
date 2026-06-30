@@ -43,7 +43,7 @@ const startServer = async () => {
       }, 60000);
     });
   } catch (error) {
-    logger.error('Server failed to start:', error.message);
+    logger.error('Server failed to start:', error);
     process.exit(1);
   }
 };

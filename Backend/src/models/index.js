@@ -1,463 +1,48 @@
-const { Sequelize, DataTypes } = require('sequelize');
+const { sequelize } = require('./sequelize');
 
-// Initialize Sequelize dynamically using the DATABASE_URL environment variable
-const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:qwer@localhost:5432/company';
-const sequelize = new Sequelize(dbUrl, {
-  dialect: 'postgres',
-  logging: false,
-  define: {
-    timestamps: true,
-    underscored: false,
-  },
-});
+// Load split models
+const User = require('./User');
+const Student = require('./Student');
+const Trainer = require('./Trainer');
+const HrProfile = require('./HrProfile');
+const Course = require('./Course');
+const Batch = require('./Batch');
+const Attendance = require('./Attendance');
+const FeeStructure = require('./FeeStructure');
+const StudentFee = require('./StudentFee');
+const Payment = require('./Payment');
+const RefundRequest = require('./RefundRequest');
+const Project = require('./Project');
+const Evaluation = require('./Evaluation');
+const Certificate = require('./Certificate');
+const Notification = require('./Notification');
+const LeaveRequest = require('./LeaveRequest');
+const Setting = require('./Setting');
+const AuditLog = require('./AuditLog');
+const Enrollment = require('./Enrollment');
+const Assignment = require('./Assignment');
+const Submission = require('./Submission');
+const Feedback = require('./Feedback');
+const Document = require('./Document');
+const VerificationHistory = require('./VerificationHistory');
+const Conversation = require('./Conversation');
+const Message = require('./Message');
 
-// Intercept define to globally specify default timestamp attributes.
-// This ensures that sync({ alter: true }) adds columns with a DEFAULT constraint,
-// preventing "contains null values" errors for existing rows in postgres.
-const originalDefine = sequelize.define.bind(sequelize);
-sequelize.define = function (modelName, attributes, options) {
-  const mergedAttributes = {
-    ...attributes,
-    createdAt: {
-      type: DataTypes.DATE,
-      defaultValue: DataTypes.NOW,
-      field: 'created_at',
-    },
-    updatedAt: {
-      type: DataTypes.DATE,
-      defaultValue: DataTypes.NOW,
-      field: 'updated_at',
-    },
-  };
-  return originalDefine(modelName, mergedAttributes, options);
-};
+// Dynamic modules added
+const StudyMaterial = require('./StudyMaterial');
+const StudyMaterialFile = require('./StudyMaterialFile');
+const MaterialView = require('./MaterialView');
+const MaterialDownload = require('./MaterialDownload');
+const Assessment = require('./Assessment');
+const Marks = require('./Marks');
+const GradeHistory = require('./GradeHistory');
+const ResultPublishLog = require('./ResultPublishLog');
+const Schedule = require('./Schedule');
+const ScheduleAttendance = require('./ScheduleAttendance');
+const SessionNote = require('./SessionNote');
+const ScheduleHistory = require('./ScheduleHistory');
 
-// Define Models
-const User = sequelize.define('User', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  email: { type: DataTypes.STRING, unique: true, allowNull: false },
-  password: { type: DataTypes.STRING, allowNull: false },
-  role: { type: DataTypes.STRING, defaultValue: 'STUDENT' },
-  name: { type: DataTypes.STRING },
-  phone: { type: DataTypes.STRING },
-  avatar: { type: DataTypes.STRING },
-  isActive: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_active' },
-  status: { type: DataTypes.STRING, defaultValue: 'APPROVED' },
-  isApproved: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_approved' },
-  approvedBy: { type: DataTypes.STRING, field: 'approved_by' },
-  approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
-  rejectionReason: { type: DataTypes.STRING, field: 'rejection_reason' },
-  lastLogin: { type: DataTypes.DATE, field: 'last_login' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'users' });
-
-const Student = sequelize.define('Student', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'student_id' },
-  fullName: { type: DataTypes.STRING, allowNull: false, field: 'full_name' },
-  email: { type: DataTypes.STRING, unique: true, allowNull: false },
-  phone: { type: DataTypes.STRING, allowNull: false },
-  college: { type: DataTypes.STRING, allowNull: false },
-  course: { type: DataTypes.STRING, allowNull: false },
-  batch: { type: DataTypes.STRING, allowNull: false },
-  status: { type: DataTypes.STRING, defaultValue: 'Active' },
-  joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
-  endDate: { type: DataTypes.DATE, field: 'end_date' },
-  photo: { type: DataTypes.STRING },
-  address: { type: DataTypes.TEXT },
-  city: { type: DataTypes.STRING },
-  state: { type: DataTypes.STRING },
-  pincode: { type: DataTypes.STRING },
-  emergencyContact: { type: DataTypes.STRING, field: 'emergency_contact' },
-  userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'students' });
-
-const Trainer = sequelize.define('Trainer', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  trainerId: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'trainer_id' },
-  fullName: { type: DataTypes.STRING, allowNull: false, field: 'full_name' },
-  email: { type: DataTypes.STRING, unique: true, allowNull: false },
-  phone: { type: DataTypes.STRING, allowNull: false },
-  specialization: { type: DataTypes.STRING, allowNull: false },
-  experience: { type: DataTypes.INTEGER, defaultValue: 0 },
-  qualification: { type: DataTypes.STRING },
-  bio: { type: DataTypes.TEXT },
-  photo: { type: DataTypes.STRING },
-  status: { type: DataTypes.STRING, defaultValue: 'Active' },
-  joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
-  userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'trainers' });
-
-const HrProfile = sequelize.define('HrProfile', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  hrId: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'hr_id' },
-  fullName: { type: DataTypes.STRING, allowNull: false, field: 'full_name' },
-  email: { type: DataTypes.STRING, unique: true, allowNull: false },
-  phone: { type: DataTypes.STRING, allowNull: false },
-  department: { type: DataTypes.STRING, defaultValue: 'Talent Operations' },
-  status: { type: DataTypes.STRING, defaultValue: 'Active' },
-  joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
-  userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'hr_profiles' });
-
-const Course = sequelize.define('Course', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  name: { type: DataTypes.STRING, unique: true, allowNull: false },
-  code: { type: DataTypes.STRING, unique: true, allowNull: false },
-  description: { type: DataTypes.TEXT },
-  duration: { type: DataTypes.STRING },
-  durationWeeks: { type: DataTypes.INTEGER, field: 'duration_weeks' },
-  price: { type: DataTypes.FLOAT },
-  fees: { type: DataTypes.FLOAT },
-  category: { type: DataTypes.STRING },
-  syllabus: { type: DataTypes.TEXT },
-  prerequisites: { type: DataTypes.TEXT },
-  imageUrl: { type: DataTypes.STRING, field: 'image_url' },
-  technologies: { type: DataTypes.TEXT },
-  modules: { type: DataTypes.TEXT },
-  learningOutcomes: { type: DataTypes.TEXT, field: 'learning_outcomes' },
-  isActive: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_active' },
-  status: { type: DataTypes.STRING, defaultValue: 'Active' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'courses' });
-
-const Batch = sequelize.define('Batch', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  name: { type: DataTypes.STRING, defaultValue: '', allowNull: false },
-  description: { type: DataTypes.TEXT },
-  batchCode: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'batch_code' },
-  courseId: { type: DataTypes.UUID, allowNull: false, field: 'course_id' },
-  trainerId: { type: DataTypes.UUID, field: 'trainer_id' },
-  startDate: { type: DataTypes.DATE, allowNull: false, field: 'start_date' },
-  endDate: { type: DataTypes.DATE, allowNull: false, field: 'end_date' },
-  status: { type: DataTypes.STRING, defaultValue: 'Active' },
-  maxStudents: { type: DataTypes.INTEGER, defaultValue: 30, field: 'max_students' },
-  currentStudents: { type: DataTypes.INTEGER, defaultValue: 0, field: 'current_students' },
-  timing: { type: DataTypes.STRING },
-  daysOfWeek: { type: DataTypes.STRING, allowNull: false, field: 'days_of_week' },
-  roomNumber: { type: DataTypes.STRING, field: 'room_number' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'batches' });
-
-const Attendance = sequelize.define('Attendance', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  batchId: { type: DataTypes.UUID, allowNull: false, field: 'batch_id' },
-  date: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
-  status: { type: DataTypes.STRING, defaultValue: 'PRESENT' },
-  checkInTime: { type: DataTypes.DATE, field: 'check_in_time' },
-  checkOutTime: { type: DataTypes.DATE, field: 'check_out_time' },
-  remarks: { type: DataTypes.STRING },
-  markedBy: { type: DataTypes.STRING, field: 'marked_by' },
-}, {
-  tableName: 'attendances',
-  indexes: [
-    { unique: true, fields: ['student_id', 'date'] }
-  ]
-});
-
-const FeeStructure = sequelize.define('FeeStructure', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  courseId: { type: DataTypes.UUID, allowNull: false, unique: true, field: 'course_id' },
-  totalFee: { type: DataTypes.FLOAT, allowNull: false, field: 'total_fee' },
-  registrationFee: { type: DataTypes.FLOAT, allowNull: false, field: 'registration_fee' },
-  installmentAllowed: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'installment_allowed' },
-  numberOfInstallments: { type: DataTypes.INTEGER, defaultValue: 3, field: 'number_of_installments' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'fee_structures' });
-
-const StudentFee = sequelize.define('StudentFee', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  courseId: { type: DataTypes.UUID, allowNull: false, field: 'course_id' },
-  batchId: { type: DataTypes.UUID, field: 'batch_id' },
-  totalFee: { type: DataTypes.FLOAT, allowNull: false, field: 'total_fee' },
-  discountAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'discount_amount' },
-  scholarshipAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'scholarship_amount' },
-  finalFee: { type: DataTypes.FLOAT, allowNull: false, field: 'final_fee' },
-  paidAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'paid_amount' },
-  pendingAmount: { type: DataTypes.FLOAT, allowNull: false, field: 'pending_amount' },
-  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { 
-  tableName: 'student_fees',
-  indexes: [
-    { fields: ['student_id'] },
-    { fields: ['course_id'] }
-  ]
-});
-
-const Payment = sequelize.define('Payment', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  receiptNumber: { type: DataTypes.STRING, unique: true, allowNull: true, field: 'receipt_number' },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  courseId: { type: DataTypes.UUID, allowNull: true, field: 'course_id' },
-  feeRecordId: { type: DataTypes.UUID, allowNull: true, field: 'fee_record_id' },
-  amount: { type: DataTypes.FLOAT, allowNull: false },
-  paymentMethod: { type: DataTypes.STRING, allowNull: false, field: 'payment_method' },
-  transactionId: { type: DataTypes.STRING, field: 'transaction_id' },
-  razorpayOrderId: { type: DataTypes.STRING, field: 'razorpay_order_id', allowNull: true },
-  razorpayPaymentId: { type: DataTypes.STRING, field: 'razorpay_payment_id', allowNull: true },
-  remarks: { type: DataTypes.STRING },
-  paymentDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'payment_date' },
-  collectedBy: { type: DataTypes.STRING, allowNull: true, field: 'collected_by' },
-  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { 
-  tableName: 'payments',
-  indexes: [
-    { fields: ['student_id'] },
-    { fields: ['fee_record_id'] },
-    { fields: ['course_id'] },
-    { fields: ['razorpay_order_id'] }
-  ]
-});
-
-const RefundRequest = sequelize.define('RefundRequest', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  paymentId: { type: DataTypes.UUID, allowNull: false, field: 'payment_id' },
-  refundAmount: { type: DataTypes.FLOAT, allowNull: false, field: 'refund_amount' },
-  reason: { type: DataTypes.TEXT, allowNull: false },
-  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
-  approvedBy: { type: DataTypes.STRING, field: 'approved_by' },
-  approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'refund_requests' });
-
-const Project = sequelize.define('Project', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: true, field: 'student_id' },
-  courseId: { type: DataTypes.UUID, field: 'course_id' },
-  title: { type: DataTypes.STRING, allowNull: false },
-  description: { type: DataTypes.TEXT },
-  technology: { type: DataTypes.STRING },
-  githubUrl: { type: DataTypes.STRING, field: 'github_url' },
-  liveUrl: { type: DataTypes.STRING, field: 'live_url' },
-  submissionDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'submission_date' },
-  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
-  marks: { type: DataTypes.FLOAT },
-  feedback: { type: DataTypes.TEXT },
-  evaluatedBy: { type: DataTypes.STRING, field: 'evaluated_by' },
-  evaluatedAt: { type: DataTypes.DATE, field: 'evaluated_at' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'projects' });
-
-const Evaluation = sequelize.define('Evaluation', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  trainerId: { type: DataTypes.UUID, allowNull: false, field: 'trainer_id' },
-  projectId: { type: DataTypes.UUID, allowNull: false, field: 'project_id' },
-  criteria: { type: DataTypes.STRING, allowNull: false },
-  marks: { type: DataTypes.FLOAT, allowNull: false },
-  weightage: { type: DataTypes.FLOAT, defaultValue: 1.0 },
-  comments: { type: DataTypes.TEXT },
-  evaluatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'evaluated_at' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'evaluations' });
-
-const Certificate = sequelize.define('Certificate', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  certificateNo: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'certificate_no' },
-  course: { type: DataTypes.STRING, allowNull: false },
-  batch: { type: DataTypes.STRING, allowNull: false },
-  issueDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'issue_date' },
-  validUntil: { type: DataTypes.DATE, field: 'valid_until' },
-  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
-  pdfUrl: { type: DataTypes.STRING, field: 'pdf_url' },
-  remarks: { type: DataTypes.STRING },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { 
-  tableName: 'certificates',
-  indexes: [
-    { fields: ['student_id'] }
-  ]
-});
-
-const Notification = sequelize.define('Notification', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  userId: { type: DataTypes.UUID, allowNull: false, field: 'user_id' },
-  title: { type: DataTypes.STRING, allowNull: false },
-  message: { type: DataTypes.TEXT, allowNull: false },
-  type: { type: DataTypes.STRING, allowNull: false },
-  isRead: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_read' },
-  link: { type: DataTypes.STRING },
-  metadata: { type: DataTypes.TEXT },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { 
-  tableName: 'notifications',
-  indexes: [
-    { fields: ['user_id'] }
-  ]
-});
-
-const LeaveRequest = sequelize.define('LeaveRequest', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  name: { type: DataTypes.STRING, allowNull: false },
-  role: { type: DataTypes.STRING, allowNull: false }, // Student, Trainer, Staff
-  userId: { type: DataTypes.STRING, allowNull: false, field: 'user_id' },
-  batchId: { type: DataTypes.STRING, field: 'batch_id' },
-  departmentId: { type: DataTypes.STRING, field: 'department_id' },
-  leaveType: { type: DataTypes.STRING, allowNull: false, field: 'leave_type' }, // SICK_LEAVE, CASUAL_LEAVE, etc.
-  startDate: { type: DataTypes.DATE, allowNull: false, field: 'start_date' },
-  endDate: { type: DataTypes.DATE, allowNull: false, field: 'end_date' },
-  reason: { type: DataTypes.TEXT, allowNull: false },
-  attachmentUrl: { type: DataTypes.STRING, field: 'attachment_url' },
-  appliedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'applied_at' },
-  status: { type: DataTypes.STRING, defaultValue: 'PENDING' }, // PENDING, APPROVED, etc.
-  remarks: { type: DataTypes.TEXT },
-  approvedBy: { type: DataTypes.STRING, field: 'approved_by' },
-  approvedAt: { type: DataTypes.DATE, field: 'approved_at' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'leave_requests' });
-
-const Setting = sequelize.define('Setting', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  key: { type: DataTypes.STRING, unique: true, allowNull: false },
-  value: { type: DataTypes.TEXT, allowNull: false },
-  description: { type: DataTypes.STRING },
-  category: { type: DataTypes.STRING },
-  isPublic: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_public' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'settings' });
-
-const AuditLog = sequelize.define('AuditLog', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  userId: { type: DataTypes.STRING, field: 'user_id' },
-  action: { type: DataTypes.STRING, allowNull: false },
-  entityType: { type: DataTypes.STRING, allowNull: false, field: 'entity_type' },
-  entityId: { type: DataTypes.STRING, field: 'entity_id' },
-  changes: { type: DataTypes.TEXT },
-  ipAddress: { type: DataTypes.STRING, field: 'ip_address' },
-  userAgent: { type: DataTypes.STRING, field: 'user_agent' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'audit_logs' });
-
-const Enrollment = sequelize.define('Enrollment', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  courseId: { type: DataTypes.UUID, allowNull: false, field: 'course_id' },
-  batchId: { type: DataTypes.UUID, field: 'batch_id' },
-  trainerId: { type: DataTypes.UUID, field: 'trainer_id' },
-  enrollmentDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'enrollment_date' },
-  status: { type: DataTypes.STRING, defaultValue: 'Active' },
-  progress: { type: DataTypes.FLOAT, defaultValue: 0.0 },
-  grade: { type: DataTypes.STRING },
-  remarks: { type: DataTypes.STRING },
-  completedAt: { type: DataTypes.DATE, field: 'completed_at' },
-  droppedAt: { type: DataTypes.DATE, field: 'dropped_at' },
-}, {
-  tableName: 'enrollments',
-  indexes: [
-    { unique: true, fields: ['student_id', 'course_id', 'batch_id'] }
-  ]
-});
-
-const Assignment = sequelize.define('Assignment', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  batchId: { type: DataTypes.UUID, allowNull: false, field: 'batch_id' },
-  trainerId: { type: DataTypes.UUID, allowNull: false, field: 'trainer_id' },
-  title: { type: DataTypes.STRING, allowNull: false },
-  description: { type: DataTypes.TEXT },
-  instructions: { type: DataTypes.TEXT },
-  attachmentUrl: { type: DataTypes.STRING, field: 'attachment_url' },
-  maxMarks: { type: DataTypes.FLOAT, defaultValue: 100, field: 'max_marks' },
-  dueDate: { type: DataTypes.DATE, allowNull: false, field: 'due_date' },
-  status: { type: DataTypes.STRING, defaultValue: 'Active' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'assignments' });
-
-const Submission = sequelize.define('Submission', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  assignmentId: { type: DataTypes.UUID, allowNull: false, field: 'assignment_id' },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  submissionUrl: { type: DataTypes.STRING, field: 'submission_url' },
-  attachmentUrl: { type: DataTypes.STRING, field: 'attachment_url' },
-  submittedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'submitted_at' },
-  status: { type: DataTypes.STRING, defaultValue: 'Submitted' },
-  marks: { type: DataTypes.FLOAT },
-  feedback: { type: DataTypes.TEXT },
-  gradedBy: { type: DataTypes.STRING, field: 'graded_by' },
-  gradedAt: { type: DataTypes.DATE, field: 'graded_at' },
-}, {
-  tableName: 'submissions',
-  indexes: [
-    { unique: true, fields: ['assignment_id', 'student_id'] }
-  ]
-});
-
-const Feedback = sequelize.define('Feedback', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
-  trainerId: { type: DataTypes.UUID, field: 'trainer_id' },
-  courseId: { type: DataTypes.STRING, field: 'course_id' },
-  batchId: { type: DataTypes.STRING, field: 'batch_id' },
-  type: { type: DataTypes.STRING, allowNull: false },
-  rating: { type: DataTypes.FLOAT, allowNull: false },
-  title: { type: DataTypes.STRING },
-  comment: { type: DataTypes.TEXT },
-  isAnonymous: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_anonymous' },
-  isRead: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_read' },
-  response: { type: DataTypes.TEXT },
-  respondedAt: { type: DataTypes.DATE, field: 'responded_at' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'feedbacks' });
-
-const Document = sequelize.define('Document', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  userId: { type: DataTypes.STRING, allowNull: false, field: 'user_id' },
-  userType: { type: DataTypes.STRING, allowNull: false, field: 'user_type' },
-  documentType: { type: DataTypes.STRING, allowNull: false, field: 'document_type' },
-  fileName: { type: DataTypes.STRING, allowNull: false, field: 'file_name' },
-  fileUrl: { type: DataTypes.STRING, allowNull: false, field: 'file_url' },
-  fileSize: { type: DataTypes.INTEGER, allowNull: false, field: 'file_size' },
-  mimeType: { type: DataTypes.STRING, allowNull: false, field: 'mime_type' },
-  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
-  remarks: { type: DataTypes.TEXT },
-  verifiedBy: { type: DataTypes.STRING, field: 'verified_by' },
-  verifiedAt: { type: DataTypes.DATE, field: 'verified_at' },
-  uploadedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'uploaded_at' },
-  deletedAt: { type: DataTypes.DATE, field: 'deleted_at' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'documents', paranoid: true });
-
-const VerificationHistory = sequelize.define('VerificationHistory', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  documentId: { type: DataTypes.UUID, allowNull: false, field: 'document_id' },
-  action: { type: DataTypes.STRING, allowNull: false },
-  oldStatus: { type: DataTypes.STRING, allowNull: false, field: 'old_status' },
-  newStatus: { type: DataTypes.STRING, allowNull: false, field: 'new_status' },
-  remarks: { type: DataTypes.TEXT },
-  performedBy: { type: DataTypes.STRING, allowNull: false, field: 'performed_by' },
-  performedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'performed_at' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'verification_history' });
-
-// Associations
+// Associations Setup
 User.hasOne(Student, { foreignKey: 'userId', as: 'student', onDelete: 'CASCADE' });
 Student.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
@@ -557,37 +142,70 @@ Submission.belongsTo(Assignment, { foreignKey: 'assignmentId', as: 'assignment' 
 Document.hasMany(VerificationHistory, { foreignKey: 'documentId', as: 'history', onDelete: 'CASCADE' });
 VerificationHistory.belongsTo(Document, { foreignKey: 'documentId', as: 'document' });
 
-const Conversation = sequelize.define('Conversation', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  participants: { type: DataTypes.ARRAY(DataTypes.STRING), allowNull: false },
-  lastMessage: { type: DataTypes.TEXT, field: 'last_message' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'conversations' });
-
-const Message = sequelize.define('Message', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  senderId: { type: DataTypes.UUID, allowNull: false, field: 'sender_id' },
-  receiverId: { type: DataTypes.UUID, field: 'receiver_id' },
-  batchId: { type: DataTypes.STRING, field: 'batch_id' },
-  courseId: { type: DataTypes.STRING, field: 'course_id' },
-  type: { type: DataTypes.STRING, allowNull: false },
-  title: { type: DataTypes.STRING },
-  content: { type: DataTypes.TEXT, allowNull: false },
-  isBroadcast: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_broadcast' },
-  scheduledAt: { type: DataTypes.DATE, field: 'scheduled_at' },
-  sentAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'sent_at' },
-  readAt: { type: DataTypes.DATE, field: 'read_at' },
-  status: { type: DataTypes.STRING, defaultValue: 'SENT' },
-  attachmentUrl: { type: DataTypes.STRING, field: 'attachment_url' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'messages' });
-
 User.hasMany(Message, { foreignKey: 'senderId', as: 'sentMessages' });
 Message.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
 User.hasMany(Message, { foreignKey: 'receiverId', as: 'receivedMessages' });
 Message.belongsTo(User, { foreignKey: 'receiverId', as: 'receiver' });
+
+// Study Material Associations
+StudyMaterial.hasMany(StudyMaterialFile, { foreignKey: 'materialId', as: 'files', onDelete: 'CASCADE' });
+StudyMaterialFile.belongsTo(StudyMaterial, { foreignKey: 'materialId', as: 'material' });
+
+StudyMaterial.hasMany(MaterialView, { foreignKey: 'materialId', as: 'views', onDelete: 'CASCADE' });
+MaterialView.belongsTo(StudyMaterial, { foreignKey: 'materialId', as: 'material' });
+
+StudyMaterial.hasMany(MaterialDownload, { foreignKey: 'materialId', as: 'downloads', onDelete: 'CASCADE' });
+MaterialDownload.belongsTo(StudyMaterial, { foreignKey: 'materialId', as: 'material' });
+
+Student.hasMany(MaterialView, { foreignKey: 'studentId', as: 'materialViews', onDelete: 'CASCADE' });
+MaterialView.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Student.hasMany(MaterialDownload, { foreignKey: 'studentId', as: 'materialDownloads', onDelete: 'CASCADE' });
+MaterialDownload.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+// Assessment / Marks Associations
+Course.hasMany(Assessment, { foreignKey: 'courseId', as: 'assessments' });
+Assessment.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
+Batch.hasMany(Assessment, { foreignKey: 'batchId', as: 'assessments', onDelete: 'CASCADE' });
+Assessment.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
+
+Trainer.hasMany(Assessment, { foreignKey: 'trainerId', as: 'assessments' });
+Assessment.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
+
+Assessment.hasMany(Marks, { foreignKey: 'assessmentId', as: 'marks', onDelete: 'CASCADE' });
+Marks.belongsTo(Assessment, { foreignKey: 'assessmentId', as: 'assessment' });
+
+Student.hasMany(Marks, { foreignKey: 'studentId', as: 'marks', onDelete: 'CASCADE' });
+Marks.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Marks.hasMany(GradeHistory, { foreignKey: 'markId', as: 'histories', onDelete: 'CASCADE' });
+GradeHistory.belongsTo(Marks, { foreignKey: 'markId', as: 'mark' });
+
+Assessment.hasMany(ResultPublishLog, { foreignKey: 'assessmentId', as: 'publishLogs', onDelete: 'CASCADE' });
+ResultPublishLog.belongsTo(Assessment, { foreignKey: 'assessmentId', as: 'assessment' });
+
+// Schedule Associations
+Trainer.hasMany(Schedule, { foreignKey: 'trainerId', as: 'schedules' });
+Schedule.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
+
+Batch.hasMany(Schedule, { foreignKey: 'batchId', as: 'schedules', onDelete: 'CASCADE' });
+Schedule.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
+
+Course.hasMany(Schedule, { foreignKey: 'courseId', as: 'schedules' });
+Schedule.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
+Schedule.hasMany(ScheduleAttendance, { foreignKey: 'scheduleId', as: 'attendances', onDelete: 'CASCADE' });
+ScheduleAttendance.belongsTo(Schedule, { foreignKey: 'scheduleId', as: 'schedule' });
+
+Student.hasMany(ScheduleAttendance, { foreignKey: 'studentId', as: 'scheduleAttendances', onDelete: 'CASCADE' });
+ScheduleAttendance.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Schedule.hasOne(SessionNote, { foreignKey: 'scheduleId', as: 'notes', onDelete: 'CASCADE' });
+SessionNote.belongsTo(Schedule, { foreignKey: 'scheduleId', as: 'schedule' });
+
+Schedule.hasMany(ScheduleHistory, { foreignKey: 'scheduleId', as: 'histories', onDelete: 'CASCADE' });
+ScheduleHistory.belongsTo(Schedule, { foreignKey: 'scheduleId', as: 'schedule' });
 
 module.exports = {
   sequelize,
@@ -614,7 +232,19 @@ module.exports = {
   Feedback,
   Document,
   VerificationHistory,
-  LeaveRequest,
   Conversation,
   Message,
+  StudyMaterial,
+  StudyMaterialFile,
+  MaterialView,
+  MaterialDownload,
+  Assessment,
+  Marks,
+  GradeHistory,
+  ResultPublishLog,
+  Schedule,
+  ScheduleAttendance,
+  SessionNote,
+  ScheduleHistory,
+  LeaveRequest
 };
