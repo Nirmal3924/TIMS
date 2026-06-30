@@ -21,12 +21,12 @@ sequelize.define = function (modelName, attributes, options) {
     createdAt: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
-      field: 'created_at',
+      field: 'createdAt',
     },
     updatedAt: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
-      field: 'updated_at',
+      field: 'updatedAt',
     },
   };
   return originalDefine(modelName, mergedAttributes, options);
