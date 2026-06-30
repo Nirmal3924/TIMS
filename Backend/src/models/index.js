@@ -4,7 +4,7 @@ const { Sequelize, DataTypes } = require('sequelize');
 const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:qwer@localhost:5432/company';
 const sequelize = new Sequelize(dbUrl, {
   dialect: 'postgres',
-  logging: process.env.NODE_ENV === 'development' ? console.log : false,
+  logging: false,
   define: {
     timestamps: true,
     underscored: false,
