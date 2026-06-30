@@ -18,8 +18,14 @@ export default function StudentLayout({ children }) {
     if (!isInitialized) return;
     if (!isAuthenticated) return;
     
+    console.log("=== STUDENT LAYOUT ===");
+    console.log("Path:", pathname);
+    console.log("Role:", role);
+    console.log("Is Student?", role === "STUDENT");
+
     // Only student role needs enrollment check
     if (role !== "STUDENT") {
+      console.log("Student Layout: User is not a student (role =", role, "). Skipping enrollment check.");
       setLoading(false);
       return;
     }
@@ -31,6 +37,8 @@ export default function StudentLayout({ children }) {
         const hasEnrollments = enrollments.length > 0;
         setIsEnrolled(hasEnrollments);
 
+        console.log("Student Layout: Enrollment Status hasEnrollments =", hasEnrollments);
+
         // Access Control: Redirection for unenrolled students
         if (!hasEnrollments) {
           const allowedPaths = [
@@ -41,7 +49,10 @@ export default function StudentLayout({ children }) {
           const isAllowed = allowedPaths.some(
             (path) => pathname === path || pathname.startsWith(path + "/")
           );
+          console.log("Is Allowed path without onboarding?", isAllowed);
           if (!isAllowed) {
+            console.log("Student Layout: Unenrolled student on forbidden path. Redirecting to /student/get-started");
+            console.log("Navigating to: /student/get-started");
             router.replace("/student/get-started");
           }
         }
