@@ -309,35 +309,293 @@ const Enrollment = sequelize.define('Enrollment', {
 });
 
 const Assignment = sequelize.define('Assignment', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  batchId: { type: DataTypes.UUID, allowNull: false, field: 'batch_id' },
-  trainerId: { type: DataTypes.UUID, allowNull: false, field: 'trainer_id' },
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  batchId: { type: DataTypes.STRING, allowNull: false, field: 'batch_id' },
+  courseId: { type: DataTypes.STRING, allowNull: true, field: 'course_id' },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
   title: { type: DataTypes.STRING, allowNull: false },
   description: { type: DataTypes.TEXT },
   instructions: { type: DataTypes.TEXT },
   attachmentUrl: { type: DataTypes.STRING, field: 'attachment_url' },
   maxMarks: { type: DataTypes.FLOAT, defaultValue: 100, field: 'max_marks' },
   dueDate: { type: DataTypes.DATE, allowNull: false, field: 'due_date' },
-  status: { type: DataTypes.STRING, defaultValue: 'Active' },
-}, { tableName: 'assignments' });
+  status: { type: DataTypes.STRING, defaultValue: 'Draft' },
+  allowLateSubmission: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'allow_late_submission' },
+  publishedAt: { type: DataTypes.DATE, field: 'published_at' },
+}, {
+  tableName: 'assignments',
+  indexes: [
+    { fields: ['batch_id'] },
+    { fields: ['trainer_id'] },
+    { fields: ['course_id'] },
+    { fields: ['status'] },
+  ]
+});
 
 const Submission = sequelize.define('Submission', {
-  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  assignmentId: { type: DataTypes.UUID, allowNull: false, field: 'assignment_id' },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  assignmentId: { type: DataTypes.STRING, allowNull: false, field: 'assignment_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
   submissionUrl: { type: DataTypes.STRING, field: 'submission_url' },
   attachmentUrl: { type: DataTypes.STRING, field: 'attachment_url' },
+  remarks: { type: DataTypes.TEXT },
   submittedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'submitted_at' },
   status: { type: DataTypes.STRING, defaultValue: 'Submitted' },
   marks: { type: DataTypes.FLOAT },
   feedback: { type: DataTypes.TEXT },
   gradedBy: { type: DataTypes.STRING, field: 'graded_by' },
   gradedAt: { type: DataTypes.DATE, field: 'graded_at' },
+  resubmissionAllowed: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'resubmission_allowed' },
 }, {
   tableName: 'submissions',
   indexes: [
     { unique: true, fields: ['assignment_id', 'student_id'] }
   ]
+});
+
+const AssignmentFile = sequelize.define('AssignmentFile', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  assignmentId: { type: DataTypes.STRING, allowNull: false, field: 'assignment_id' },
+  fileName: { type: DataTypes.STRING, allowNull: false, field: 'file_name' },
+  fileUrl: { type: DataTypes.STRING, allowNull: false, field: 'file_url' },
+  fileSize: { type: DataTypes.INTEGER, allowNull: false, field: 'file_size' },
+  mimeType: { type: DataTypes.STRING, allowNull: false, field: 'mime_type' },
+  uploadedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'uploaded_at' },
+}, {
+  tableName: 'assignment_files',
+  indexes: [{ fields: ['assignment_id'] }]
+});
+
+const SubmissionFile = sequelize.define('SubmissionFile', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  submissionId: { type: DataTypes.STRING, allowNull: false, field: 'submission_id' },
+  fileName: { type: DataTypes.STRING, allowNull: false, field: 'file_name' },
+  fileUrl: { type: DataTypes.STRING, allowNull: false, field: 'file_url' },
+  fileSize: { type: DataTypes.INTEGER, allowNull: false, field: 'file_size' },
+  mimeType: { type: DataTypes.STRING, allowNull: false, field: 'mime_type' },
+  uploadedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'uploaded_at' },
+}, {
+  tableName: 'submission_files',
+  indexes: [{ fields: ['submission_id'] }]
+});
+
+const AssignmentEvaluation = sequelize.define('AssignmentEvaluation', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  submissionId: { type: DataTypes.STRING, allowNull: false, unique: true, field: 'submission_id' },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
+  marks: { type: DataTypes.FLOAT, allowNull: false },
+  grade: { type: DataTypes.STRING, allowNull: false },
+  feedback: { type: DataTypes.TEXT },
+  evaluatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'evaluated_at' },
+}, {
+  tableName: 'assignment_evaluations',
+  indexes: [
+    { fields: ['submission_id'] },
+    { fields: ['trainer_id'] },
+  ]
+});
+
+const EvaluationHistory = sequelize.define('EvaluationHistory', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  evaluationId: { type: DataTypes.STRING, allowNull: false, field: 'evaluation_id' },
+  submissionId: { type: DataTypes.STRING, allowNull: false, field: 'submission_id' },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
+  marks: { type: DataTypes.FLOAT, allowNull: false },
+  grade: { type: DataTypes.STRING, allowNull: false },
+  feedback: { type: DataTypes.TEXT },
+  action: { type: DataTypes.STRING, allowNull: false, defaultValue: 'EVALUATED' },
+  evaluatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'evaluated_at' },
+}, {
+  tableName: 'evaluation_history',
+  indexes: [
+    { fields: ['evaluation_id'] },
+    { fields: ['submission_id'] },
+  ]
+});
+
+const StudyMaterial = sequelize.define('StudyMaterial', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  title: { type: DataTypes.STRING, allowNull: false },
+  description: { type: DataTypes.TEXT },
+  courseId: { type: DataTypes.STRING, allowNull: false, field: 'course_id' },
+  batchId: { type: DataTypes.STRING, allowNull: false, field: 'batch_id' },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
+  topic: { type: DataTypes.STRING },
+  status: { type: DataTypes.STRING, defaultValue: 'Draft' }, // Draft, Published, Archived
+  visibility: { type: DataTypes.STRING, defaultValue: 'Batch' }, // Batch, Public
+  totalDownloads: { type: DataTypes.INTEGER, defaultValue: 0, field: 'total_downloads' },
+  totalViews: { type: DataTypes.INTEGER, defaultValue: 0, field: 'total_views' }
+}, {
+  tableName: 'study_materials',
+  indexes: [
+    { fields: ['course_id'] },
+    { fields: ['batch_id'] },
+    { fields: ['trainer_id'] },
+    { fields: ['status'] }
+  ]
+});
+
+const StudyMaterialFile = sequelize.define('StudyMaterialFile', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  materialId: { type: DataTypes.STRING, allowNull: false, field: 'material_id' },
+  fileName: { type: DataTypes.STRING, allowNull: false, field: 'file_name' },
+  fileUrl: { type: DataTypes.STRING, allowNull: false, field: 'file_url' },
+  fileType: { type: DataTypes.STRING, field: 'file_type' },
+  fileSize: { type: DataTypes.INTEGER, field: 'file_size' }
+}, {
+  tableName: 'study_material_files',
+  indexes: [{ fields: ['material_id'] }]
+});
+
+const MaterialView = sequelize.define('MaterialView', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  materialId: { type: DataTypes.STRING, allowNull: false, field: 'material_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
+  viewedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'viewed_at' }
+}, {
+  tableName: 'material_views',
+  indexes: [
+    { fields: ['material_id'] },
+    { fields: ['student_id'] }
+  ]
+});
+
+const MaterialDownload = sequelize.define('MaterialDownload', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  materialId: { type: DataTypes.STRING, allowNull: false, field: 'material_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
+  downloadedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'downloaded_at' }
+}, {
+  tableName: 'material_downloads',
+  indexes: [
+    { fields: ['material_id'] },
+    { fields: ['student_id'] }
+  ]
+});
+
+const Assessment = sequelize.define('Assessment', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  title: { type: DataTypes.STRING, allowNull: false },
+  type: { type: DataTypes.STRING, allowNull: false }, // Assignment, Quiz, Practical, Viva, Project, Mid Exam, Final Exam
+  courseId: { type: DataTypes.STRING, allowNull: false, field: 'course_id' },
+  batchId: { type: DataTypes.STRING, allowNull: false, field: 'batch_id' },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
+  totalMarks: { type: DataTypes.FLOAT, allowNull: false, field: 'total_marks' },
+  examDate: { type: DataTypes.DATE, field: 'exam_date' },
+  status: { type: DataTypes.STRING, defaultValue: 'Draft' } // Draft, Published
+}, {
+  tableName: 'assessments',
+  indexes: [
+    { fields: ['course_id'] },
+    { fields: ['batch_id'] },
+    { fields: ['trainer_id'] }
+  ]
+});
+
+const Marks = sequelize.define('Marks', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  assessmentId: { type: DataTypes.STRING, allowNull: false, field: 'assessment_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
+  obtainedMarks: { type: DataTypes.FLOAT, allowNull: false, field: 'obtained_marks' },
+  percentage: { type: DataTypes.FLOAT, allowNull: false },
+  grade: { type: DataTypes.STRING, allowNull: false },
+  result: { type: DataTypes.STRING, allowNull: false }, // Pass, Fail
+  remarks: { type: DataTypes.TEXT },
+  createdBy: { type: DataTypes.STRING, field: 'created_by' },
+  updatedBy: { type: DataTypes.STRING, field: 'updated_by' }
+}, {
+  tableName: 'marks',
+  indexes: [
+    { unique: true, fields: ['assessment_id', 'student_id'] }
+  ]
+});
+
+const GradeHistory = sequelize.define('GradeHistory', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  markId: { type: DataTypes.STRING, allowNull: false, field: 'mark_id' },
+  oldMarks: { type: DataTypes.FLOAT, field: 'old_marks' },
+  newMarks: { type: DataTypes.FLOAT, field: 'new_marks' },
+  oldGrade: { type: DataTypes.STRING, field: 'old_grade' },
+  newGrade: { type: DataTypes.STRING, field: 'new_grade' },
+  reason: { type: DataTypes.TEXT },
+  changedBy: { type: DataTypes.STRING, field: 'changed_by' },
+  changedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'changed_at' }
+}, {
+  tableName: 'grade_histories',
+  indexes: [{ fields: ['mark_id'] }]
+});
+
+const ResultPublishLog = sequelize.define('ResultPublishLog', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  assessmentId: { type: DataTypes.STRING, allowNull: false, field: 'assessment_id' },
+  publishedBy: { type: DataTypes.STRING, allowNull: false, field: 'published_by' },
+  publishedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'published_at' },
+  status: { type: DataTypes.STRING, defaultValue: 'Published' }
+}, {
+  tableName: 'result_publish_logs'
+});
+
+const Schedule = sequelize.define('Schedule', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
+  batchId: { type: DataTypes.STRING, allowNull: false, field: 'batch_id' },
+  courseId: { type: DataTypes.STRING, allowNull: false, field: 'course_id' },
+  title: { type: DataTypes.STRING, allowNull: false },
+  topic: { type: DataTypes.STRING },
+  description: { type: DataTypes.TEXT },
+  startTime: { type: DataTypes.DATE, allowNull: false, field: 'start_time' },
+  endTime: { type: DataTypes.DATE, allowNull: false, field: 'end_time' },
+  type: { type: DataTypes.STRING, defaultValue: 'Offline' }, // Online, Offline
+  meetingLink: { type: DataTypes.STRING, field: 'meeting_link' },
+  status: { type: DataTypes.STRING, defaultValue: 'Scheduled' } // Scheduled, Completed, Cancelled
+}, {
+  tableName: 'schedules',
+  indexes: [
+    { fields: ['trainer_id'] },
+    { fields: ['batch_id'] },
+    { fields: ['start_time', 'end_time'] }
+  ]
+});
+
+const ScheduleAttendance = sequelize.define('ScheduleAttendance', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  scheduleId: { type: DataTypes.STRING, allowNull: false, field: 'schedule_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
+  status: { type: DataTypes.STRING, defaultValue: 'Present' }, // Present, Absent, Late
+  markedBy: { type: DataTypes.STRING, field: 'marked_by' },
+  markedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'marked_at' }
+}, {
+  tableName: 'schedule_attendances',
+  indexes: [
+    { unique: true, fields: ['schedule_id', 'student_id'] }
+  ]
+});
+
+const SessionNote = sequelize.define('SessionNote', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  scheduleId: { type: DataTypes.STRING, allowNull: false, unique: true, field: 'schedule_id' },
+  trainerId: { type: DataTypes.STRING, allowNull: false, field: 'trainer_id' },
+  notes: { type: DataTypes.TEXT },
+  homework: { type: DataTypes.TEXT },
+  attachments: { type: DataTypes.STRING } // file url or links
+}, {
+  tableName: 'session_notes',
+  indexes: [{ fields: ['schedule_id'] }]
+});
+
+const ScheduleHistory = sequelize.define('ScheduleHistory', {
+  id: { type: DataTypes.STRING, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  scheduleId: { type: DataTypes.STRING, allowNull: false, field: 'schedule_id' },
+  oldTime: { type: DataTypes.DATE, field: 'old_time' },
+  newTime: { type: DataTypes.DATE, field: 'new_time' },
+  oldStatus: { type: DataTypes.STRING, field: 'old_status' },
+  newStatus: { type: DataTypes.STRING, field: 'new_status' },
+  reason: { type: DataTypes.TEXT },
+  changedBy: { type: DataTypes.STRING, field: 'changed_by' },
+  changedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'changed_at' }
+}, {
+  tableName: 'schedule_histories',
+  indexes: [{ fields: ['schedule_id'] }]
 });
 
 const Feedback = sequelize.define('Feedback', {
@@ -478,6 +736,24 @@ Evaluation.belongsTo(Project, { foreignKey: 'projectId', as: 'project' });
 Assignment.hasMany(Submission, { foreignKey: 'assignmentId', as: 'submissions', onDelete: 'CASCADE' });
 Submission.belongsTo(Assignment, { foreignKey: 'assignmentId', as: 'assignment' });
 
+Course.hasMany(Assignment, { foreignKey: 'courseId', as: 'assignments' });
+Assignment.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
+Assignment.hasMany(AssignmentFile, { foreignKey: 'assignmentId', as: 'files', onDelete: 'CASCADE' });
+AssignmentFile.belongsTo(Assignment, { foreignKey: 'assignmentId', as: 'assignment' });
+
+Submission.hasMany(SubmissionFile, { foreignKey: 'submissionId', as: 'files', onDelete: 'CASCADE' });
+SubmissionFile.belongsTo(Submission, { foreignKey: 'submissionId', as: 'submission' });
+
+Submission.hasOne(AssignmentEvaluation, { foreignKey: 'submissionId', as: 'evaluation', onDelete: 'CASCADE' });
+AssignmentEvaluation.belongsTo(Submission, { foreignKey: 'submissionId', as: 'submission' });
+
+Trainer.hasMany(AssignmentEvaluation, { foreignKey: 'trainerId', as: 'assignmentEvaluations' });
+AssignmentEvaluation.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
+
+AssignmentEvaluation.hasMany(EvaluationHistory, { foreignKey: 'evaluationId', as: 'history', onDelete: 'CASCADE' });
+EvaluationHistory.belongsTo(AssignmentEvaluation, { foreignKey: 'evaluationId', as: 'evaluation' });
+
 Document.hasMany(VerificationHistory, { foreignKey: 'documentId', as: 'history', onDelete: 'CASCADE' });
 VerificationHistory.belongsTo(Document, { foreignKey: 'documentId', as: 'document' });
 
@@ -535,6 +811,75 @@ BatchNote.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
 Trainer.hasMany(BatchNote, { foreignKey: 'trainerId', as: 'batchNotes', onDelete: 'CASCADE' });
 BatchNote.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
 
+// Study Material Associations
+Course.hasMany(StudyMaterial, { foreignKey: 'courseId', as: 'studyMaterials' });
+StudyMaterial.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
+Batch.hasMany(StudyMaterial, { foreignKey: 'batchId', as: 'studyMaterials', onDelete: 'CASCADE' });
+StudyMaterial.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
+
+Trainer.hasMany(StudyMaterial, { foreignKey: 'trainerId', as: 'studyMaterials' });
+StudyMaterial.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
+
+StudyMaterial.hasMany(StudyMaterialFile, { foreignKey: 'materialId', as: 'files', onDelete: 'CASCADE' });
+StudyMaterialFile.belongsTo(StudyMaterial, { foreignKey: 'materialId', as: 'material' });
+
+StudyMaterial.hasMany(MaterialView, { foreignKey: 'materialId', as: 'views', onDelete: 'CASCADE' });
+MaterialView.belongsTo(StudyMaterial, { foreignKey: 'materialId', as: 'material' });
+
+StudyMaterial.hasMany(MaterialDownload, { foreignKey: 'materialId', as: 'downloads', onDelete: 'CASCADE' });
+MaterialDownload.belongsTo(StudyMaterial, { foreignKey: 'materialId', as: 'material' });
+
+Student.hasMany(MaterialView, { foreignKey: 'studentId', as: 'materialViews', onDelete: 'CASCADE' });
+MaterialView.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Student.hasMany(MaterialDownload, { foreignKey: 'studentId', as: 'materialDownloads', onDelete: 'CASCADE' });
+MaterialDownload.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+// Assessment / Marks Associations
+Course.hasMany(Assessment, { foreignKey: 'courseId', as: 'assessments' });
+Assessment.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
+Batch.hasMany(Assessment, { foreignKey: 'batchId', as: 'assessments', onDelete: 'CASCADE' });
+Assessment.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
+
+Trainer.hasMany(Assessment, { foreignKey: 'trainerId', as: 'assessments' });
+Assessment.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
+
+Assessment.hasMany(Marks, { foreignKey: 'assessmentId', as: 'marks', onDelete: 'CASCADE' });
+Marks.belongsTo(Assessment, { foreignKey: 'assessmentId', as: 'assessment' });
+
+Student.hasMany(Marks, { foreignKey: 'studentId', as: 'marks', onDelete: 'CASCADE' });
+Marks.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Marks.hasMany(GradeHistory, { foreignKey: 'markId', as: 'histories', onDelete: 'CASCADE' });
+GradeHistory.belongsTo(Marks, { foreignKey: 'markId', as: 'mark' });
+
+Assessment.hasMany(ResultPublishLog, { foreignKey: 'assessmentId', as: 'publishLogs', onDelete: 'CASCADE' });
+ResultPublishLog.belongsTo(Assessment, { foreignKey: 'assessmentId', as: 'assessment' });
+
+// Schedule Associations
+Trainer.hasMany(Schedule, { foreignKey: 'trainerId', as: 'schedules' });
+Schedule.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
+
+Batch.hasMany(Schedule, { foreignKey: 'batchId', as: 'schedules', onDelete: 'CASCADE' });
+Schedule.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
+
+Course.hasMany(Schedule, { foreignKey: 'courseId', as: 'schedules' });
+Schedule.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
+Schedule.hasMany(ScheduleAttendance, { foreignKey: 'scheduleId', as: 'attendances', onDelete: 'CASCADE' });
+ScheduleAttendance.belongsTo(Schedule, { foreignKey: 'scheduleId', as: 'schedule' });
+
+Student.hasMany(ScheduleAttendance, { foreignKey: 'studentId', as: 'scheduleAttendances', onDelete: 'CASCADE' });
+ScheduleAttendance.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
+Schedule.hasOne(SessionNote, { foreignKey: 'scheduleId', as: 'notes', onDelete: 'CASCADE' });
+SessionNote.belongsTo(Schedule, { foreignKey: 'scheduleId', as: 'schedule' });
+
+Schedule.hasMany(ScheduleHistory, { foreignKey: 'scheduleId', as: 'histories', onDelete: 'CASCADE' });
+ScheduleHistory.belongsTo(Schedule, { foreignKey: 'scheduleId', as: 'schedule' });
+
 module.exports = {
   sequelize,
   User,
@@ -557,6 +902,22 @@ module.exports = {
   Enrollment,
   Assignment,
   Submission,
+  AssignmentFile,
+  SubmissionFile,
+  AssignmentEvaluation,
+  EvaluationHistory,
+  StudyMaterial,
+  StudyMaterialFile,
+  MaterialView,
+  MaterialDownload,
+  Assessment,
+  Marks,
+  GradeHistory,
+  ResultPublishLog,
+  Schedule,
+  ScheduleAttendance,
+  SessionNote,
+  ScheduleHistory,
   Feedback,
   Document,
   VerificationHistory,

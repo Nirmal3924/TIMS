@@ -22,6 +22,9 @@ const attendanceRoutes = require('./attendance.routes');
 const projectRoutes = require('./project.routes');
 const hrRoutes = require('./hr.routes');
 const assignmentRoutes = require('./assignment.routes');
+const studyMaterialRoutes = require('./studyMaterial.routes');
+const marksRoutes = require('./marks.routes');
+const scheduleRoutes = require('./schedule.routes');
 const settingRoutes = require('./setting.routes');
 const documentRoutes = require('./document.routes');
 const leaveRoutes = require('./leave.routes');
@@ -120,6 +123,24 @@ const centralRouteRegistry = [
     label: 'assignments',
     module: 'Assignment Management',
     routes: assignmentRoutes,
+  },
+  {
+    path: '/study-materials',
+    label: 'studyMaterials',
+    module: 'Study Material Management',
+    routes: studyMaterialRoutes,
+  },
+  {
+    path: '/marks',
+    label: 'marks',
+    module: 'Marks & Grades Management',
+    routes: marksRoutes,
+  },
+  {
+    path: '/schedules',
+    label: 'schedules',
+    module: 'Schedule & Timetable Management',
+    routes: scheduleRoutes,
   },
   {
     path: '/settings',
