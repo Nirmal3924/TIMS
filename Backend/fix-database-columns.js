@@ -119,6 +119,26 @@ async function runRepair() {
       `CREATE INDEX "payments_razorpay_order_id" ON "payments" ("razorpay_order_id")`
     );
 
+    // 4. Ensure created_at/updated_at exist on all tables
+    const tablesWithTimestamps = [
+      'users', 'students', 'trainers', 'hr_profiles', 'courses', 'batches', 
+      'attendances', 'projects', 'certificates', 'student_fees', 'payments', 
+      'refund_requests', 'enrollments', 'assignments', 'submissions', 
+      'feedbacks', 'conversations', 'messages'
+    ];
+
+    console.log('\n--- Ensuring Timestamps Exist on All Tables ---');
+    for (const table of tablesWithTimestamps) {
+      const [tableCheck] = await sequelize.query(
+        `SELECT 1 FROM information_schema.tables WHERE table_name = :table`,
+        { replacements: { table } }
+      );
+      if (tableCheck.length > 0) {
+        await addColumnIfMissing(table, 'created_at', 'TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP');
+        await addColumnIfMissing(table, 'updated_at', 'TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP');
+      }
+    }
+
     console.log('\nAll database repairs completed successfully.');
   } catch (error) {
     console.error('Database repair failed:', error);
