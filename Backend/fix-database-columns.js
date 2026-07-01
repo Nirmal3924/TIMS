@@ -3,7 +3,7 @@ const { sequelize } = require('./src/models');
 
 async function checkColumnExists(tableName, columnName) {
   const [results] = await sequelize.query(
-    `SELECT 1 FROM information_schema.columns WHERE table_name = :tableName AND column_name = :columnName`,
+    `SELECT 1 FROM information_schema.columns WHERE table_name = :tableName AND column_name = :columnName AND table_schema = 'public'`,
     { replacements: { tableName, columnName } }
   );
   return results.length > 0;
@@ -119,7 +119,26 @@ async function runRepair() {
       `CREATE INDEX "payments_razorpay_order_id" ON "payments" ("razorpay_order_id")`
     );
 
-    // 4. Ensure created_at/updated_at exist on all tables
+    // 4. Rename camelCase columns to snake_case for all tables
+    console.log('\n--- Renaming Timestamps to snake_case ---');
+    const tablesToRename = [
+      'users', 'students', 'trainers', 'hr_profiles', 'courses', 'batches', 
+      'attendances', 'projects', 'certificates', 'student_fees', 'payments', 
+      'refund_requests', 'enrollments', 'assignments', 'submissions', 
+      'feedbacks', 'conversations', 'messages'
+    ];
+    for (const table of tablesToRename) {
+      const [tableCheck] = await sequelize.query(
+        `SELECT 1 FROM information_schema.tables WHERE table_name = :table AND table_schema = 'public'`,
+        { replacements: { table } }
+      );
+      if (tableCheck.length > 0) {
+        await renameColumnIfNeed(table, 'createdAt', 'created_at');
+        await renameColumnIfNeed(table, 'updatedAt', 'updated_at');
+      }
+    }
+
+    // 5. Ensure created_at/updated_at exist on all tables
     const tablesWithTimestamps = [
       'users', 'students', 'trainers', 'hr_profiles', 'courses', 'batches', 
       'attendances', 'projects', 'certificates', 'student_fees', 'payments', 
