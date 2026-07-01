@@ -74,7 +74,7 @@ const resolveAuthSession = (request) => {
   }
 
   const roleFromCookie = request.cookies.get(AUTH_ROLE_COOKIE)?.value;
-  const role = normalizeRole(roleFromCookie || payload.role);
+  const role = normalizeRole(payload.role || roleFromCookie);
 
   if (!VALID_ROLES.includes(role)) {
     return { authenticated: false, reason: "invalid_role", role: undefined };
@@ -141,19 +141,30 @@ export function middleware(request) {
 
   const session = resolveAuthSession(request);
 
+  console.log("=== MIDDLEWARE ===");
+  console.log("Path:", pathname);
+  console.log("Is Protected Route:", isProtectedRoute);
+  console.log("Authenticated:", session.authenticated);
+  console.log("Role:", session.role);
+
   // Root path - show home page instead of redirecting
   if (pathname === "/") {
+    console.log("Middleware: Allowing root path '/' without redirect.");
     return NextResponse.next();
   }
 
   // Non-protected routes
   if (!isProtectedRoute) {
+    console.log("Middleware: Allowing non-protected route:", pathname);
     return NextResponse.next();
   }
 
   // Protected routes
   if (!session.authenticated) {
-    return redirectToLogin(request, pathname, session.reason || "unauthorized");
+    const reason = session.reason || "unauthorized";
+    console.log("Middleware: User not authenticated. Reason:", reason, "- Redirecting to login");
+    console.log("Navigating to: /auth/login");
+    return redirectToLogin(request, pathname, reason);
   }
 
   // Role-scoped route enforcement
@@ -166,13 +177,19 @@ export function middleware(request) {
       ([, home]) => home === requiredPrefix,
     )?.[0];
 
+    console.log("Allowed Role for path:", allowedRole);
+
     if (allowedRole && session.role !== allowedRole) {
+      const destination = ROLE_HOME[session.role] || LOGIN_PATH;
+      console.log("Middleware: Role mismatch. User is", session.role, "but route requires", allowedRole, "- Redirecting user to:", destination);
+      console.log("Navigating to:", destination);
       return NextResponse.redirect(
-        new URL(ROLE_HOME[session.role] || LOGIN_PATH, request.url),
+        new URL(destination, request.url),
       );
     }
   }
 
+  console.log("Middleware: Access granted to route:", pathname);
   return NextResponse.next();
 }
 

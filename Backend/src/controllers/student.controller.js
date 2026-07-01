@@ -919,6 +919,418 @@ class StudentController {
       next(error);
     }
   }
+
+  // GET /api/v1/students/dashboard - Get consolidated dashboard data
+  async getStudentDashboard(req, res, next) {
+    try {
+      const prisma = getPrisma();
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student profile not found'
+        });
+      }
+
+      // 1. Courses total
+      const totalCourses = await prisma.enrollment.count({
+        where: { studentId: student.id }
+      });
+
+      // 2. Attendance percentage & counts
+      const totalAtt = await prisma.attendance.count({
+        where: { studentId: student.id }
+      });
+      const presentAtt = await prisma.attendance.count({
+        where: { studentId: student.id, status: { in: ['PRESENT', 'LATE'] } }
+      });
+      const absentAtt = await prisma.attendance.count({
+        where: { studentId: student.id, status: 'ABSENT' }
+      });
+      const attendancePercentage = totalAtt > 0 ? Number(((presentAtt / totalAtt) * 100).toFixed(1)) : 0;
+
+      // 3. Projects pending & recent projects
+      const pendingProjects = await prisma.project.count({
+        where: { studentId: student.id, status: 'PENDING' }
+      });
+      const recentProjects = await prisma.project.findMany({
+        where: { studentId: student.id },
+        take: 5,
+        orderBy: { createdAt: 'desc' }
+      });
+
+      // 4. Certificates earned
+      const earnedCertificates = await prisma.certificate.count({
+        where: { studentId: student.id, status: 'ISSUED' }
+      });
+
+      // 5. Fees stats (total, paid, pending)
+      const feesSum = await prisma.studentFee.aggregate({
+        where: { studentId: student.id },
+        _sum: {
+          totalFee: true,
+          paidAmount: true,
+          pendingAmount: true
+        }
+      });
+      const pendingFeesAmount = feesSum._sum.pendingAmount !== null ? feesSum._sum.pendingAmount : 0;
+      const totalFeesAmount = feesSum._sum.totalFee !== null ? feesSum._sum.totalFee : 0;
+      const paidFeesAmount = feesSum._sum.paidAmount !== null ? feesSum._sum.paidAmount : 0;
+
+      // 6. Current course and enrollment progress
+      const activeEnrollment = await prisma.enrollment.findFirst({
+        where: { studentId: student.id, status: 'Active' },
+        include: {
+          course: true,
+          batch: {
+            include: {
+              trainer: true
+            }
+          }
+        },
+        orderBy: { enrollmentDate: 'desc' }
+      }) || await prisma.enrollment.findFirst({
+        where: { studentId: student.id },
+        include: {
+          course: true,
+          batch: {
+            include: {
+              trainer: true
+            }
+          }
+        },
+        orderBy: { enrollmentDate: 'desc' }
+      });
+
+      let currentCourseData = null;
+      if (activeEnrollment && activeEnrollment.course) {
+        let firstModule = "";
+        if (activeEnrollment.course.modules) {
+          try {
+            const parsed = JSON.parse(activeEnrollment.course.modules);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              const modIdx = Math.min(
+                Math.floor((activeEnrollment.progress / 100) * parsed.length),
+                parsed.length - 1
+              );
+              firstModule = parsed[modIdx]?.title || parsed[modIdx] || "";
+            } else if (typeof parsed === 'string') {
+              firstModule = parsed;
+            }
+          } catch (e) {
+            firstModule = activeEnrollment.course.modules.split(',')[0] || "";
+          }
+        }
+        currentCourseData = {
+          id: activeEnrollment.course.id,
+          title: activeEnrollment.course.name,
+          currentModule: firstModule,
+          progress: activeEnrollment.progress || 0
+        };
+      }
+
+      res.status(200).json({
+        success: true,
+        student: {
+          id: student.id,
+          fullName: student.fullName,
+          email: student.email,
+          profileImage: student.photo || '',
+          batch: activeEnrollment?.batch?.batchCode || student.batch || '',
+          trainerName: activeEnrollment?.batch?.trainer?.fullName || ''
+        },
+        courses: {
+          total: totalCourses
+        },
+        attendance: {
+          percentage: attendancePercentage,
+          total: totalAtt,
+          present: presentAtt,
+          absent: absentAtt
+        },
+        projects: {
+          pending: pendingProjects,
+          list: recentProjects
+        },
+        certificates: {
+          earned: earnedCertificates
+        },
+        fees: {
+          totalAmount: totalFeesAmount,
+          paidAmount: paidFeesAmount,
+          pendingAmount: pendingFeesAmount
+        },
+        currentCourse: currentCourseData
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // GET /api/v1/students/profile - Get student profile
+  async getStudentProfile(req, res, next) {
+    try {
+      const prisma = getPrisma();
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student profile not found'
+        });
+      }
+
+      const formattedAddress = [student.address, student.city, student.state, student.pincode]
+        .map(s => s?.trim())
+        .filter(Boolean)
+        .join(', ');
+
+      res.status(200).json({
+        success: true,
+        data: {
+          profileImage: student.photo || "",
+          photo: student.photo || "",
+          fullName: student.fullName || "",
+          studentId: student.studentId || "",
+          email: student.email || "",
+          phone: student.phone || "",
+          gender: null,
+          dateOfBirth: null,
+          address: formattedAddress || "",
+          batchName: student.batch || "",
+          batch: student.batch || "",
+          admissionDate: student.joiningDate || student.createdAt || "",
+          joiningDate: student.joiningDate || student.createdAt || ""
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // GET /api/v1/students/my-batch - Get logged in student's batch details
+  async getMyBatch(req, res, next) {
+    try {
+      const prisma = getPrisma();
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student profile not found'
+        });
+      }
+
+      // Fetch student's active enrollment with associated batch, course, and trainer
+      const enrollment = await prisma.enrollment.findFirst({
+        where: {
+          studentId: student.id,
+          status: 'Active',
+          batchId: { not: null }
+        },
+        include: {
+          batch: {
+            include: {
+              trainer: true
+            }
+          },
+          course: true,
+          trainer: true
+        }
+      });
+
+      if (!enrollment || !enrollment.batch) {
+        return res.status(404).json({
+          success: false,
+          message: 'No active batch assigned'
+        });
+      }
+
+      const batch = enrollment.batch;
+      const course = enrollment.course;
+      // Trainer can be associated directly with enrollment, or via the batch
+      const trainer = enrollment.trainer || batch.trainer;
+
+      res.status(200).json({
+        success: true,
+        data: {
+          batch: {
+            name: batch.name || "",
+            batchCode: batch.batchCode || "",
+            status: batch.status || "Active",
+            startDate: batch.startDate || null,
+            endDate: batch.endDate || null,
+            daysOfWeek: batch.daysOfWeek || "",
+            timing: batch.timing || "",
+            roomNumber: batch.roomNumber || null,
+            currentStudents: batch.currentStudents || 0,
+            maxStudents: batch.maxStudents || 30
+          },
+          course: {
+            name: course.name || "",
+            code: course.code || "",
+            duration: course.duration || "",
+            description: course.description || "",
+            progress: enrollment.progress || 0,
+            enrollmentStatus: enrollment.status || "Active"
+          },
+          trainer: trainer ? {
+            fullName: trainer.fullName || "",
+            email: trainer.email || "",
+            phone: trainer.phone || "",
+            specialization: trainer.specialization || "",
+            photo: trainer.photo || ""
+          } : null
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // GET /api/v1/students/my-courses - Get student's enrolled courses list
+  async getStudentCourses(req, res, next) {
+    try {
+      const prisma = getPrisma();
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student profile not found'
+        });
+      }
+
+      const enrollments = await prisma.enrollment.findMany({
+        where: { studentId: student.id },
+        include: {
+          course: true,
+          batch: {
+            include: {
+              trainer: true
+            }
+          }
+        },
+        orderBy: { enrollmentDate: 'desc' }
+      });
+
+      const formattedCourses = enrollments.map(enrollment => {
+        return {
+          id: enrollment.course?.id || "",
+          courseThumbnail: enrollment.course?.imageUrl || "",
+          courseName: enrollment.course?.name || "",
+          trainerName: enrollment.batch?.trainer?.fullName || "",
+          duration: enrollment.course?.duration || "",
+          status: enrollment.status || "",
+          progress: enrollment.progress || 0
+        };
+      });
+
+      res.status(200).json({
+        success: true,
+        data: formattedCourses
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // GET /api/v1/students/certificates - Get logged in student's certificates
+  async getStudentCertificates(req, res, next) {
+    try {
+      const prisma = getPrisma();
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student profile not found'
+        });
+      }
+
+      const enrollments = await prisma.enrollment.findMany({
+        where: { studentId: student.id },
+        include: {
+          course: true
+        }
+      });
+
+      const certificates = enrollments.map(enrollment => {
+        const issued = true; // TEMPORARILY UNLOCKED FOR TESTING BY USER
+        return {
+          courseId: enrollment.courseId,
+          courseName: enrollment.course?.name || "",
+          progress: enrollment.progress || 0,
+          status: enrollment.status || "",
+          issued,
+          completionDate: enrollment.completedAt || null
+        };
+      });
+
+      res.status(200).json({
+        success: true,
+        certificates
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // GET /api/v1/students/certificates/download/:courseId - Download certificate PDF by course ID
+  async downloadCertificate(req, res, next) {
+    try {
+      const { courseId } = req.params;
+      const prisma = getPrisma();
+      
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!student) {
+        throw new AppError('Student profile not found', 404);
+      }
+
+      const enrollment = await prisma.enrollment.findFirst({
+        where: {
+          studentId: student.id,
+          courseId: courseId
+        },
+        include: {
+          course: true,
+          student: true
+        }
+      });
+
+      if (!enrollment) {
+        throw new AppError('Enrollment / Course details not found', 404);
+      }
+
+      // Bypass check temporarily for testing
+      // const isCompleted = enrollment.progress === 100 && (enrollment.status === 'Completed' || enrollment.status === 'completed');
+      // if (!isCompleted) {
+      //   throw new AppError('Access denied. Course must be completed with 100% progress to download certificate.', 403);
+      // }
+
+      const pdfBuffer = await studentService.generateCertificatePDF(enrollment);
+      
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename=certificate-${courseId}.pdf`);
+      res.send(pdfBuffer);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new StudentController();

@@ -15,6 +15,7 @@ export default function Page() {
     if (!isInitialized) return;
 
     if (!isAuthenticated) {
+      console.log("Navigating to: /auth/login");
       router.replace("/auth/login");
       return;
     }
@@ -22,6 +23,8 @@ export default function Page() {
     // Prevent non-student users from invoking student APIs, redirect to their role home page
     if (role !== "STUDENT") {
       const homePath = useAuthStore.getState().getHomePath() || "/";
+      console.log("student/page.jsx: Non-student user accessed student landing page. Redirecting to homePath:", homePath);
+      console.log("Navigating to:", homePath);
       router.replace(homePath);
       return;
     }
@@ -31,12 +34,15 @@ export default function Page() {
         const response = await api.get("/students/my-enrollments");
         const enrollments = response.data?.data || [];
         if (enrollments.length === 0) {
+          console.log("student/page.jsx: Student has no enrollments. Redirecting to onboarding.");
+          console.log("Navigating to: /student/get-started");
           router.replace("/student/get-started");
         } else {
           setChecking(false);
         }
       } catch (error) {
         console.error("Failed to check enrollments:", error);
+        console.log("Navigating to: /student/get-started");
         router.replace("/student/get-started");
       }
     };
