@@ -17,17 +17,17 @@ const sequelize = new Sequelize(dbUrl, {
 const originalDefine = sequelize.define.bind(sequelize);
 sequelize.define = function (modelName, attributes, options) {
   const mergedAttributes = {
-    ...attributes,
     createdAt: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
-      field: 'createdAt',
+      field: 'created_at',
     },
     updatedAt: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
-      field: 'updatedAt',
+      field: 'updated_at',
     },
+    ...attributes,
   };
   return originalDefine(modelName, mergedAttributes, options);
 };
