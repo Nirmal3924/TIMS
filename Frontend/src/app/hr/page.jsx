@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import axios from "axios";
+import dynamic from "next/dynamic";
 import { getAuthToken } from "@/services/api";
 import useStudentStore from "@/store/studentStore";
 import useCourseStore from "@/store/courseStore";
@@ -28,6 +29,8 @@ import StatCard from "@/components/dashboard/StatCard";
 import DashboardTable from "@/components/dashboard/DashboardTable";
 import ActivityFeed from "@/components/dashboard/ActivityFeed";
 import QuickActions from "@/components/dashboard/QuickActions";
+
+const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 export default function HRDashboard() {
   const [mounted, setMounted] = useState(false);
@@ -175,6 +178,106 @@ export default function HRDashboard() {
     }
   ];
 
+  // Chart Data Configurations
+  const statusChartSeries = [
+    studentStats?.active ?? 0,
+    studentStats?.inactive ?? 0,
+    studentStats?.completed ?? 0
+  ];
+
+  const statusChartOptions = {
+    labels: ["Active", "Inactive", "Completed"],
+    colors: ["#10b981", "#64748b", "#3b82f6"],
+    chart: {
+      type: "donut",
+      toolbar: { show: false }
+    },
+    legend: {
+      position: "bottom",
+      fontSize: "11px",
+      fontWeight: 600,
+      labels: { colors: "#475569" },
+      markers: { radius: 6 }
+    },
+    dataLabels: { enabled: false },
+    plotOptions: {
+      pie: {
+        donut: {
+          size: "70%",
+          labels: {
+            show: true,
+            total: {
+              show: true,
+              label: "Total Students",
+              color: "#64748b",
+              fontSize: "12px",
+              fontWeight: 600,
+              formatter: () => studentStats?.total ?? 0
+            }
+          }
+        }
+      }
+    }
+  };
+
+  // Group students by course to populate the bar chart dynamically
+  const courseCounts = {};
+  students?.forEach(student => {
+    if (student.course) {
+      courseCounts[student.course] = (courseCounts[student.course] || 0) + 1;
+    }
+  });
+
+  const courseLabels = Object.keys(courseCounts).length > 0 
+    ? Object.keys(courseCounts) 
+    : ["Full Stack Dev", "Data Science & AI", "UI/UX Design", "Mobile Apps"];
+  const courseData = Object.keys(courseCounts).length > 0 
+    ? Object.values(courseCounts) 
+    : [12, 8, 5, 3];
+
+  const courseChartSeries = [{
+    name: "Enrolled Students",
+    data: courseData
+  }];
+
+  const courseChartOptions = {
+    chart: {
+      type: "bar",
+      toolbar: { show: false }
+    },
+    colors: ["#3b82f6"],
+    plotOptions: {
+      bar: {
+        borderRadius: 8,
+        columnWidth: "40%",
+        distributed: false
+      }
+    },
+    dataLabels: { enabled: false },
+    xaxis: {
+      categories: courseLabels,
+      labels: {
+        style: {
+          colors: "#64748b",
+          fontSize: "10px",
+          fontWeight: 600
+        }
+      }
+    },
+    yaxis: {
+      labels: {
+        style: {
+          colors: "#64748b",
+          fontSize: "10px"
+        }
+      }
+    },
+    grid: {
+      borderColor: "#f1f5f9",
+      strokeDashArray: 4
+    }
+  };
+
   return (
     <div className="bg-slate-50/50 text-slate-800">
       {/* Reusable Dashboard Header */}
@@ -258,6 +361,58 @@ export default function HRDashboard() {
             trend="down"
             color="amber"
           />
+        </div>
+
+        {/* Charts & Analytics Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+          {/* Enrollment Trend (Bar/Area) */}
+          <div className="lg:col-span-2 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-800">Course Enrollment Analytics</h3>
+                <p className="text-xs text-slate-500 font-semibold mt-0.5">Students enrolled across active training programs</p>
+              </div>
+            </div>
+            <div className="h-[280px] w-full">
+              <Chart
+                options={courseChartOptions}
+                series={courseChartSeries}
+                type="bar"
+                height="100%"
+              />
+            </div>
+          </div>
+
+          {/* Student Status (Pie/Donut) */}
+          <div className="lg:col-span-1 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-800">Student Status</h3>
+              <p className="text-xs text-slate-500 font-semibold mt-0.5">Status breakdown of current cohort</p>
+            </div>
+            <div className="h-[230px] my-4 flex items-center justify-center">
+              <Chart
+                options={statusChartOptions}
+                series={statusChartSeries}
+                type="donut"
+                height="100%"
+                width="100%"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center text-[10px] font-bold text-slate-500 pt-2 border-t border-slate-50">
+              <div>
+                <span className="block text-emerald-600 text-xs">{studentStats?.active ?? 0}</span>
+                Active
+              </div>
+              <div>
+                <span className="block text-slate-550 text-slate-500 text-xs">{studentStats?.inactive ?? 0}</span>
+                Inactive
+              </div>
+              <div>
+                <span className="block text-blue-600 text-xs">{studentStats?.completed ?? 0}</span>
+                Completed
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Main Grid Layout */}

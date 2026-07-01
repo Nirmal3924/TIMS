@@ -218,87 +218,100 @@ export default function HRApprovalsPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#0d162d]/50 p-6 rounded-2xl border border-slate-800/80 backdrop-blur-md">
-        <div>
-          <h1 className="text-2xl font-extrabold text-white">Clearance & Approvals Board</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            Audit student performance thresholds, verify course completion metrics and issue digital graduation certificates.
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 to-indigo-950 p-6 rounded-3xl border border-slate-800 shadow-xl">
+        <div className="flex items-center gap-4">
+          <div className="p-3 bg-pink-500/10 text-pink-500 rounded-2xl border border-pink-500/20">
+            <Sparkles size={24} />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold text-white">Clearance & Approvals Board</h1>
+            <p className="text-slate-400 text-xs mt-1">
+              Audit student performance thresholds, verify course completion metrics and issue digital graduation certificates.
+            </p>
+          </div>
         </div>
-        <button
-          onClick={fetchApprovalsData}
-          className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 font-semibold text-sm rounded-xl transition-all"
-        >
-          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-          Re-evaluate DB
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={fetchApprovalsData}
+            className="p-3 bg-slate-950/60 hover:bg-slate-900 border border-slate-800 text-slate-350 rounded-2xl transition-all shadow-sm flex items-center justify-center"
+            title="Refresh database"
+          >
+            <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+          </button>
+          <button
+            onClick={fetchApprovalsData}
+            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-extrabold text-xs rounded-2xl shadow-lg transition-all"
+          >
+            Re-evaluate DB
+          </button>
+        </div>
       </div>
 
       {/* KPI Counters */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="bg-gradient-to-br from-[#0e172e]/80 to-[#0c1325]/80 p-5 rounded-2xl border border-slate-800/80 backdrop-blur-md flex items-center gap-4">
-          <div className="p-3 bg-rose-500/10 text-rose-400 rounded-xl border border-rose-500/20">
+        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
+          <div className="p-3 bg-rose-50 text-rose-600 rounded-xl border border-rose-100">
             <Clock size={22} />
           </div>
           <div>
-            <span className="text-slate-400 text-xs font-semibold uppercase block">Ready for Clearance</span>
-            <span className="text-2xl font-black text-white mt-1 block">
-              {totalPending} <span className="text-slate-500 text-sm font-normal">Pending</span>
+            <span className="text-gray-500 text-xs font-semibold uppercase block">Ready for Clearance</span>
+            <span className="text-2xl font-black text-gray-900 mt-1 block">
+              {totalPending} <span className="text-gray-400 text-sm font-normal">Pending</span>
             </span>
           </div>
         </div>
 
-        <div className="bg-gradient-to-br from-[#0e172e]/80 to-[#0c1325]/80 p-5 rounded-2xl border border-slate-800/80 backdrop-blur-md flex items-center gap-4">
-          <div className="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
+        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
+          <div className="p-3 bg-green-50 text-green-600 rounded-xl border border-green-100">
             <Award size={22} />
           </div>
           <div>
-            <span className="text-slate-400 text-xs font-semibold uppercase block">Issued Certificates</span>
-            <span className="text-2xl font-black text-white mt-1 block">
-              {totalIssued} <span className="text-slate-500 text-sm font-normal">Graduated</span>
+            <span className="text-gray-500 text-xs font-semibold uppercase block">Issued Certificates</span>
+            <span className="text-2xl font-black text-gray-900 mt-1 block">
+              {totalIssued} <span className="text-gray-400 text-sm font-normal">Graduated</span>
             </span>
           </div>
         </div>
 
-        <div className="bg-gradient-to-br from-[#0e172e]/80 to-[#0c1325]/80 p-5 rounded-2xl border border-slate-800/80 backdrop-blur-md flex items-center gap-4">
-          <div className="p-3 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20">
+        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
+          <div className="p-3 bg-blue-50 text-blue-600 rounded-xl border border-blue-100">
             <FileCheck size={22} />
           </div>
           <div>
-            <span className="text-slate-400 text-xs font-semibold uppercase block">Average Course Progress</span>
-            <span className="text-2xl font-black text-white mt-1 block">{avgProgress}%</span>
+            <span className="text-gray-500 text-xs font-semibold uppercase block">Average Course Progress</span>
+            <span className="text-2xl font-black text-gray-900 mt-1 block">{avgProgress}%</span>
           </div>
         </div>
       </div>
 
       {/* Success Alert */}
       {successMessage && (
-        <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-4 py-3.5 rounded-xl flex items-center gap-2.5 text-sm">
-          <CheckCircle2 size={18} className="text-emerald-400" />
+        <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3.5 rounded-xl flex items-center gap-2.5 text-sm">
+          <CheckCircle2 size={18} className="text-green-600" />
           <span className="font-medium">{successMessage}</span>
         </div>
       )}
 
       {/* Control filters bar */}
-      <div className="bg-[#0b1222]/50 p-4 border border-slate-800/80 rounded-2xl backdrop-blur-md flex flex-col sm:flex-row gap-4">
+      <div className="bg-white p-4 border border-gray-100 rounded-2xl shadow-sm flex flex-col sm:flex-row gap-4">
         <div className="flex-1 relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
             placeholder="Search by student name, course or batch code..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-850 rounded-xl text-slate-200 text-xs focus:outline-none focus:border-blue-500"
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-gray-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
           />
         </div>
 
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <Filter size={14} className="text-slate-500" />
+            <Filter size={14} className="text-gray-400" />
             <select
               value={progressFilter}
               onChange={(e) => setProgressFilter(e.target.value)}
-              className="bg-slate-950 border border-slate-850 rounded-xl px-3 py-2.5 text-slate-300 text-xs focus:outline-none focus:border-blue-500"
+              className="bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-gray-700 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
             >
               <option value="All">All Progress Rates</option>
               <option value="Completed">Completed (100%)</option>
@@ -309,7 +322,7 @@ export default function HRApprovalsPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-850 rounded-xl px-3 py-2.5 text-slate-300 text-xs focus:outline-none focus:border-blue-500"
+            className="bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-gray-700 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
           >
             <option value="All">All Certificate Status</option>
             <option value="PENDING">Pending (Drafts)</option>
@@ -319,23 +332,23 @@ export default function HRApprovalsPage() {
       </div>
 
       {/* Audit table grid */}
-      <div className="bg-[#0b1222]/50 border border-slate-800/80 rounded-2xl backdrop-blur-md overflow-hidden">
+      <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3">
             <RefreshCw className="animate-spin text-blue-500" size={30} />
-            <p className="text-slate-400 text-xs font-medium">Validating student registers...</p>
+            <p className="text-gray-500 text-xs font-medium">Validating student registers...</p>
           </div>
         ) : filteredApprovals.length === 0 ? (
           <div className="text-center py-20">
-            <ClipboardList size={48} className="mx-auto text-slate-600 mb-3" />
-            <p className="text-slate-400 font-semibold text-lg">No Pending Approvals Available</p>
-            <p className="text-slate-500 text-xs mt-1">Adjust search parameters or check other tabs.</p>
+            <ClipboardList size={48} className="mx-auto text-gray-400 mb-3" />
+            <p className="text-gray-700 font-semibold text-lg">No Pending Approvals Available</p>
+            <p className="text-gray-500 text-xs mt-1">Adjust search parameters or check other tabs.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-850 bg-slate-950/40 text-slate-400 font-semibold text-xs uppercase tracking-wider">
+                <tr className="border-b border-gray-250 bg-gray-50/50 text-gray-600 font-semibold text-xs uppercase tracking-wider">
                   <th className="p-4">Student & ID</th>
                   <th className="p-4">Assigned Course & Batch</th>
                   <th className="p-4">Progress Score</th>
@@ -345,46 +358,46 @@ export default function HRApprovalsPage() {
                   <th className="p-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-850 text-slate-300 text-sm">
+              <tbody className="divide-y divide-gray-100 text-gray-700 text-sm">
                 {filteredApprovals.map((a) => (
-                  <tr key={a.id} className="hover:bg-slate-900/20 transition-colors">
+                  <tr key={a.id} className="hover:bg-gray-50 transition-colors">
                     <td className="p-4">
                       <div>
-                        <div className="font-bold text-white text-sm">{a.fullName}</div>
-                        <div className="text-xs text-slate-500">{a.email} • {a.studentId}</div>
+                        <div className="font-bold text-gray-900 text-sm">{a.fullName}</div>
+                        <div className="text-xs text-gray-500">{a.email} • {a.studentId}</div>
                       </div>
                     </td>
                     <td className="p-4">
-                      <div className="font-semibold text-slate-200">{a.course}</div>
-                      <div className="text-xs text-slate-500">Batch: {a.batch}</div>
+                      <div className="font-semibold text-gray-800">{a.course}</div>
+                      <div className="text-xs text-gray-500">Batch: {a.batch}</div>
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-20 bg-slate-950 border border-slate-850 rounded-full h-2 overflow-hidden">
+                        <div className="w-20 bg-gray-100 border border-gray-200 rounded-full h-2 overflow-hidden">
                           <div
-                            className={`h-full rounded-full ${a.progress === 100 ? "bg-emerald-500" : "bg-blue-500"}`}
+                            className={`h-full rounded-full ${a.progress === 100 ? "bg-emerald-550 bg-emerald-500" : "bg-blue-500"}`}
                             style={{ width: `${a.progress}%` }}
                           />
                         </div>
-                        <span className={`text-xs font-bold ${a.progress === 100 ? "text-emerald-400" : "text-slate-300"}`}>
+                        <span className={`text-xs font-bold ${a.progress === 100 ? "text-green-600" : "text-gray-700"}`}>
                           {a.progress.toFixed(0)}%
                         </span>
                       </div>
                     </td>
                     <td className="p-4">
-                      <span className="px-2 py-0.5 bg-slate-950 border border-slate-800 rounded font-mono text-xs">
+                      <span className="px-2 py-0.5 bg-gray-50 border border-gray-200 rounded font-mono text-xs text-gray-800">
                         {a.grade || "N/A"}
                       </span>
                     </td>
-                    <td className="p-4 font-mono text-xs font-bold text-blue-400">
+                    <td className="p-4 font-mono text-xs font-bold text-blue-600">
                       {a.certificateNo || "None"}
                     </td>
                     <td className="p-4">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider ${
                           a.certificateStatus === "ISSUED"
-                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                            : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                            ? "bg-green-50 text-green-700 border border-green-200"
+                            : "bg-yellow-50 text-yellow-750 border border-yellow-250"
                         }`}
                       >
                         {a.certificateStatus}
@@ -397,7 +410,7 @@ export default function HRApprovalsPage() {
                             setSelectedAudit(a);
                             setIsAuditModalOpen(true);
                           }}
-                          className="p-1.5 hover:bg-slate-800 hover:text-blue-400 text-slate-500 rounded-lg transition-colors"
+                          className="p-1.5 hover:bg-blue-50 hover:text-blue-600 text-gray-500 rounded-lg transition-colors"
                           title="Audit records"
                         >
                           <Eye size={16} />
@@ -408,8 +421,8 @@ export default function HRApprovalsPage() {
                             disabled={a.progress < 100}
                             className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
                               a.progress === 100
-                                ? "bg-blue-600/10 hover:bg-blue-600 hover:text-white border-blue-500/30 text-blue-400"
-                                : "bg-slate-900 border-slate-850 text-slate-600 cursor-not-allowed"
+                                ? "bg-blue-50 hover:bg-blue-600 hover:text-white border-blue-200 text-blue-600"
+                                : "bg-gray-50 border-gray-200 text-gray-400 cursor-not-allowed"
                             }`}
                             title={a.progress < 100 ? "Requires 100% course progression" : "Authorize certificate"}
                           >
@@ -419,7 +432,7 @@ export default function HRApprovalsPage() {
                         ) : (
                           <button
                             onClick={() => handleHoldCertificate(a.id, a.fullName)}
-                            className="flex items-center gap-1 px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500 hover:text-white border border-rose-500/30 text-rose-400 rounded-lg text-xs font-bold transition-all"
+                            className="flex items-center gap-1 px-3 py-1.5 bg-rose-50 hover:bg-rose-600 hover:text-white border border-rose-200 text-rose-600 rounded-lg text-xs font-bold transition-all"
                             title="Place clearance hold"
                           >
                             <AlertTriangle size={14} />
@@ -439,57 +452,57 @@ export default function HRApprovalsPage() {
       {/* Audit Modal */}
       {isAuditModalOpen && selectedAudit && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsAuditModalOpen(false)} />
-          <div className="relative bg-[#0d1527] w-full max-w-md rounded-2xl border border-slate-800 shadow-2xl p-6 text-slate-200">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsAuditModalOpen(false)} />
+          <div className="relative bg-white w-full max-w-md rounded-2xl border border-gray-100 shadow-2xl p-6 text-gray-800">
             <div className="flex justify-between items-start mb-4">
               <div>
-                <span className="font-mono text-xs text-slate-500 block">ENROLLMENT AUDIT CARD</span>
-                <h3 className="text-lg font-bold text-white mt-1">{selectedAudit.fullName}</h3>
+                <span className="font-mono text-xs text-gray-500 block">ENROLLMENT AUDIT CARD</span>
+                <h3 className="text-lg font-bold text-gray-900 mt-1">{selectedAudit.fullName}</h3>
               </div>
-              <button onClick={() => setIsAuditModalOpen(false)} className="text-slate-400 hover:text-white">
+              <button onClick={() => setIsAuditModalOpen(false)} className="text-gray-400 hover:text-gray-600">
                 <X size={18} />
               </button>
             </div>
 
             <div className="space-y-3.5 text-xs">
-              <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-850">
-                <div className="text-slate-500 font-bold uppercase tracking-wider mb-1">Prisma Entity Mapping</div>
-                <div className="space-y-1 mt-2 text-slate-300">
+              <div className="p-3 bg-gray-50/50 rounded-xl border border-gray-150">
+                <div className="text-gray-500 font-bold uppercase tracking-wider mb-1">Prisma Entity Mapping</div>
+                <div className="space-y-1 mt-2 text-gray-700">
                   <div className="flex justify-between">
                     <span>student_id (PK):</span>
-                    <span className="font-mono text-blue-400">{selectedAudit.studentId}</span>
+                    <span className="font-mono text-blue-600">{selectedAudit.studentId}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>associated_course:</span>
-                    <span className="font-semibold">{selectedAudit.course}</span>
+                    <span className="font-semibold text-gray-850">{selectedAudit.course}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>current_batch:</span>
-                    <span className="font-mono text-slate-400">{selectedAudit.batch}</span>
+                    <span className="font-mono text-gray-500">{selectedAudit.batch}</span>
                   </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-850">
-                  <span className="text-slate-500 font-semibold block">Progression Score</span>
-                  <span className="text-sm font-bold text-white mt-1 block">{selectedAudit.progress}%</span>
+                <div className="p-3 bg-gray-50/50 rounded-xl border border-gray-150">
+                  <span className="text-gray-500 font-semibold block">Progression Score</span>
+                  <span className="text-sm font-bold text-gray-900 mt-1 block">{selectedAudit.progress}%</span>
                 </div>
-                <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-850">
-                  <span className="text-slate-500 font-semibold block">Evaluation Grade</span>
-                  <span className="text-sm font-bold text-emerald-400 mt-1 block">{selectedAudit.grade}</span>
+                <div className="p-3 bg-gray-50/50 rounded-xl border border-gray-150">
+                  <span className="text-gray-500 font-semibold block">Evaluation Grade</span>
+                  <span className="text-sm font-bold text-green-600 mt-1 block">{selectedAudit.grade}</span>
                 </div>
               </div>
 
-              <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-850 text-slate-300">
-                <div className="text-slate-500 font-bold uppercase tracking-wider mb-1">Graduation Status</div>
+              <div className="p-3 bg-gray-50/50 rounded-xl border border-gray-150 text-gray-700">
+                <div className="text-gray-500 font-bold uppercase tracking-wider mb-1">Graduation Status</div>
                 <div className="flex items-center gap-2 mt-2">
-                  <Award size={16} className={selectedAudit.certificateStatus === "ISSUED" ? "text-emerald-400" : "text-amber-400"} />
+                  <Award size={16} className={selectedAudit.certificateStatus === "ISSUED" ? "text-green-600" : "text-yellow-600"} />
                   <div>
-                    <span className="font-bold block text-white">
+                    <span className="font-bold block text-gray-850">
                       {selectedAudit.certificateStatus === "ISSUED" ? "Certificate Verified" : "Awaiting Clearance"}
                     </span>
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-[10px] text-gray-500">
                       {selectedAudit.certificateStatus === "ISSUED"
                         ? `ID: ${selectedAudit.certificateNo} • Issued: ${new Date(selectedAudit.issueDate).toLocaleDateString()}`
                         : "Requires 100% progress threshold before issuance confirmation."}

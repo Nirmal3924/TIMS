@@ -1,7 +1,9 @@
 const { Prisma } = require('../config/db');
 const { getPrisma } = require('../config/db');
+const models = require('../models');
 
 const prisma = getPrisma();
+const isSqlite = models.sequelize?.options?.dialect === 'sqlite';
 
 const toDate = (value) => {
   if (!value) {
@@ -143,16 +145,28 @@ class ReportRepository {
       }),
     ]);
 
-    const admissionTrend = await prisma.$queryRaw`
-      SELECT
-        TO_CHAR(DATE_TRUNC('month', "joining_date"), 'YYYY-MM') AS bucket,
-        COUNT(*)::int AS count
-      FROM "students"
-      WHERE (${filters.startDate ? Prisma.sql`"joining_date" >= ${new Date(filters.startDate)}` : Prisma.sql`TRUE`})
-        AND (${filters.endDate ? Prisma.sql`"joining_date" <= ${new Date(filters.endDate)}` : Prisma.sql`TRUE`})
-      GROUP BY 1
-      ORDER BY 1 ASC
-    `;
+    const admissionTrend = isSqlite
+      ? await prisma.$queryRawUnsafe(`
+          SELECT
+            strftime('%Y-%m', "joining_date") AS bucket,
+            CAST(COUNT(*) AS INT) AS count
+          FROM "students"
+          WHERE 1=1
+            ${filters.startDate ? `AND "joining_date" >= '${new Date(filters.startDate).toISOString()}'` : ''}
+            ${filters.endDate ? `AND "joining_date" <= '${new Date(filters.endDate).toISOString()}'` : ''}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `)
+      : await prisma.$queryRaw`
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', "joining_date"), 'YYYY-MM') AS bucket,
+            COUNT(*)::int AS count
+          FROM "students"
+          WHERE (${filters.startDate ? Prisma.sql`"joining_date" >= ${new Date(filters.startDate)}` : Prisma.sql`TRUE`})
+            AND (${filters.endDate ? Prisma.sql`"joining_date" <= ${new Date(filters.endDate)}` : Prisma.sql`TRUE`})
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `;
 
     return {
       total,
@@ -176,16 +190,27 @@ class ReportRepository {
       },
     };
 
-    const rows = await prisma.$queryRaw`
-      SELECT
-        TO_CHAR(DATE_TRUNC('month', "joining_date"), 'YYYY-MM') AS bucket,
-        COUNT(*)::int AS count
-      FROM "students"
-      WHERE "joining_date" >= ${where.joiningDate.gte}
-        ${where.joiningDate.lte ? Prisma.sql`AND "joining_date" <= ${where.joiningDate.lte}` : Prisma.empty}
-      GROUP BY 1
-      ORDER BY 1 ASC
-    `;
+    const rows = isSqlite
+      ? await prisma.$queryRawUnsafe(`
+          SELECT
+            strftime('%Y-%m', "joining_date") AS bucket,
+            CAST(COUNT(*) AS INT) AS count
+          FROM "students"
+          WHERE "joining_date" >= '${new Date(where.joiningDate.gte).toISOString()}'
+            ${where.joiningDate.lte ? `AND "joining_date" <= '${new Date(where.joiningDate.lte).toISOString()}'` : ''}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `)
+      : await prisma.$queryRaw`
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', "joining_date"), 'YYYY-MM') AS bucket,
+            COUNT(*)::int AS count
+          FROM "students"
+          WHERE "joining_date" >= ${where.joiningDate.gte}
+            ${where.joiningDate.lte ? Prisma.sql`AND "joining_date" <= ${where.joiningDate.lte}` : Prisma.empty}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `;
 
     return rows;
   }
@@ -263,34 +288,63 @@ class ReportRepository {
       ? Number((((amountTotals._sum.paidAmount || 0) / amountTotals._sum.amount) * 100).toFixed(2))
       : 0;
 
-    const overdueAging = await prisma.$queryRaw`
-      SELECT
-        CASE
-          WHEN "due_date" < NOW() - INTERVAL '90 days' THEN '90+ days'
-          WHEN "due_date" < NOW() - INTERVAL '60 days' THEN '60-90 days'
-          WHEN "due_date" < NOW() - INTERVAL '30 days' THEN '30-60 days'
-          ELSE '0-30 days'
-        END AS bucket,
-        COUNT(*)::int AS count,
-        COALESCE(SUM("remaining_amount"), 0)::float AS amount
-      FROM "fees"
-      WHERE "remaining_amount" > 0
-      GROUP BY 1
-      ORDER BY 1
-    `;
+    const overdueAging = isSqlite
+      ? await prisma.$queryRawUnsafe(`
+          SELECT
+            CASE
+              WHEN "due_date" < datetime('now', '-90 days') THEN '90+ days'
+              WHEN "due_date" < datetime('now', '-60 days') THEN '60-90 days'
+              WHEN "due_date" < datetime('now', '-30 days') THEN '30-60 days'
+              ELSE '0-30 days'
+            END AS bucket,
+            CAST(COUNT(*) AS INT) AS count,
+            COALESCE(SUM("remaining_amount"), 0) AS amount
+          FROM "student_fees"
+          WHERE "remaining_amount" > 0
+          GROUP BY 1
+          ORDER BY 1
+        `)
+      : await prisma.$queryRaw`
+          SELECT
+            CASE
+              WHEN "due_date" < NOW() - INTERVAL '90 days' THEN '90+ days'
+              WHEN "due_date" < NOW() - INTERVAL '60 days' THEN '60-90 days'
+              WHEN "due_date" < NOW() - INTERVAL '30 days' THEN '30-60 days'
+              ELSE '0-30 days'
+            END AS bucket,
+            COUNT(*)::int AS count,
+            COALESCE(SUM("remaining_amount"), 0)::float AS amount
+          FROM "fees"
+          WHERE "remaining_amount" > 0
+          GROUP BY 1
+          ORDER BY 1
+        `;
 
-    const monthlyCollectionTrend = await prisma.$queryRaw`
-      SELECT
-        TO_CHAR(DATE_TRUNC('month', "paid_at"), 'YYYY-MM') AS bucket,
-        COUNT(*)::int AS count,
-        COALESCE(SUM("paid_amount"), 0)::float AS amount
-      FROM "fees"
-      WHERE "paid_at" IS NOT NULL
-        ${filters.startDate ? Prisma.sql`AND "paid_at" >= ${new Date(filters.startDate)}` : Prisma.empty}
-        ${filters.endDate ? Prisma.sql`AND "paid_at" <= ${new Date(filters.endDate)}` : Prisma.empty}
-      GROUP BY 1
-      ORDER BY 1 ASC
-    `;
+    const monthlyCollectionTrend = isSqlite
+      ? await prisma.$queryRawUnsafe(`
+          SELECT
+            strftime('%Y-%m', "paid_at") AS bucket,
+            CAST(COUNT(*) AS INT) AS count,
+            COALESCE(SUM("paid_amount"), 0) AS amount
+          FROM "student_fees"
+          WHERE "paid_at" IS NOT NULL
+            ${filters.startDate ? `AND "paid_at" >= '${new Date(filters.startDate).toISOString()}'` : ''}
+            ${filters.endDate ? `AND "paid_at" <= '${new Date(filters.endDate).toISOString()}'` : ''}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `)
+      : await prisma.$queryRaw`
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', "paid_at"), 'YYYY-MM') AS bucket,
+            COUNT(*)::int AS count,
+            COALESCE(SUM("paid_amount"), 0)::float AS amount
+          FROM "fees"
+          WHERE "paid_at" IS NOT NULL
+            ${filters.startDate ? Prisma.sql`AND "paid_at" >= ${new Date(filters.startDate)}` : Prisma.empty}
+            ${filters.endDate ? Prisma.sql`AND "paid_at" <= ${new Date(filters.endDate)}` : Prisma.empty}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `;
 
     return {
       totalFees,
@@ -386,17 +440,29 @@ class ReportRepository {
         where,
         _count: { id: true },
       }),
-      prisma.$queryRaw`
-        SELECT
-          TO_CHAR(DATE_TRUNC('month', "date"), 'YYYY-MM') AS bucket,
-          COUNT(*)::int AS count
-        FROM "attendances"
-        WHERE 1 = 1
-          ${filters.startDate ? Prisma.sql`AND "date" >= ${new Date(filters.startDate)}` : Prisma.empty}
-          ${filters.endDate ? Prisma.sql`AND "date" <= ${new Date(filters.endDate)}` : Prisma.empty}
-        GROUP BY 1
-        ORDER BY 1 ASC
-      `,
+      isSqlite
+        ? prisma.$queryRawUnsafe(`
+            SELECT
+              strftime('%Y-%m', "date") AS bucket,
+              CAST(COUNT(*) AS INT) AS count
+            FROM "attendances"
+            WHERE 1 = 1
+              ${filters.startDate ? `AND "date" >= '${new Date(filters.startDate).toISOString()}'` : ''}
+              ${filters.endDate ? `AND "date" <= '${new Date(filters.endDate).toISOString()}'` : ''}
+            GROUP BY 1
+            ORDER BY 1 ASC
+          `)
+        : prisma.$queryRaw`
+            SELECT
+              TO_CHAR(DATE_TRUNC('month', "date"), 'YYYY-MM') AS bucket,
+              COUNT(*)::int AS count
+            FROM "attendances"
+            WHERE 1 = 1
+              ${filters.startDate ? Prisma.sql`AND "date" >= ${new Date(filters.startDate)}` : Prisma.empty}
+              ${filters.endDate ? Prisma.sql`AND "date" <= ${new Date(filters.endDate)}` : Prisma.empty}
+            GROUP BY 1
+            ORDER BY 1 ASC
+          `,
     ]);
 
     return {
@@ -566,17 +632,29 @@ class ReportRepository {
       }),
     ]);
 
-    const issuanceTrend = await prisma.$queryRaw`
-      SELECT
-        TO_CHAR(DATE_TRUNC('month', "issue_date"), 'YYYY-MM') AS bucket,
-        COUNT(*)::int AS count
-      FROM "certificates"
-      WHERE 1 = 1
-        ${filters.startDate ? Prisma.sql`AND "issue_date" >= ${new Date(filters.startDate)}` : Prisma.empty}
-        ${filters.endDate ? Prisma.sql`AND "issue_date" <= ${new Date(filters.endDate)}` : Prisma.empty}
-      GROUP BY 1
-      ORDER BY 1 ASC
-    `;
+    const issuanceTrend = isSqlite
+      ? await prisma.$queryRawUnsafe(`
+          SELECT
+            strftime('%Y-%m', "issue_date") AS bucket,
+            CAST(COUNT(*) AS INT) AS count
+          FROM "certificates"
+          WHERE 1 = 1
+            ${filters.startDate ? `AND "issue_date" >= '${new Date(filters.startDate).toISOString()}'` : ''}
+            ${filters.endDate ? `AND "issue_date" <= '${new Date(filters.endDate).toISOString()}'` : ''}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `)
+      : await prisma.$queryRaw`
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', "issue_date"), 'YYYY-MM') AS bucket,
+            COUNT(*)::int AS count
+          FROM "certificates"
+          WHERE 1 = 1
+            ${filters.startDate ? Prisma.sql`AND "issue_date" >= ${new Date(filters.startDate)}` : Prisma.empty}
+            ${filters.endDate ? Prisma.sql`AND "issue_date" <= ${new Date(filters.endDate)}` : Prisma.empty}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `;
 
     return {
       totalCertificates,
@@ -597,18 +675,31 @@ class ReportRepository {
     const startDate = new Date();
     startDate.setMonth(startDate.getMonth() - months);
 
-    const rows = await prisma.$queryRaw`
-      SELECT
-        TO_CHAR(DATE_TRUNC('month', "paid_at"), 'YYYY-MM') AS bucket,
-        COUNT(*)::int AS count,
-        COALESCE(SUM("paid_amount"), 0)::float AS amount
-      FROM "fees"
-      WHERE "paid_at" IS NOT NULL
-        AND "paid_at" >= ${toDate(filters.startDate) || startDate}
-        ${filters.endDate ? Prisma.sql`AND "paid_at" <= ${new Date(filters.endDate)}` : Prisma.empty}
-      GROUP BY 1
-      ORDER BY 1 ASC
-    `;
+    const rows = isSqlite
+      ? await prisma.$queryRawUnsafe(`
+          SELECT
+            strftime('%Y-%m', "paid_at") AS bucket,
+            CAST(COUNT(*) AS INT) AS count,
+            COALESCE(SUM("paid_amount"), 0) AS amount
+          FROM "student_fees"
+          WHERE "paid_at" IS NOT NULL
+            AND "paid_at" >= '${new Date(toDate(filters.startDate) || startDate).toISOString()}'
+            ${filters.endDate ? `AND "paid_at" <= '${new Date(filters.endDate).toISOString()}'` : ''}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `)
+      : await prisma.$queryRaw`
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', "paid_at"), 'YYYY-MM') AS bucket,
+            COUNT(*)::int AS count,
+            COALESCE(SUM("paid_amount"), 0)::float AS amount
+          FROM "fees"
+          WHERE "paid_at" IS NOT NULL
+            AND "paid_at" >= ${toDate(filters.startDate) || startDate}
+            ${filters.endDate ? Prisma.sql`AND "paid_at" <= ${new Date(filters.endDate)}` : Prisma.empty}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `;
 
     return rows;
   }

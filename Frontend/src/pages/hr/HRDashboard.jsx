@@ -286,7 +286,7 @@ export default function HRDashboard() {
       {/* Add Student Mockup Modal */}
       {showAddStudentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-gray-150 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-gray-50 flex justify-between items-center bg-gradient-to-r from-pink-50 to-indigo-50/60">
               <h3 className="text-base font-black text-gray-900 flex items-center gap-2">
                 <Sparkles size={16} className="text-pink-500" />
@@ -519,7 +519,7 @@ export default function HRDashboard() {
         <div className="lg:col-span-2 space-y-8">
           
           {/* Recent Admission Applications Table */}
-          <div className="bg-white/80 backdrop-blur-md border border-gray-150 rounded-3xl p-6 shadow-sm">
+          <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
             <div className="flex justify-between items-center mb-6">
               <div>
                 <h3 className="text-sm font-extrabold text-gray-900">Recent Student Applications</h3>
@@ -601,7 +601,7 @@ export default function HRDashboard() {
           </div>
 
           {/* Document Verification Queue Section */}
-          <div className="bg-white/80 backdrop-blur-md border border-gray-150 rounded-3xl p-6 shadow-sm">
+          <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
             <h3 className="text-sm font-extrabold text-gray-900 mb-2">Document Verification Queue</h3>
             <p className="text-[10px] text-gray-400 font-semibold mb-6">Review upload checklist. Tap labels to approve instantly.</p>
             
@@ -624,7 +624,7 @@ export default function HRDashboard() {
                       className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase border transition ${
                         item.aadhaar === "Verified" 
                           ? "bg-emerald-50 text-emerald-600 border-emerald-100 cursor-default" 
-                          : "bg-white text-gray-400 border-gray-150 hover:border-pink-300 hover:text-pink-500"
+                          : "bg-white text-gray-400 border-gray-100 hover:border-pink-300 hover:text-pink-500"
                       }`}
                     >
                       Aadhaar: {item.aadhaar}
@@ -636,7 +636,7 @@ export default function HRDashboard() {
                       className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase border transition ${
                         item.resume === "Verified" 
                           ? "bg-emerald-50 text-emerald-600 border-emerald-100 cursor-default" 
-                          : "bg-white text-gray-400 border-gray-150 hover:border-pink-300 hover:text-pink-500"
+                          : "bg-white text-gray-400 border-gray-100 hover:border-pink-300 hover:text-pink-500"
                       }`}
                     >
                       Resume: {item.resume}
@@ -648,7 +648,7 @@ export default function HRDashboard() {
                       className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase border transition ${
                         item.collegeId === "Verified" 
                           ? "bg-emerald-50 text-emerald-600 border-emerald-100 cursor-default" 
-                          : "bg-white text-gray-400 border-gray-150 hover:border-pink-300 hover:text-pink-500"
+                          : "bg-white text-gray-400 border-gray-100 hover:border-pink-300 hover:text-pink-500"
                       }`}
                     >
                       College ID: {item.collegeId}
@@ -660,7 +660,7 @@ export default function HRDashboard() {
                       className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase border transition ${
                         item.marksheet === "Verified" 
                           ? "bg-emerald-50 text-emerald-600 border-emerald-100 cursor-default" 
-                          : "bg-white text-gray-400 border-gray-150 hover:border-pink-300 hover:text-pink-500"
+                          : "bg-white text-gray-400 border-gray-100 hover:border-pink-300 hover:text-pink-500"
                       }`}
                     >
                       Marksheet: {item.marksheet}
@@ -675,7 +675,7 @@ export default function HRDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             
             {/* Fee Collection Status */}
-            <div className="bg-white/80 backdrop-blur-md border border-gray-150 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+            <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
               <div>
                 <h3 className="text-sm font-extrabold text-gray-900 mb-4 flex items-center justify-between">
                   <span>Fee Collection Status</span>
@@ -715,7 +715,7 @@ export default function HRDashboard() {
             </div>
 
             {/* Communication Panel */}
-            <div className="bg-white/80 backdrop-blur-md border border-gray-150 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+            <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
               <div>
                 <h3 className="text-sm font-extrabold text-gray-900 mb-3">Communication Panel</h3>
                 
@@ -819,7 +819,7 @@ export default function HRDashboard() {
         <div className="space-y-8">
           
           {/* Quick Actions Panel */}
-          <div className="bg-white/80 backdrop-blur-md border border-gray-150 rounded-3xl p-6 shadow-sm">
+          <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
             <h3 className="text-sm font-extrabold text-gray-900 mb-4">Quick Actions</h3>
             
             <div className="grid grid-cols-2 gap-3.5">
@@ -919,7 +919,7 @@ export default function HRDashboard() {
           </div>
 
           {/* Today's Schedule */}
-          <div className="bg-white/80 backdrop-blur-md border border-gray-150 rounded-3xl p-6 shadow-sm">
+          <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
             <h3 className="text-sm font-extrabold text-gray-900 mb-5 flex items-center justify-between">
               <span>Today's Schedule</span>
               <span className="px-2 py-0.5 rounded bg-pink-50 text-[9px] font-black text-pink-500 border border-pink-100">
@@ -983,7 +983,7 @@ export default function HRDashboard() {
           </div>
 
           {/* Pending Tasks Checklist */}
-          <div className="bg-white/80 backdrop-blur-md border border-gray-150 rounded-3xl p-6 shadow-sm">
+          <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
             <h3 className="text-sm font-extrabold text-gray-900 mb-4 flex items-center justify-between">
               <span>Pending Tasks</span>
               <span className="text-[10px] text-gray-400 font-bold">
@@ -1016,7 +1016,7 @@ export default function HRDashboard() {
           </div>
 
           {/* Recent Activities */}
-          <div className="bg-white/80 backdrop-blur-md border border-gray-150 rounded-3xl p-6 shadow-sm">
+          <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
             <h3 className="text-sm font-extrabold text-gray-900 mb-4">Recent Activities</h3>
             
             <div className="space-y-4 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-[1.5px] before:bg-gray-100">
@@ -1058,7 +1058,7 @@ export default function HRDashboard() {
           </div>
 
           {/* Announcements Section */}
-          <div className="bg-white/80 backdrop-blur-md border border-gray-150 rounded-3xl p-6 shadow-sm">
+          <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm">
             <h3 className="text-sm font-extrabold text-gray-900 mb-4 flex items-center gap-2">
               <Volume2 size={16} className="text-pink-500 animate-bounce" />
               Announcements

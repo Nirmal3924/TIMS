@@ -1,8 +1,8 @@
 require('dotenv').config();
-const { PrismaClient } = require('@prisma/client');
+const { getPrisma } = require('../src/config/db');
 const bcrypt = require('bcryptjs');
 
-const prisma = new PrismaClient();
+const prisma = getPrisma();
 
 async function main() {
   console.log('Seeding database...');
@@ -163,7 +163,7 @@ async function main() {
 
   // 8. Create Enrollment
   await prisma.enrollment.upsert({
-    where: { studentId_courseId_batchId: { studentId: student.id, courseId: course.id, batchId: batch.id } },
+    where: { studentId: student.id, courseId: course.id, batchId: batch.id },
     update: {},
     create: {
       studentId: student.id,

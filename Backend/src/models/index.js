@@ -2,14 +2,27 @@ const { Sequelize, DataTypes } = require('sequelize');
 
 // Initialize Sequelize dynamically using the DATABASE_URL environment variable
 const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:qwer@localhost:5432/company';
-const sequelize = new Sequelize(dbUrl, {
-  dialect: 'postgres',
+const isSqlite = dbUrl.startsWith('file:') || dbUrl.startsWith('sqlite:');
+
+const sequelizeOptions = {
+  dialect: isSqlite ? 'sqlite' : 'postgres',
   logging: process.env.NODE_ENV === 'development' ? console.log : false,
   define: {
     timestamps: true,
     underscored: false,
   },
-});
+};
+
+if (isSqlite) {
+  // Extract path from file:./dev.db or sqlite:./dev.db
+  const dbPath = dbUrl.replace(/^(file:|sqlite:)/, '');
+  sequelizeOptions.storage = dbPath;
+}
+
+const sequelize = isSqlite 
+  ? new Sequelize(sequelizeOptions) 
+  : new Sequelize(dbUrl, sequelizeOptions);
+
 
 // Intercept define to globally specify default timestamp attributes.
 // This ensures that sync({ alter: true }) adds columns with a DEFAULT constraint,
@@ -191,6 +204,24 @@ const StudentFee = sequelize.define('StudentFee', {
   createdAt: { type: DataTypes.DATE, field: 'created_at' },
   updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
 }, { tableName: 'student_fees' });
+
+const Fee = sequelize.define('Fee', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
+  feeType: { type: DataTypes.STRING, allowNull: false, field: 'fee_type' },
+  amount: { type: DataTypes.FLOAT, allowNull: false },
+  paidAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'paid_amount' },
+  remainingAmount: { type: DataTypes.FLOAT, allowNull: false, field: 'remaining_amount' },
+  dueDate: { type: DataTypes.DATE, allowNull: false, field: 'due_date' },
+  status: { type: DataTypes.STRING, defaultValue: 'PENDING' },
+  paymentMethod: { type: DataTypes.STRING, field: 'payment_method' },
+  transactionId: { type: DataTypes.STRING, field: 'transaction_id' },
+  receiptNumber: { type: DataTypes.STRING, field: 'receipt_number' },
+  remarks: { type: DataTypes.TEXT },
+  paidAt: { type: DataTypes.DATE, field: 'paid_at' },
+  createdAt: { type: DataTypes.DATE },
+  updatedAt: { type: DataTypes.DATE }
+}, { tableName: 'fees' });
 
 const Payment = sequelize.define('Payment', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -449,6 +480,9 @@ Attendance.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
 Student.hasMany(StudentFee, { foreignKey: 'studentId', as: 'studentFees', onDelete: 'CASCADE' });
 StudentFee.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
 
+Student.hasMany(Fee, { foreignKey: 'studentId', as: 'fees', onDelete: 'CASCADE' });
+Fee.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
+
 Student.hasMany(Payment, { foreignKey: 'studentId', as: 'payments', onDelete: 'CASCADE' });
 Payment.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
 
@@ -530,9 +564,35 @@ Submission.belongsTo(Assignment, { foreignKey: 'assignmentId', as: 'assignment' 
 Document.hasMany(VerificationHistory, { foreignKey: 'documentId', as: 'history', onDelete: 'CASCADE' });
 VerificationHistory.belongsTo(Document, { foreignKey: 'documentId', as: 'document' });
 
+const participantsType = isSqlite 
+  ? DataTypes.TEXT 
+  : DataTypes.ARRAY(DataTypes.STRING);
+
 const Conversation = sequelize.define('Conversation', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  participants: { type: DataTypes.ARRAY(DataTypes.STRING), allowNull: false },
+  participants: {
+    type: participantsType,
+    allowNull: false,
+    get() {
+      const rawValue = this.getDataValue('participants');
+      if (!rawValue) return [];
+      if (isSqlite) {
+        try {
+          return typeof rawValue === 'string' ? JSON.parse(rawValue) : rawValue;
+        } catch (e) {
+          return [];
+        }
+      }
+      return rawValue;
+    },
+    set(val) {
+      if (isSqlite) {
+        this.setDataValue('participants', JSON.stringify(val || []));
+      } else {
+        this.setDataValue('participants', val);
+      }
+    }
+  },
   lastMessage: { type: DataTypes.TEXT, field: 'last_message' },
   createdAt: { type: DataTypes.DATE, field: 'created_at' },
   updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
@@ -608,6 +668,7 @@ module.exports = {
   Attendance,
   FeeStructure,
   StudentFee,
+  Fee,
   Payment,
   RefundRequest,
   Project,

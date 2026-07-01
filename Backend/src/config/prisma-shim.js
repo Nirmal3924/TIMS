@@ -1,6 +1,9 @@
 const { Op } = require('sequelize');
 const models = require('../models');
 
+const isSqlite = models.sequelize?.options?.dialect === 'sqlite';
+const likeOp = isSqlite ? Op.like : Op.iLike;
+
 // Helper to convert Prisma query conditions to Sequelize format
 function translateWhere(prismaWhere) {
   if (!prismaWhere) return {};
@@ -25,13 +28,13 @@ function translateWhere(prismaWhere) {
         else if (op === 'notIn') fieldOperators[Op.notIn] = val;
         else if (op === 'not') fieldOperators[Op.not] = val;
         else if (op === 'contains') {
-          fieldOperators[Op.iLike] = `%${val}%`;
+          fieldOperators[likeOp] = `%${val}%`;
         } else if (op === 'startsWith') {
-          fieldOperators[Op.iLike] = `${val}%`;
+          fieldOperators[likeOp] = `${val}%`;
         } else if (op === 'endsWith') {
-          fieldOperators[Op.iLike] = `%${val}`;
+          fieldOperators[likeOp] = `%${val}`;
         } else if (op === 'mode') {
-          // Mode 'insensitive' is handled by iLike
+          // Mode 'insensitive' is handled by like/iLike
         } else if (op === 'has') {
           fieldOperators[Op.contains] = [val];
         } else if (op === 'hasEvery') {

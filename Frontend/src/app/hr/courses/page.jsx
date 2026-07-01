@@ -14,11 +14,14 @@ import {
   BookOpen,
   CheckCircle,
   AlertCircle,
+  Grid,
+  List,
 } from "lucide-react";
 import useCourseStore from "@/store/courseStore";
 import AnalyticsCard from "@/components/dashboard/AnalyticsCard";
 
 export default function HrCoursesPage() {
+  const [viewMode, setViewMode] = useState("grid");
   // ============================================
   // STORE STATE & ACTIONS
   // ============================================
@@ -382,6 +385,34 @@ export default function HrCoursesPage() {
               <Filter size={18} />
               Filters
             </button>
+
+            {/* View Mode Switcher */}
+            <div className="flex border border-gray-200 rounded-xl overflow-hidden bg-white">
+              <button
+                type="button"
+                onClick={() => setViewMode("grid")}
+                className={`p-2 transition-colors ${
+                  viewMode === "grid"
+                    ? "bg-blue-50 text-blue-600"
+                    : "text-gray-500 hover:text-gray-700 hover:bg-gray-50"
+                }`}
+                title="Card View"
+              >
+                <Grid size={20} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`p-2 border-l border-gray-200 transition-colors ${
+                  viewMode === "list"
+                    ? "bg-blue-50 text-blue-600"
+                    : "text-gray-500 hover:text-gray-700 hover:bg-gray-50"
+                }`}
+                title="Table View"
+              >
+                <List size={20} />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -413,35 +444,15 @@ export default function HrCoursesPage() {
         )}
       </div>
 
-      {/* Bulk Actions Bar */}
-      {selectedCourses.length > 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center justify-between">
-          <p className="text-blue-800 font-medium">
-            {selectedCourses.length} course
-            {selectedCourses.length > 1 ? "s" : ""} selected
-          </p>
-          <div className="flex gap-2">
-            <button
-              onClick={handleBulkDelete}
-              disabled={isDeleting}
-              className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-            >
-              <Trash2 size={16} className="inline mr-1" />
-              {isDeleting ? "Deleting..." : "Delete Selected"}
-            </button>
-            <button onClick={clearSelection} className="btn-secondary text-sm">
-              Clear Selection
-            </button>
-          </div>
-        </div>
-      )}
 
-      {/* Courses Table */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <div className="flex items-center justify-between mb-4">
+
+      {/* Courses Content */}
+      <div className={`${viewMode === "list" ? "bg-white p-6 rounded-2xl border border-gray-100 shadow-sm" : ""}`}>
+        <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-gray-900">
             Courses ({pagination.total})
           </h2>
+
         </div>
 
         {isLoading && courses.length === 0 ? (
@@ -459,124 +470,198 @@ export default function HrCoursesPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b-2 border-gray-200">
-                    <th className="text-left py-3 px-4">
-                      <input
-                        type="checkbox"
-                        checked={isSelectAll}
-                        onChange={toggleSelectAll}
-                        className="w-4 h-4 rounded border-gray-300"
-                      />
-                    </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                      Code
-                    </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                      Name
-                    </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                      Category
-                    </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                      Duration
-                    </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                      Fees
-                    </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                      Status
-                    </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {courses.map((course) => (
-                    <tr
-                      key={course.id}
-                      className={`border-b border-gray-100 hover:bg-gray-50 transition-colors duration-150 ${
-                        selectedCourses.includes(course.id) ? "bg-blue-50" : ""
-                      }`}
-                    >
-                      <td className="py-3 px-4">
-                        <input
-                          type="checkbox"
-                          checked={selectedCourses.includes(course.id)}
-                          onChange={() => toggleCourseSelection(course.id)}
-                          className="w-4 h-4 rounded border-gray-300"
-                        />
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="font-mono text-sm font-bold text-blue-700">
-                          {course.code}
+            {viewMode === "grid" ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {courses.map((course) => (
+                  <div
+                    key={course.id}
+                    className="relative bg-white rounded-2xl border border-gray-100 shadow-sm transition-all duration-200 hover:shadow-md p-6 flex flex-col justify-between"
+                  >
+
+                    <div className="space-y-4">
+                      {/* Category & Status */}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">
+                          {course.category || "General"}
                         </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div>
-                          <p className="font-medium text-gray-900">
-                            {course.name}
-                          </p>
-                          <p className="text-sm text-gray-500 truncate max-w-xs">
-                            {course.description}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-sm text-gray-700">
-                        {course.category || "N/A"}
-                      </td>
-                      <td className="py-3 px-4 text-sm text-gray-700">
-                        {course.duration || "N/A"}
-                      </td>
-                      <td className="py-3 px-4 text-sm font-semibold text-gray-900">
-                        {formatCurrency(course.fees)}
-                      </td>
-                      <td className="py-3 px-4">
                         <StatusBadge status={course.status} />
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <button
-                            className="p-2 hover:bg-blue-50 rounded-lg transition-colors group"
-                            title="View Details"
-                            onClick={() => handleViewCourse(course)}
-                          >
-                            <Eye
-                              size={18}
-                              className="text-gray-600 group-hover:text-blue-600"
-                            />
-                          </button>
-                          <button
-                            className="p-2 hover:bg-yellow-50 rounded-lg transition-colors group"
-                            title="Edit"
-                            onClick={() => handleEditCourse(course)}
-                          >
-                            <Edit2
-                              size={18}
-                              className="text-gray-600 group-hover:text-yellow-600"
-                            />
-                          </button>
-                          <button
-                            className="p-2 hover:bg-red-50 rounded-lg transition-colors group"
-                            title="Delete"
-                            onClick={() => handleDeleteCourse(course)}
-                            disabled={isDeleting}
-                          >
-                            <Trash2
-                              size={18}
-                              className="text-gray-600 group-hover:text-red-600"
-                            />
-                          </button>
+                      </div>
+
+                      {/* Title & Code */}
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-900 line-clamp-1 pr-6" title={course.name}>
+                          {course.name}
+                        </h3>
+                        <p className="text-xs font-mono font-bold text-blue-700 mt-1">
+                          {course.code}
+                        </p>
+                      </div>
+
+                      {/* Description */}
+                      <p className="text-sm text-gray-600 line-clamp-2 min-h-[40px]">
+                        {course.description || "No description provided."}
+                      </p>
+
+                      {/* Divider */}
+                      <div className="border-t border-gray-100 my-2" />
+
+                      {/* Stats (Duration & Fees) */}
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <p className="text-gray-400 text-xs">Duration</p>
+                          <p className="font-semibold text-gray-850 mt-0.5">
+                            {course.duration || "N/A"}
+                          </p>
                         </div>
-                      </td>
+                        <div>
+                          <p className="text-gray-400 text-xs">Course Fees</p>
+                          <p className="font-bold text-blue-600 mt-0.5">
+                            {formatCurrency(course.fees)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Card Actions */}
+                    <div className="flex items-center justify-end gap-2 mt-6 pt-4 border-t border-gray-100">
+                      <button
+                        className="p-2 hover:bg-blue-50 rounded-lg transition-colors group"
+                        title="View Details"
+                        onClick={() => handleViewCourse(course)}
+                      >
+                        <Eye
+                          size={18}
+                          className="text-gray-600 group-hover:text-blue-600"
+                        />
+                      </button>
+                      <button
+                        className="p-2 hover:bg-yellow-50 rounded-lg transition-colors group"
+                        title="Edit"
+                        onClick={() => handleEditCourse(course)}
+                      >
+                        <Edit2
+                          size={18}
+                          className="text-gray-600 group-hover:text-yellow-600"
+                        />
+                      </button>
+                      <button
+                        className="p-2 hover:bg-red-50 rounded-lg transition-colors group"
+                        title="Delete"
+                        onClick={() => handleDeleteCourse(course)}
+                        disabled={isDeleting}
+                      >
+                        <Trash2
+                          size={18}
+                          className="text-gray-600 group-hover:text-red-600"
+                        />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b-2 border-gray-200">
+
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
+                        Code
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
+                        Name
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
+                        Category
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
+                        Duration
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
+                        Fees
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
+                        Status
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
+                        Actions
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {courses.map((course) => (
+                      <tr
+                        key={course.id}
+                        className="border-b border-gray-100 hover:bg-gray-50 transition-colors duration-150"
+                      >
+                        <td className="py-3 px-4">
+                          <span className="font-mono text-sm font-bold text-blue-700">
+                            {course.code}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div>
+                            <p className="font-medium text-gray-900">
+                              {course.name}
+                            </p>
+                            <p className="text-sm text-gray-500 truncate max-w-xs">
+                              {course.description}
+                            </p>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-sm text-gray-700">
+                          {course.category || "N/A"}
+                        </td>
+                        <td className="py-3 px-4 text-sm text-gray-700">
+                          {course.duration || "N/A"}
+                        </td>
+                        <td className="py-3 px-4 text-sm font-semibold text-gray-900">
+                          {formatCurrency(course.fees)}
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusBadge status={course.status} />
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2">
+                            <button
+                              className="p-2 hover:bg-blue-50 rounded-lg transition-colors group"
+                              title="View Details"
+                              onClick={() => handleViewCourse(course)}
+                            >
+                              <Eye
+                                size={18}
+                                className="text-gray-600 group-hover:text-blue-600"
+                              />
+                            </button>
+                            <button
+                              className="p-2 hover:bg-yellow-50 rounded-lg transition-colors group"
+                              title="Edit"
+                              onClick={() => handleEditCourse(course)}
+                            >
+                              <Edit2
+                                size={18}
+                                className="text-gray-600 group-hover:text-yellow-600"
+                              />
+                            </button>
+                            <button
+                              className="p-2 hover:bg-red-50 rounded-lg transition-colors group"
+                              title="Delete"
+                              onClick={() => handleDeleteCourse(course)}
+                              disabled={isDeleting}
+                            >
+                              <Trash2
+                                size={18}
+                                className="text-gray-600 group-hover:text-red-600"
+                              />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             {/* Pagination */}
             {pagination.totalPages > 1 && (

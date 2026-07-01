@@ -44,7 +44,7 @@ const navigationConfig = {
     },
     {
       name: "User Approvals",
-      href: "/admin",
+      href: "/admin/user-approvals",
       icon: ShieldCheck,
       badge: true,
     },
@@ -420,13 +420,13 @@ const Sidebar = () => {
         },
         {
           name: "User Approvals",
-          href: role === "ADMIN" ? "/admin" : "/hr",
+          href: role === "ADMIN" ? "/admin/user-approvals" : "/hr/user-approvals",
           icon: ShieldCheck,
           badge: true,
         },
         {
           name: "Student Enrollments",
-          href: "/hr/approvals",
+          href: role === "ADMIN" ? "/admin/enrollments" : "/hr/approvals",
           icon: UserCheck,
         },
         {

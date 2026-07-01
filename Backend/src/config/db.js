@@ -12,13 +12,13 @@ const getPrisma = () => {
 };
 
 const syncDatabase = async () => {
-  // Synchronize database schemas with PostgreSQL
+  // Synchronize database schemas with database provider
   await sequelize.sync();
 
   lastSyncResult = {
     connected: true,
     syncedAt: new Date().toISOString(),
-    provider: 'postgresql',
+    provider: sequelize.options.dialect || 'postgresql',
   };
 
   return lastSyncResult;
