@@ -207,7 +207,7 @@ const StudentFee = sequelize.define('StudentFee', {
 
 const Fee = sequelize.define('Fee', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  studentId: { type: DataTypes.UUID, allowNull: false, field: 'student_id' },
+  studentId: { type: DataTypes.STRING, allowNull: false, field: 'student_id' },
   feeType: { type: DataTypes.STRING, allowNull: false, field: 'fee_type' },
   amount: { type: DataTypes.FLOAT, allowNull: false },
   paidAmount: { type: DataTypes.FLOAT, defaultValue: 0, field: 'paid_amount' },
