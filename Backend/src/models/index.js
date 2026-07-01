@@ -2,34 +2,41 @@ const { Sequelize, DataTypes } = require('sequelize');
 
 // Initialize Sequelize dynamically using the DATABASE_URL environment variable
 const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:qwer@localhost:5432/company';
-const sequelize = new Sequelize(dbUrl, {
-  dialect: 'postgres',
+const isSqlite = dbUrl.startsWith('file:') || dbUrl.startsWith('sqlite:');
+
+const sequelizeOptions = {
+  dialect: isSqlite ? 'sqlite' : 'postgres',
   logging: process.env.NODE_ENV === 'development' ? console.log : false,
   define: {
     timestamps: true,
   },
-});
+};
+
+if (isSqlite) {
+  const dbPath = dbUrl.replace(/^(file:|sqlite:)/, '');
+  sequelizeOptions.storage = dbPath;
+}
+
+const sequelize = isSqlite 
+  ? new Sequelize(sequelizeOptions) 
+  : new Sequelize(dbUrl, sequelizeOptions);
 
 const originalDefine = sequelize.define.bind(sequelize);
-sequelize.define = function(modelName, attributes, options) {
-  if (!options) options = {};
-  if (options.timestamps !== false) {
-    if (!attributes.createdAt) {
-      attributes.createdAt = {
-        type: DataTypes.DATE,
-        allowNull: false,
-        defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
-      };
-    }
-    if (!attributes.updatedAt) {
-      attributes.updatedAt = {
-        type: DataTypes.DATE,
-        allowNull: false,
-        defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
-      };
-    }
-  }
-  return originalDefine(modelName, attributes, options);
+sequelize.define = function (modelName, attributes, options) {
+  const mergedAttributes = {
+    ...attributes,
+    createdAt: {
+      type: DataTypes.DATE,
+      defaultValue: DataTypes.NOW,
+      field: 'created_at',
+    },
+    updatedAt: {
+      type: DataTypes.DATE,
+      defaultValue: DataTypes.NOW,
+      field: 'updated_at',
+    },
+  };
+  return originalDefine(modelName, mergedAttributes, options);
 };
 
 // Define Models
