@@ -51,7 +51,6 @@ const formatCurrency = (val) => {
     maximumFractionDigits: 0,
   }).format(val || 0);
 };
-
 export default function AdminFeesPage() {
   const {
     structures,

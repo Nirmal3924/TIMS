@@ -11,7 +11,8 @@ class HRService {
         data: summary,
       };
     } catch (error) {
-      throw new AppError('Failed to calculate HR statistics summary', 500);
+      console.error("HR Dashboard Summary Error:", error);
+      throw new AppError(`Failed to calculate HR statistics summary: ${error.message}`, 500);
     }
   }
 

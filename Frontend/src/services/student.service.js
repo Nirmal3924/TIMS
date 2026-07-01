@@ -421,6 +421,28 @@ class StudentService {
     link.remove();
     window.URL.revokeObjectURL(url);
   }
+
+  // Get logged in student's certificates
+  async getCertificates() {
+    try {
+      const response = await api.get("/students/certificates");
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  // Download certificate PDF by course ID
+  async downloadCertificate(courseId) {
+    try {
+      const response = await api.get(`/students/certificates/download/${courseId}`, {
+        responseType: "blob",
+      });
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  }
 }
 
 // Export singleton instance

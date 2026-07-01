@@ -7,7 +7,8 @@ export default function RegisterRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace("/auth/signup");
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    router.replace(`/auth/signup${search}`);
   }, [router]);
 
   return null;

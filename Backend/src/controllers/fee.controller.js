@@ -119,12 +119,17 @@ class FeeController {
         batchId = '',
       } = req.query;
 
+      let targetStudentId = studentId;
+      if (req.user && req.user.role === 'STUDENT') {
+        targetStudentId = req.user.studentProfileId;
+      }
+
       const result = await feeService.getStudentFees({
         page: parseInt(page),
         limit: parseInt(limit),
         search,
         status,
-        studentId,
+        studentId: targetStudentId,
         courseId,
         batchId,
       });
@@ -199,7 +204,13 @@ class FeeController {
   async getPaymentsByStudentId(req, res, next) {
     try {
       const { studentId } = req.params;
-      const result = await feeService.getPaymentsByStudentId(studentId);
+      
+      let targetStudentId = studentId;
+      if (req.user && req.user.role === 'STUDENT') {
+        targetStudentId = req.user.studentProfileId;
+      }
+      
+      const result = await feeService.getPaymentsByStudentId(targetStudentId);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -257,6 +268,14 @@ class FeeController {
   async downloadReceipt(req, res, next) {
     try {
       const { id } = req.params;
+      
+      if (req.user && req.user.role === 'STUDENT') {
+        const payment = await feeService.getPaymentById(id);
+        if (!payment || payment.studentId !== req.user.studentProfileId) {
+          throw new AppError('Access denied. You can only download your own receipts.', 403);
+        }
+      }
+
       const pdfBuffer = await feeService.generateReceiptPDF(id);
       
       res.setHeader('Content-Type', 'application/pdf');

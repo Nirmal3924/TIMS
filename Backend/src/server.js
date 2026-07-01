@@ -18,31 +18,32 @@ const startServer = async () => {
     const gateway = await initializeGateway();
 
     server.listen(PORT, () => {
-      logger.info('='.repeat(60));
-      logger.info('TIMS Backend Server Started Successfully');
-      logger.info('='.repeat(60));
-      logger.info(`Environment: ${NODE_ENV}`);
-      logger.info(`Port: ${PORT}`);
-      logger.info(`API URL: http://localhost:${PORT}/api/v1`);
-      logger.info(`Health Check: http://localhost:${PORT}/api/v1/health`);
-      logger.info(`Gateway Status: http://localhost:${PORT}/api/v1/status`);
-      logger.info(`Database: ${gateway.database?.status || 'connected'}`);
-      logger.info(`Route Modules: ${gateway.modules}`);
-      logger.info('='.repeat(60));
+      logger.blank();
+      logger.server(`${'━'.repeat(50)}`);
+      logger.server(`  TIMS Backend Server`);
+      logger.server(`${'━'.repeat(50)}`);
+      logger.blank();
+      logger.info(`Environment   →  ${NODE_ENV}`);
+      logger.info(`Port          →  ${PORT}`);
+      logger.info(`API URL       →  http://localhost:${PORT}/api/v1`);
+      logger.info(`Database      →  ${gateway.database?.connected ? 'Connected' : 'Disconnected'}`);
+      logger.info(`Routes        →  ${gateway.modules} modules loaded`);
+      logger.blank();
+      logger.server(`${'━'.repeat(50)}`);
+      logger.server(`  Ready and accepting connections`);
+      logger.server(`${'━'.repeat(50)}`);
+      logger.blank();
 
       // Start scheduled messages cron processor (every 60 seconds)
       const communicationService = require('./services/communication.service');
       setInterval(() => {
         communicationService.processScheduledMessages().catch((err) => {
-          logger.error('Failed to process scheduled messages:', err.message);
+          logger.error('Scheduled messages:', err.message);
         });
       }, 60000);
-
-      logger.info(`Started at: ${new Date().toLocaleString()}`);
-      logger.info('='.repeat(60));
     });
   } catch (error) {
-    logger.error('Failed to initialize API gateway or database sync:', error.message);
+    logger.error('Server failed to start:', error.message);
     process.exit(1);
   }
 };
@@ -60,4 +61,5 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 startServer();
 
+// Trigger reload after database schema migration (updated)
 module.exports = server;

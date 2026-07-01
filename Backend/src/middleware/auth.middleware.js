@@ -46,16 +46,9 @@ const resolveUserFromDatabase = async (userId) => {
 
   return prisma.user.findUnique({
     where: { id: userId },
-    select: {
-      id: true,
-      email: true,
-      role: true,
-      name: true,
-      phone: true,
-      avatar: true,
-      isActive: true,
-      student: { select: { id: true, studentId: true } },
-      trainer: { select: { id: true, trainerId: true } },
+    include: {
+      student: true,
+      trainer: true,
     },
   });
 };

@@ -81,6 +81,30 @@ router.get('/email/:email', authorize('ADMIN', 'HR'), studentController.getStude
 // GET /api/v1/students/student-id/:studentId - Get student by student ID
 router.get('/student-id/:studentId', authorize('ADMIN', 'HR', 'TRAINER'), studentController.getStudentByStudentId);
 
+// POST /api/v1/students/purchase - Purchase a course and enroll (defined before /:id wildcard)
+router.post('/purchase', authorize('STUDENT'), studentController.purchaseCourse);
+
+// GET /api/v1/students/my-enrollments - Get logged in student's enrollments (defined before /:id wildcard)
+router.get('/my-enrollments', authorize('STUDENT'), studentController.getMyEnrollments);
+
+// GET /api/v1/students/dashboard - Get logged in student's dashboard data
+router.get('/dashboard', authorize('STUDENT'), studentController.getStudentDashboard);
+
+// GET /api/v1/students/profile - Get logged in student's profile data
+router.get('/profile', authorize('STUDENT'), studentController.getStudentProfile);
+
+// GET /api/v1/students/my-courses - Get logged in student's courses
+router.get('/my-courses', authorize('STUDENT'), studentController.getStudentCourses);
+
+// GET /api/v1/students/my-batch - Get logged in student's batch details
+router.get('/my-batch', authorize('STUDENT'), studentController.getMyBatch);
+
+// GET /api/v1/students/certificates - Get logged in student's certificates
+router.get('/certificates', authorize('STUDENT'), studentController.getStudentCertificates);
+
+// GET /api/v1/students/certificates/download/:courseId - Download certificate PDF by course ID
+router.get('/certificates/download/:courseId', authorize('STUDENT'), studentController.downloadCertificate);
+
 // GET /api/v1/students/:id - Get student by ID (detailed)
 router.get('/:id', authorize('ADMIN', 'HR', 'TRAINER', 'STUDENT'), studentController.getStudentById);
 

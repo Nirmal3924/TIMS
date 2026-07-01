@@ -25,8 +25,8 @@ const MODULE_POLICIES = Object.freeze({
     description: 'Batch scheduling — admin, hr and assigned trainers',
   },
   courses: {
-    roles: ['SUPER_ADMIN', 'ADMIN', 'TRAINER', 'STUDENT', 'HR'],
-    description: 'Course catalog — readable by all authenticated roles',
+    publicGateway: true,
+    description: 'Course catalog — readable by public, writeable by admin/hr',
   },
   fees: {
     roles: ['SUPER_ADMIN', 'ADMIN', 'HR', 'STUDENT'],

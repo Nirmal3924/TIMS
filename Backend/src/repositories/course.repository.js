@@ -4,7 +4,7 @@ const prisma = getPrisma();
 
 class CourseRepository {
   // Get all courses with pagination and filters
-  async getAllCourses(page = 1, limit = 10, search = '', status = '', category = '', user = null) {
+  async getAllCourses(page = 1, limit = 10, search = '', status = '', category = '', user = null, enrolledOnly = false) {
     const skip = (page - 1) * limit;
     
     const where = {};
@@ -33,7 +33,7 @@ class CourseRepository {
             trainerId: user.trainerProfileId,
           },
         };
-      } else if (user.role === 'STUDENT') {
+      } else if (user.role === 'STUDENT' && enrolledOnly) {
         where.enrollments = {
           some: {
             studentId: user.studentProfileId,

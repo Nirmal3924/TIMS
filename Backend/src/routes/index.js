@@ -33,6 +33,7 @@ const searchRoutes = require('./search.routes');
 const auditRoutes = require('./audit.routes');
 // const certificateRoutes = require('./certificate.routes'); // Not implemented yet
 // const reportRoutes = require('./report.routes'); // Not implemented yet
+const paymentRoutes = require('./payment.routes');
 
 // ============================================
 // CENTRAL ROUTER CONFIGURATION
@@ -185,6 +186,12 @@ const centralRouteRegistry = [
     label: 'audit',
     module: 'Audit logs tracking',
     routes: auditRoutes,
+  },
+  {
+    path: '/payments',
+    label: 'payments',
+    module: 'Razorpay Payments',
+    routes: paymentRoutes,
   },
 ];
 

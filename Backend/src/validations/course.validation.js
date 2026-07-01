@@ -45,6 +45,7 @@ const courseQuerySchema = z.object({
   search: z.string().trim().default(''),
   status: z.string().trim().default(''),
   category: z.string().trim().default(''),
+  enrolledOnly: z.preprocess((val) => val === 'true' || val === true, z.boolean().optional().default(false)),
 });
 
 module.exports = {

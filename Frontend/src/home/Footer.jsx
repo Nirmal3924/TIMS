@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import Matter from 'matter-js';
 import Link from 'next/link';
 
 export default function Footer() {
@@ -10,6 +9,18 @@ export default function Footer() {
   const engineRef = useRef(null);
   
   const [hasStarted, setHasStarted] = useState(false);
+  const [Matter, setMatter] = useState(null);
+
+  // Dynamic import on scroll/trigger
+  useEffect(() => {
+    if (hasStarted && !Matter) {
+      import('matter-js').then((module) => {
+        setMatter(module.default);
+      }).catch(err => {
+        console.error("Failed to load matter-js dynamically:", err);
+      });
+    }
+  }, [hasStarted, Matter]);
 
   // Intersection Observer to trigger physics when scrolled into view
   useEffect(() => {
@@ -31,7 +42,7 @@ export default function Footer() {
   }, [hasStarted]);
 
   useEffect(() => {
-    if (!hasStarted) return; // Wait until visible
+    if (!hasStarted || !Matter) return; // Wait until visible and loaded
 
     // Setup Matter.js Engine
     const Engine = Matter.Engine,
@@ -283,7 +294,7 @@ export default function Footer() {
         render.canvas.remove();
       }
     };
-  }, [hasStarted]);
+  }, [hasStarted, Matter]);
 
   return (
     <section ref={sectionRef} className="relative w-full h-[900px] bg-[#EAF0F8] overflow-hidden">

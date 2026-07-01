@@ -118,9 +118,9 @@ model Student {
   fullName         String   @map("full_name")
   email            String   @unique
   phone            String
-  college          String
-  course           String
-  batch            String
+  college          String?
+  course           String?
+  batch            String?
   status           String   @default("Active")
   joiningDate      DateTime @map("joining_date") @default(now())
   endDate          DateTime? @map("end_date")
@@ -214,6 +214,7 @@ model Course {
   enrollments  Enrollment[]
   feeStructure FeeStructure?
   studentFees  StudentFee[]
+  payments     Payment[]
   
   @@map("courses")
 }
@@ -312,23 +313,28 @@ model StudentFee {
 }
 
 model Payment {
-  id             String          @id @default(uuid())
-  receiptNumber  String          @unique @map("receipt_number")
-  studentId      String          @map("student_id")
-  student        Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  feeRecordId    String          @map("fee_record_id")
-  feeRecord      StudentFee      @relation(fields: [feeRecordId], references: [id], onDelete: Cascade)
-  amount         Float
-  paymentMethod  String          @map("payment_method")
-  transactionId  String?         @map("transaction_id")
-  remarks        String?
-  paymentDate    DateTime        @default(now()) @map("payment_date")
-  collectedBy    String          @map("collected_by")
-  status         String          @default("SUCCESS")
-  createdAt      DateTime        @default(now()) @map("created_at")
-  updatedAt      DateTime        @updatedAt @map("updated_at")
+  id                String          @id @default(uuid())
+  receiptNumber     String?         @unique @map("receipt_number")
+  studentId         String          @map("student_id")
+  student           Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feeRecordId       String?         @map("fee_record_id")
+  feeRecord         StudentFee?     @relation(fields: [feeRecordId], references: [id], onDelete: Cascade)
+  amount            Float
+  paymentMethod     String          @map("payment_method")
+  transactionId     String?         @map("transaction_id")
+  remarks           String?
+  paymentDate       DateTime        @default(now()) @map("payment_date")
+  collectedBy       String?         @map("collected_by")
+  status            String          @default("SUCCESS")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
   
-  refundRequests RefundRequest[]
+  courseId          String?         @map("course_id")
+  course            Course?         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  razorpayOrderId   String?         @map("razorpay_order_id")
+  razorpayPaymentId String?         @map("razorpay_payment_id")
+
+  refundRequests    RefundRequest[]
 
   @@map("payments")
 }

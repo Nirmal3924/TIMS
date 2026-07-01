@@ -35,8 +35,15 @@ const Login = () => {
     try {
       const result = await loginUser({ email, password });
       if (result?.token) {
+        const searchParams = new URLSearchParams(window.location.search);
+        const courseId = searchParams.get("course");
         const userRole = result?.user?.role?.toLowerCase() || "student";
-        router.replace(`/${userRole}`);
+        
+        if (courseId) {
+          router.replace(`/courses/${courseId}`);
+        } else {
+          router.replace(`/${userRole}`);
+        }
       }
     } catch (err) {
       setError(

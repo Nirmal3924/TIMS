@@ -19,7 +19,7 @@ import GlobalSearch from "@/components/dashboard/GlobalSearch";
 import NotificationCenter from "@/components/dashboard/NotificationCenter";
 import useAuthStore from "@/store/authStore";
 
-const Navbar = () => {
+const Navbar = ({ hideToggle = false }) => {
   const pathname = usePathname();
   const { user, role, isAuthenticated, logout, isInitialized } = useAuthStore();
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
@@ -74,13 +74,15 @@ const Navbar = () => {
         {/* Left section: Hamburger & Search Bar */}
         <div className="flex items-center gap-4 flex-1">
           {/* Hamburger Icon */}
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent("toggle-sidebar"))}
-            className="p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200"
-            aria-label="Toggle Navigation Sidebar"
-          >
-            <Menu size={20} className="text-gray-800" />
-          </button>
+          {!hideToggle && (
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent("toggle-sidebar"))}
+              className="p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200"
+              aria-label="Toggle Navigation Sidebar"
+            >
+              <Menu size={20} className="text-gray-800" />
+            </button>
+          )}
 
           {/* Reusable Global Search Bar */}
           <GlobalSearch />

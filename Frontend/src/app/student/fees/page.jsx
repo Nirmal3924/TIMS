@@ -96,29 +96,26 @@ export default function StudentFeesPage() {
   if (!mounted) return null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50 text-gray-800">
-      {/* Header */}
-      <div className="px-6 py-8 bg-white/70 backdrop-blur-md border-b border-indigo-100">
-        <div className="max-w-4xl mx-auto flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-extrabold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-              My Financials
-            </h1>
-            <p className="text-sm font-semibold text-gray-600 mt-2">
-              Track course fee summary, payment history, outstanding balance, and download receipts
-            </p>
-          </div>
-          <button
-            onClick={loadStudentFeeData}
-            className="p-3 rounded-2xl bg-white border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 transition shadow-sm"
-            disabled={isLoading}
-          >
-            <RefreshCw size={18} className={isLoading ? "animate-spin text-indigo-600" : "text-gray-600"} />
-          </button>
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">My Financials</h1>
+          <p className="text-gray-600 mt-1">
+            Track course fee summary, payment history, outstanding balance, and download receipts
+          </p>
         </div>
+        <button
+          onClick={loadStudentFeeData}
+          className="btn-secondary flex items-center gap-2"
+          disabled={isLoading}
+        >
+          <RefreshCw size={18} className={isLoading ? "animate-spin" : ""} />
+          Refresh
+        </button>
       </div>
 
-      <div className="max-w-4xl mx-auto px-6 py-8 space-y-8">
+      <div>
         {error && (
           <div className="bg-rose-50 border border-rose-100 text-rose-800 p-4 rounded-2xl flex items-center gap-2 text-sm font-medium">
             <AlertCircle size={18} className="text-rose-600" />

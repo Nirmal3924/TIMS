@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   BookOpen,
   Calendar,
@@ -25,85 +26,26 @@ import {
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import studentService from "@/services/student.service";
+import api from "@/services/api";
 
 export default function StudentDashboard() {
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const user = useAuthStore((state) => state.user);
 
   // Dynamic state hooks
-  const [studentProfile, setStudentProfile] = useState(null);
-  const [attendanceStats, setAttendanceStats] = useState({ present: 48, absent: 4, percentage: 92.4, total: 52 });
-  const [feeStats, setFeeStats] = useState({ total: 35000, paid: 30000, pending: 5000 });
-  const [projectsList, setProjectsList] = useState([]);
-  const [certificatesCount, setCertificatesCount] = useState(0);
+  const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setMounted(true);
 
     const loadStudentData = async () => {
-      if (!user?.email) return;
       try {
         setLoading(true);
-        // 1. Fetch student profile from database
-        const profileRes = await studentService.getStudentByEmail(user.email);
-        const student = profileRes?.data || profileRes;
-        
-        if (student && student.id) {
-          setStudentProfile(student);
-
-          // 2. Fetch attendance stats
-          try {
-            const attRes = await studentService.getMyAttendanceStats(student.id);
-            if (attRes?.data || attRes) {
-              const data = attRes.data || attRes;
-              setAttendanceStats({
-                present: data.present || 48,
-                absent: data.absent || 4,
-                percentage: data.percentage || 92.4,
-                total: data.total || 52
-              });
-            }
-          } catch (e) {
-            console.warn("Failed to load live attendance stats, using default mocks.");
-          }
-
-          // 3. Fetch fees stats
-          try {
-            const feeRes = await studentService.getMyFeesStats(student.id);
-            const data = feeRes?.data || feeRes;
-            if (data?.stats) {
-              setFeeStats({
-                total: data.stats.total || 35000,
-                paid: data.stats.paid || 30000,
-                pending: data.stats.pending || 5000
-              });
-            }
-          } catch (e) {
-            console.warn("Failed to load live fee stats, using default mocks.");
-          }
-
-          // 4. Fetch projects list
-          try {
-            const projRes = await studentService.getMyProjects(student.id);
-            const data = projRes?.data || projRes;
-            if (Array.isArray(data)) {
-              setProjectsList(data);
-            }
-          } catch (e) {
-            console.warn("Failed to load live projects list.");
-          }
-
-          // 5. Fetch certificates count
-          try {
-            const certRes = await studentService.getMyCertificates(student.id);
-            const data = certRes?.data || certRes;
-            if (Array.isArray(data)) {
-              setCertificatesCount(data.length);
-            }
-          } catch (e) {
-            console.warn("Failed to load live certificates.");
-          }
+        const res = await api.get("/students/dashboard");
+        if (res.data?.success || res.data) {
+          setDashboardData(res.data);
         }
       } catch (err) {
         console.error("Error fetching student dashboard context:", err);
@@ -117,15 +59,20 @@ export default function StudentDashboard() {
 
   if (!mounted) return null;
 
-  // Fallback mocks if no projects fetched
-  const displayProjects = projectsList.length > 0 ? projectsList.slice(0, 3) : [
-    { title: "Redux Toolkit Todo", status: "PENDING", course: "React Framework Course" },
-    { title: "MongoDB Aggregation", status: "Submitted", course: "Database Management" },
-    { title: "REST API Express CRUD", status: "Reviewed", course: "Backend API Basics" }
-  ];
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-650"></div>
+      </div>
+    );
+  }
+
+
+
+  const displayProjects = dashboardData?.projects?.list || [];
 
   return (
-    <div className="space-y-8 pb-12 bg-gray-50/50 min-h-screen text-gray-800 antialiased text-left">
+    <div className="space-y-8 pb-12 relative text-gray-800 antialiased text-left">
       
       {/* Welcome Header Section */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-pink-100/60 via-yellow-100/40 to-indigo-100/50 p-6 md:p-8 border border-white/60 shadow-sm backdrop-blur-md">
@@ -135,7 +82,7 @@ export default function StudentDashboard() {
             Learning Active
           </span>
           <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight leading-tight">
-            Welcome back, {user?.name || studentProfile?.fullName || "Nirmal"} 👋
+            Welcome back, {dashboardData?.student?.fullName || user?.name || ""} 👋
           </h1>
           <p className="mt-2 text-xs md:text-sm font-semibold text-gray-600 leading-relaxed">
             Keep learning and building your future. You have assignments due this week and physical laboratory sessions scheduled.
@@ -159,9 +106,11 @@ export default function StudentDashboard() {
             </div>
           </div>
           <div className="relative z-10">
-            <h3 className="text-2xl font-black text-gray-900 leading-none">01</h3>
+            <h3 className="text-2xl font-black text-gray-900 leading-none">
+              {String(dashboardData?.courses?.total || 0).padStart(2, '0')}
+            </h3>
             <p className="text-[10px] text-gray-500 font-bold mt-1.5 flex items-center gap-1">
-              <span className="text-emerald-500">1 active</span> • Classroom
+              <span className="text-emerald-500">{dashboardData?.courses?.total || 0} active</span> • Classroom
             </p>
           </div>
         </div>
@@ -177,7 +126,7 @@ export default function StudentDashboard() {
           </div>
           <div className="relative z-10">
             <h3 className="text-2xl font-black text-gray-900 leading-none">
-              {attendanceStats?.percentage !== undefined ? attendanceStats.percentage : "92.4"}%
+              {dashboardData?.attendance?.percentage !== undefined ? dashboardData.attendance.percentage : 0}%
             </h3>
             <p className="text-[10px] text-gray-500 font-bold mt-1.5 flex items-center gap-1">
               <span className="text-emerald-500">Regular</span> classroom presence
@@ -196,7 +145,7 @@ export default function StudentDashboard() {
           </div>
           <div className="relative z-10">
             <h3 className="text-2xl font-black text-gray-900 leading-none">
-              {projectsList.filter(p => p.status === "PENDING").length || "01"}
+              {dashboardData?.projects?.pending !== undefined ? String(dashboardData.projects.pending).padStart(2, '0') : "00"}
             </h3>
             <p className="text-[10px] text-rose-500 font-black mt-1.5 flex items-center gap-1">
               <AlertCircle size={10} /> Needs Submission
@@ -214,13 +163,16 @@ export default function StudentDashboard() {
             </div>
           </div>
           <div className="relative z-10">
-            <h3 className="text-2xl font-black text-gray-900 leading-none">{certificatesCount}</h3>
+            <h3 className="text-2xl font-black text-gray-900 leading-none">{dashboardData?.certificates?.earned ?? 0}</h3>
             <p className="text-[10px] text-gray-400 font-bold mt-1.5">Earned certificates</p>
           </div>
         </div>
 
         {/* Due Fees */}
-        <div className="bg-white/80 backdrop-blur-md border border-rose-100/50 rounded-2xl p-5 shadow-sm hover:shadow-md transition duration-300 relative overflow-hidden group">
+        <div
+          onClick={() => router.push("/student/fees")}
+          className="bg-white/80 backdrop-blur-md border border-rose-100/50 rounded-2xl p-5 shadow-sm hover:shadow-md transition duration-300 relative overflow-hidden group cursor-pointer"
+        >
           <div className="absolute top-0 right-0 w-24 h-24 bg-rose-50/40 rounded-bl-full transition-transform duration-300 group-hover:scale-110" />
           <div className="flex justify-between items-start mb-3 relative z-10">
             <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider">Due Fees</span>
@@ -230,7 +182,7 @@ export default function StudentDashboard() {
           </div>
           <div className="relative z-10">
             <h3 className="text-2xl font-black text-gray-900 leading-none">
-              ₹{feeStats?.pending !== undefined ? feeStats.pending.toLocaleString("en-IN") : "5,000"}
+              ₹{dashboardData?.fees?.pendingAmount !== undefined ? dashboardData.fees.pendingAmount.toLocaleString("en-IN") : "0"}
             </h3>
             <p className="text-[10px] text-gray-400 font-bold mt-1.5">
               Pending Installment
@@ -255,17 +207,17 @@ export default function StudentDashboard() {
                   CURRENT COURSE
                 </div>
                 <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 leading-tight">
-                  {studentProfile?.course || "Full Stack Web Development (MERN)"}
+                  {dashboardData?.currentCourse?.title || ""}
                 </h2>
                 
                 {/* Progress Detail */}
                 <div className="space-y-2 max-w-md">
                   <div className="flex justify-between text-xs font-semibold text-gray-600">
-                    <span>Module 4: React State Management & Redux</span>
-                    <span>65% Complete</span>
+                    <span>{dashboardData?.currentCourse?.currentModule || ""}</span>
+                    <span>{dashboardData?.currentCourse?.progress || 0}% Complete</span>
                   </div>
                   <div className="w-full bg-gray-100 rounded-full h-2">
-                    <div className="bg-gradient-to-r from-indigo-500 via-pink-400 to-yellow-400 h-2 rounded-full transition-all duration-500" style={{ width: "65%" }} />
+                    <div className="bg-gradient-to-r from-indigo-500 via-pink-400 to-yellow-400 h-2 rounded-full transition-all duration-500" style={{ width: `${dashboardData?.currentCourse?.progress || 0}%` }} />
                   </div>
                 </div>
                 
@@ -275,7 +227,10 @@ export default function StudentDashboard() {
               </div>
 
               <div className="flex-shrink-0">
-                <button className="inline-flex items-center justify-center gap-2.5 px-6 py-4 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-600 hover:opacity-95 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-indigo-100 hover:shadow-xl hover:-translate-y-0.5 transition duration-200 group/btn">
+                <button
+                  onClick={() => router.push("/student/courses")}
+                  className="inline-flex items-center justify-center gap-2.5 px-6 py-4 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-600 hover:opacity-95 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-indigo-100 hover:shadow-xl hover:-translate-y-0.5 transition duration-200 group/btn"
+                >
                   <Play size={14} fill="currentColor" className="group-hover/btn:scale-110 transition duration-200" />
                   Resume Learning
                 </button>
@@ -457,14 +412,14 @@ export default function StudentDashboard() {
                   className="stroke-emerald-500 transition-all duration-1000"
                   strokeWidth="10"
                   strokeDasharray={376.8}
-                  strokeDashoffset={376.8 - (376.8 * (attendanceStats?.percentage || 92.4)) / 100}
+                  strokeDashoffset={376.8 - (376.8 * (dashboardData?.attendance?.percentage || 0)) / 100}
                   strokeLinecap="round"
                   fill="transparent"
                 />
               </svg>
               <div className="absolute flex flex-col items-center justify-center">
                 <span className="text-2xl font-black text-gray-900">
-                  {attendanceStats?.percentage !== undefined ? attendanceStats.percentage : "92.4"}%
+                  {dashboardData?.attendance?.percentage !== undefined ? dashboardData.attendance.percentage : 0}%
                 </span>
                 <span className="text-[10px] text-gray-400 font-bold uppercase mt-0.5">Present</span>
               </div>
@@ -474,13 +429,13 @@ export default function StudentDashboard() {
               <div className="text-left">
                 <span className="text-[10px] text-gray-400 font-bold block leading-none uppercase">Present Days</span>
                 <span className="text-base font-black text-gray-800 block mt-1.5">
-                  {attendanceStats?.present !== undefined ? attendanceStats.present : "48"} Days
+                  {dashboardData?.attendance?.present !== undefined ? dashboardData.attendance.present : 0} Days
                 </span>
               </div>
               <div className="text-left border-l border-gray-50 pl-4">
                 <span className="text-[10px] text-gray-400 font-bold block leading-none uppercase">Absent Days</span>
-                <span className="text-base font-black text-gray-500 block mt-1.5">
-                  {attendanceStats?.absent !== undefined ? attendanceStats.absent : "04"} Days
+                <span className="text-base font-black text-gray-505 block mt-1.5">
+                  {dashboardData?.attendance?.absent !== undefined ? dashboardData.attendance.absent : 0} Days
                 </span>
               </div>
             </div>
@@ -506,9 +461,9 @@ export default function StudentDashboard() {
                   </span>
                   <h4 className="text-xs font-black text-gray-800 leading-tight">Advanced React Concepts</h4>
                   <p className="text-[10px] text-gray-400 font-bold flex items-center gap-1">
-                    Trainer: <span className="text-gray-600">{studentProfile?.trainerName || "Prashant Sir"}</span> • Room 402
+                    Trainer: <span className="text-gray-600">{dashboardData?.student?.trainerName || ""}</span> • Room 402
                   </p>
-                  <p className="text-[10px] text-gray-500 font-extrabold">10:30 AM - 12:30 PM</p>
+                  <p className="text-[10px] text-gray-505 font-extrabold">10:30 AM - 12:30 PM</p>
                 </div>
               </div>
 
@@ -540,13 +495,13 @@ export default function StudentDashboard() {
                   <div>
                     <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Batch Name</span>
                     <span className="text-xs font-black text-gray-800 block mt-1.5">
-                      {studentProfile?.batch || "MERN_FS_06_2026"}
+                      {dashboardData?.student?.batch || ""}
                     </span>
                   </div>
                   <div>
                     <span className="text-[9px] text-gray-400 font-bold block uppercase leading-none">Trainer</span>
                     <span className="text-xs font-black text-gray-800 block mt-1.5">
-                      {studentProfile?.trainerName || "Prashant Sir"}
+                      {dashboardData?.student?.trainerName || ""}
                     </span>
                   </div>
                   <div>
@@ -587,7 +542,10 @@ export default function StudentDashboard() {
                 </span>
               </button>
 
-              <button className="flex flex-col items-start p-3 bg-emerald-50/40 hover:bg-emerald-50 border border-emerald-100/30 rounded-2xl transition duration-200 text-left group">
+              <button
+                onClick={() => router.push("/student/fees")}
+                className="flex flex-col items-start p-3 bg-emerald-50/40 hover:bg-emerald-50 border border-emerald-100/30 rounded-2xl transition duration-200 text-left group"
+              >
                 <div className="p-2 bg-white rounded-xl text-emerald-500 shadow-sm mb-3">
                   <IndianRupee size={16} />
                 </div>
@@ -597,7 +555,10 @@ export default function StudentDashboard() {
                 </span>
               </button>
 
-              <button className="flex flex-col items-start p-3 bg-indigo-50/40 hover:bg-indigo-50 border border-indigo-100/30 rounded-2xl transition duration-200 text-left group">
+              <button
+                onClick={() => router.push("/student/certificates")}
+                className="flex flex-col items-start p-3 bg-indigo-50/40 hover:bg-indigo-50 border border-indigo-100/30 rounded-2xl transition duration-200 text-left group"
+              >
                 <div className="p-2 bg-white rounded-xl text-indigo-500 shadow-sm mb-3">
                   <Award size={16} />
                 </div>
