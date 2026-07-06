@@ -125,7 +125,7 @@ async function runRepair() {
       'users', 'students', 'trainers', 'hr_profiles', 'courses', 'batches', 
       'attendances', 'projects', 'certificates', 'student_fees', 'payments', 
       'refund_requests', 'enrollments', 'assignments', 'submissions', 
-      'feedbacks', 'conversations', 'messages'
+      'feedbacks', 'conversations', 'messages', 'notifications'
     ];
     for (const table of tablesToRename) {
       const [tableCheck] = await sequelize.query(
@@ -143,7 +143,7 @@ async function runRepair() {
       'users', 'students', 'trainers', 'hr_profiles', 'courses', 'batches', 
       'attendances', 'projects', 'certificates', 'student_fees', 'payments', 
       'refund_requests', 'enrollments', 'assignments', 'submissions', 
-      'feedbacks', 'conversations', 'messages'
+      'feedbacks', 'conversations', 'messages', 'notifications'
     ];
 
     console.log('\n--- Ensuring Timestamps Exist on All Tables ---');

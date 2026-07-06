@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   User,
   Settings,
@@ -20,8 +20,15 @@ import NotificationCenter from "@/components/dashboard/NotificationCenter";
 import Button from "./Button";
 import useAuthStore from "@/store/authStore";
 
+const getAvatarUrl = (avatar) => {
+  if (!avatar) return "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80";
+  if (avatar.startsWith("http://") || avatar.startsWith("https://")) return avatar;
+  return `http://localhost:5000${avatar}`;
+};
+
 const Navbar = ({ hideToggle = false }) => {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, role, isAuthenticated, logout, isInitialized } = useAuthStore();
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -126,10 +133,7 @@ const Navbar = ({ hideToggle = false }) => {
               >
                 {/* User Avatar */}
                 <img
-                  src={
-                    user.avatar ||
-                    "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80"
-                  }
+                  src={getAvatarUrl(user.avatar)}
                   alt={user.fullName || user.name || "User"}
                   className="w-9 h-9 rounded-full object-cover border border-gray-100"
                 />
@@ -187,9 +191,10 @@ const Navbar = ({ hideToggle = false }) => {
                   <div className="border-t border-gray-50 my-1"></div>
 
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       setIsProfileDropdownOpen(false);
-                      logout();
+                      await logout();
+                      router.replace("/");
                     }}
                     className="w-full flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/50 transition"
                   >

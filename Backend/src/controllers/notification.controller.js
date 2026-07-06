@@ -5,43 +5,21 @@ const getNotifications = async (req, res, next) => {
     const prisma = getPrisma();
     const userId = req.user.id;
 
-    // Backward compatibility: Sync existing general notifications for this user into recipients table
-    const generalNotifications = await prisma.notification.findMany({
-      where: { userId }
-    });
-
-    for (const n of generalNotifications) {
-      const exists = await prisma.notificationRecipient.findFirst({
-        where: { notificationId: n.id, userId }
-      });
-      if (!exists) {
-        await prisma.notificationRecipient.create({
-          data: {
-            notificationId: n.id,
-            userId,
-            isRead: n.isRead || false,
-            readAt: n.isRead ? new Date() : null
-          }
-        });
-      }
-    }
-
-    // Query notifications received by the user
-    const recipients = await prisma.notificationRecipient.findMany({
+    // Query notifications received by the user directly from Notification model
+    const notifications = await prisma.notification.findMany({
       where: { userId },
-      include: { notification: true },
       orderBy: [{ createdAt: 'desc' }]
     });
 
-    const formatted = recipients.map(r => ({
-      id: r.id,
-      notificationId: r.notificationId,
-      title: r.notification?.title || 'Notification',
-      message: r.notification?.message || '',
-      type: r.notification?.type || 'INFO',
-      link: r.notification?.link || '',
-      isRead: r.isRead,
-      createdAt: r.createdAt
+    const formatted = notifications.map(n => ({
+      id: n.id,
+      notificationId: n.id,
+      title: n.title || 'Notification',
+      message: n.message || '',
+      type: n.type || 'INFO',
+      link: n.link || '',
+      isRead: n.isRead,
+      createdAt: n.createdAt
     }));
 
     return res.status(200).json({
@@ -60,23 +38,22 @@ const markAsRead = async (req, res, next) => {
     const { id } = req.params;
     const userId = req.user.id;
 
-    // Check if recipient record exists for this user
-    const recipient = await prisma.notificationRecipient.findFirst({
+    // Check if notification exists for this user
+    const notification = await prisma.notification.findFirst({
       where: { id, userId }
     });
 
-    if (!recipient) {
+    if (!notification) {
       return res.status(404).json({
         success: false,
         message: 'Notification not found'
       });
     }
 
-    await prisma.notificationRecipient.update({
+    await prisma.notification.update({
       where: { id },
       data: {
-        isRead: true,
-        readAt: new Date()
+        isRead: true
       }
     });
 

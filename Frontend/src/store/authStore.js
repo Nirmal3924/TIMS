@@ -387,6 +387,17 @@ const useAuthStore = create((set, get) => ({
 
     return true;
   },
+
+  updateUserAvatar: (avatarUrl) => {
+    const currentUser = get().user;
+    if (currentUser) {
+      const updatedUser = { ...currentUser, avatar: avatarUrl };
+      if (typeof window !== "undefined") {
+        localStorage.setItem("user", JSON.stringify(updatedUser));
+      }
+      set({ user: updatedUser });
+    }
+  },
 }));
 
 // ============================================

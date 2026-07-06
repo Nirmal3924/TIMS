@@ -17,7 +17,7 @@ const MODULE_POLICIES = Object.freeze({
     description: 'Student registry — admin, hr, trainer, and student operations',
   },
   trainers: {
-    roles: ['SUPER_ADMIN', 'ADMIN', 'HR'],
+    roles: ['SUPER_ADMIN', 'ADMIN', 'HR', 'TRAINER'],
     description: 'Trainer management — admin and hr operations',
   },
   batches: {

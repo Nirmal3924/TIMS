@@ -130,6 +130,12 @@ model Student {
   state            String?
   pincode          String?
   emergencyContact String? @map("emergency_contact")
+  dateOfBirth      DateTime? @map("date_of_birth")
+  gender           String?
+  country          String?
+  guardianName     String?   @map("guardian_name")
+  bloodGroup       String?   @map("blood_group")
+  bio              String?
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
@@ -167,6 +173,17 @@ model Trainer {
   photo          String?
   status         String   @default("Active")
   joiningDate    DateTime @map("joining_date") @default(now())
+  dateOfBirth    DateTime? @map("date_of_birth")
+  gender         String?
+  address        String?
+  city           String?
+  state          String?
+  country        String?
+  pincode        String?
+  emergencyContact String? @map("emergency_contact")
+  bloodGroup     String?  @map("blood_group")
+  department     String?
+  designation    String?
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 

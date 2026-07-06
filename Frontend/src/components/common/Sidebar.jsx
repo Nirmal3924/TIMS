@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
@@ -335,12 +335,19 @@ const navigationConfig = {
   ],
 };
 
+const getAvatarUrl = (avatar) => {
+  if (!avatar) return "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80";
+  if (avatar.startsWith("http://") || avatar.startsWith("https://")) return avatar;
+  return `http://localhost:5000${avatar}`;
+};
+
 const Sidebar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState(0);
   const pathname = usePathname();
+  const router = useRouter();
   const role = useAuthStore((state) => state.role);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isInitialized = useAuthStore((state) => state.isInitialized);
@@ -577,10 +584,11 @@ const Sidebar = () => {
                     <li key={`nav-${index}`}>
                       <Link
                         href={item.href}
-                        onClick={(e) => {
+                        onClick={async (e) => {
                           if (item.isLogout) {
                             e.preventDefault();
-                            logout();
+                            await logout();
+                            router.replace("/");
                           } else {
                             closeSidebar();
                           }
@@ -662,10 +670,7 @@ const Sidebar = () => {
                 >
                   <div className="flex items-center gap-3">
                     <img
-                      src={
-                        user?.avatar ||
-                        "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80"
-                      }
+                      src={getAvatarUrl(user?.avatar)}
                       alt={user?.fullName || "User"}
                       className="w-10 h-10 rounded-full object-cover border border-gray-50 shadow-sm"
                     />
@@ -717,9 +722,10 @@ const Sidebar = () => {
                       <div className="border-t border-gray-50 my-1"></div>
                       
                       <button
-                        onClick={() => {
+                        onClick={async () => {
                           setIsProfileDropdownOpen(false);
-                          logout();
+                          await logout();
+                          router.replace("/");
                         }}
                         className="w-full flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/50 transition text-left"
                       >
@@ -735,10 +741,7 @@ const Sidebar = () => {
                   onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
                 >
                   <img
-                    src={
-                      user?.avatar ||
-                      "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80"
-                    }
+                    src={getAvatarUrl(user?.avatar)}
                     alt={user?.fullName || "User"}
                     className="w-9 h-9 rounded-full object-cover border border-gray-50 shadow-sm"
                     title={user?.fullName || "User"}
@@ -777,9 +780,10 @@ const Sidebar = () => {
                       <div className="border-t border-gray-50 my-1"></div>
 
                       <button
-                        onClick={() => {
+                        onClick={async () => {
                           setIsProfileDropdownOpen(false);
-                          logout();
+                          await logout();
+                          router.replace("/");
                         }}
                         className="w-full flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/50 transition text-left"
                       >

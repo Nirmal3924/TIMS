@@ -100,6 +100,140 @@ class TrainerController {
       next(error);
     }
   }
+
+  // GET /api/v1/trainers/profile
+  async getTrainerProfile(req, res, next) {
+    try {
+      const { getPrisma } = require('../config/db');
+      const prisma = getPrisma();
+      const trainer = await prisma.trainer.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!trainer) {
+        return res.status(404).json({
+          success: false,
+          message: 'Trainer profile not found'
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          id: trainer.id,
+          trainerId: trainer.trainerId,
+          fullName: trainer.fullName,
+          email: trainer.email,
+          phone: trainer.phone,
+          specialization: trainer.specialization,
+          experience: trainer.experience,
+          qualification: trainer.qualification,
+          bio: trainer.bio || "",
+          photo: trainer.photo || "",
+          status: trainer.status,
+          joiningDate: trainer.joiningDate,
+          gender: trainer.gender || "",
+          dateOfBirth: trainer.dateOfBirth || null,
+          address: trainer.address || "",
+          city: trainer.city || "",
+          state: trainer.state || "",
+          country: trainer.country || "",
+          pincode: trainer.pincode || "",
+          emergencyContact: trainer.emergencyContact || "",
+          bloodGroup: trainer.bloodGroup || "",
+          department: trainer.department || "",
+          designation: trainer.designation || "",
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // PUT /api/v1/trainers/profile
+  async updateTrainerProfile(req, res, next) {
+    try {
+      const { getPrisma } = require('../config/db');
+      const prisma = getPrisma();
+      const trainer = await prisma.trainer.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!trainer) {
+        return res.status(404).json({
+          success: false,
+          message: 'Trainer profile not found'
+        });
+      }
+
+      const updated = await prisma.trainer.update({
+        where: { id: trainer.id },
+        data: {
+          phone: req.body.phone !== undefined ? req.body.phone : trainer.phone,
+          dateOfBirth: req.body.dateOfBirth !== undefined ? (req.body.dateOfBirth ? new Date(req.body.dateOfBirth) : null) : trainer.dateOfBirth,
+          gender: req.body.gender !== undefined ? req.body.gender : trainer.gender,
+          address: req.body.address !== undefined ? req.body.address : trainer.address,
+          city: req.body.city !== undefined ? req.body.city : trainer.city,
+          state: req.body.state !== undefined ? req.body.state : trainer.state,
+          country: req.body.country !== undefined ? req.body.country : trainer.country,
+          pincode: req.body.pincode !== undefined ? req.body.pincode : trainer.pincode,
+          emergencyContact: req.body.emergencyContact !== undefined ? req.body.emergencyContact : trainer.emergencyContact,
+          bloodGroup: req.body.bloodGroup !== undefined ? req.body.bloodGroup : trainer.bloodGroup,
+          bio: req.body.bio !== undefined ? req.body.bio : trainer.bio,
+        }
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Profile updated successfully',
+        data: updated
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // POST /api/v1/trainers/profile/photo
+  async updateTrainerProfilePhoto(req, res, next) {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          message: 'No file uploaded.'
+        });
+      }
+
+      const { getPrisma } = require('../config/db');
+      const prisma = getPrisma();
+      const trainer = await prisma.trainer.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!trainer) {
+        return res.status(404).json({
+          success: false,
+          message: 'Trainer profile not found'
+        });
+      }
+
+      const relativePath = `/uploads/profile-images/${req.file.filename}`;
+
+      await prisma.trainer.update({
+        where: { id: trainer.id },
+        data: { photo: relativePath }
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Profile photo uploaded successfully',
+        data: {
+          photo: relativePath
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new TrainerController();

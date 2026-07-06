@@ -392,9 +392,10 @@ export default function StudentPortal() {
                     <div className="border-t border-gray-50 dark:border-slate-800 my-1"></div>
 
                     <button
-                      onClick={() => {
+                      onClick={async () => {
                         setIsProfileDropdownOpen(false);
-                        logout();
+                        await logout();
+                        router.replace("/");
                       }}
                       className="w-full flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/50 dark:hover:bg-rose-950/20 transition text-left"
                     >

@@ -1,396 +1,680 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   User,
   Mail,
   Phone,
+  Calendar,
+  MapPin,
+  Sparkles,
+  GraduationCap,
   Shield,
-  Clock,
-  Save,
-  Lock,
-  Camera,
+  FileText,
   CheckCircle2,
   AlertCircle,
-  Key,
-  BookOpen,
-  Briefcase,
-  Award,
-  Info
+  Camera,
+  Edit2,
+  X,
+  Save,
 } from "lucide-react";
+import api from "@/services/api";
 import useAuthStore from "@/store/authStore";
 
 export default function TrainerProfilePage() {
-  const { user, role, updateProfile, changePassword, error, lastMessage, clearError } = useAuthStore();
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Profile fields state (Editable)
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [avatar, setAvatar] = useState("");
+  // Local form state
+  const [formData, setFormData] = useState({
+    phone: "",
+    dateOfBirth: "",
+    gender: "",
+    address: "",
+    city: "",
+    state: "",
+    country: "",
+    pincode: "",
+    emergencyContact: "",
+    bloodGroup: "",
+    bio: "",
+  });
 
-  // Trainer profile fields (Read-only / Managed by HR/Admin)
-  const [trainerId, setTrainerId] = useState("");
-  const [specialization, setSpecialization] = useState("");
-  const [experience, setExperience] = useState(0);
-  const [qualification, setQualification] = useState("");
-  const [bio, setBio] = useState("");
-  const [status, setStatus] = useState("");
+  // Photo upload state
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const fileInputRef = useRef(null);
 
-  // Password fields state
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  // Toast notification state
+  const [toast, setToast] = useState({ message: "", type: "success" });
 
-  // Status flags
-  const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
-  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-  const [successMsg, setSuccessMsg] = useState("");
-  const [failureMsg, setFailureMsg] = useState("");
+  const triggerToast = (message, type = "success") => {
+    setToast({ message, type });
+    setTimeout(() => setToast({ message: "", type: "success" }), 4000);
+  };
 
-  // Hydrate form values when user changes/loads
-  useEffect(() => {
-    if (user) {
-      setName(user.name || "");
-      setEmail(user.email || "");
-      setPhone(user.phone || "");
-      setAvatar(user.avatar || "");
-
-      // Handle trainer relation fields
-      setTrainerId(user.trainerId || "TR-PENDING");
-      setSpecialization(user.trainer?.specialization || "Technical Trainer");
-      setExperience(user.trainer?.experience || 0);
-      setQualification(user.trainer?.qualification || "N/A");
-      setBio(user.trainer?.bio || "No professional bio provided yet.");
-      setStatus(user.trainer?.status || "Active");
-    }
-  }, [user]);
-
-  // Handle profile update submit
-  const handleUpdateProfile = async (e) => {
-    e.preventDefault();
-    setIsUpdatingProfile(true);
-    setSuccessMsg("");
-    setFailureMsg("");
-    clearError();
-
+  const fetchProfile = async () => {
     try {
-      await updateProfile({
-        name,
-        phone,
-        avatar: avatar || null
-      });
-      setSuccessMsg("Profile updated successfully!");
-      setTimeout(() => setSuccessMsg(""), 4000);
+      setLoading(true);
+      setError("");
+      const response = await api.get("/trainers/profile");
+      if (response.data?.success && response.data?.data) {
+        const data = response.data.data;
+        setProfile(data);
+        // Format dateOfBirth to YYYY-MM-DD for input type="date"
+        let dobString = "";
+        if (data.dateOfBirth) {
+          dobString = new Date(data.dateOfBirth).toISOString().split("T")[0];
+        }
+        setFormData({
+          phone: data.phone || "",
+          dateOfBirth: dobString,
+          gender: data.gender || "",
+          address: data.address || "",
+          city: data.city || "",
+          state: data.state || "",
+          country: data.country || "",
+          pincode: data.pincode || "",
+          emergencyContact: data.emergencyContact || "",
+          bloodGroup: data.bloodGroup || "",
+          bio: data.bio || "",
+        });
+        setPhotoPreview(data.photo || "");
+      } else {
+        setError("Failed to load profile data.");
+      }
     } catch (err) {
-      setFailureMsg(err?.message || "Failed to update profile. Please try again.");
+      console.error("Failed to load trainer profile:", err);
+      setError(err.response?.data?.message || "Failed to load profile. Please try again later.");
     } finally {
-      setIsUpdatingProfile(false);
+      setLoading(false);
     }
   };
 
-  // Handle password change submit
-  const handlePasswordChange = async (e) => {
-    e.preventDefault();
-    if (newPassword !== confirmPassword) {
-      setFailureMsg("Passwords do not match!");
-      return;
-    }
+  useEffect(() => {
+    fetchProfile();
+  }, []);
 
-    setIsUpdatingPassword(true);
-    setSuccessMsg("");
-    setFailureMsg("");
-    clearError();
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) {
+        triggerToast("Image size must be less than 2MB", "error");
+        return;
+      }
+      setSelectedFile(file);
+      const previewUrl = URL.createObjectURL(file);
+      setPhotoPreview(previewUrl);
+    }
+  };
+
+  const handleCancel = () => {
+    setIsEditing(false);
+    setSelectedFile(null);
+    if (profile) {
+      let dobString = "";
+      if (profile.dateOfBirth) {
+        dobString = new Date(profile.dateOfBirth).toISOString().split("T")[0];
+      }
+      setFormData({
+        phone: profile.phone || "",
+        dateOfBirth: dobString,
+        gender: profile.gender || "",
+        address: profile.address || "",
+        city: profile.city || "",
+        state: profile.state || "",
+        country: profile.country || "",
+        pincode: profile.pincode || "",
+        emergencyContact: profile.emergencyContact || "",
+        bloodGroup: profile.bloodGroup || "",
+        bio: profile.bio || "",
+      });
+      setPhotoPreview(profile.photo || "");
+    }
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setIsSaving(true);
 
     try {
-      await changePassword({
-        currentPassword,
-        newPassword,
-        confirmPassword
+      let updatedPhotoUrl = profile.photo;
+
+      // 1. Upload photo if updated
+      if (selectedFile) {
+        const photoFormData = new FormData();
+        photoFormData.append("photo", selectedFile);
+        const photoResponse = await api.post("/trainers/profile/photo", photoFormData, {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        });
+        if (photoResponse.data?.success && photoResponse.data?.data?.photo) {
+          updatedPhotoUrl = photoResponse.data.data.photo;
+        }
+      }
+
+      // 2. Save profile fields
+      const profileResponse = await api.put("/trainers/profile", {
+        ...formData,
+        photo: updatedPhotoUrl,
       });
-      setSuccessMsg("Password changed successfully!");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      setTimeout(() => setSuccessMsg(""), 4000);
+
+      if (profileResponse.data?.success) {
+        if (updatedPhotoUrl) {
+          useAuthStore.getState().updateUserAvatar(updatedPhotoUrl);
+        }
+        triggerToast("Profile updated successfully! 🎉", "success");
+        setIsEditing(false);
+        setSelectedFile(null);
+        fetchProfile();
+      } else {
+        triggerToast(profileResponse.data?.message || "Failed to update profile", "error");
+      }
     } catch (err) {
-      setFailureMsg(err?.message || "Failed to change password. Ensure current password is correct.");
+      console.error("Failed to save profile:", err);
+      triggerToast(err.response?.data?.message || "Failed to update profile", "error");
     } finally {
-      setIsUpdatingPassword(false);
+      setIsSaving(false);
     }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-650"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-4xl mx-auto mt-8 p-6 bg-red-50 border border-red-100 rounded-2xl text-red-800 text-center font-semibold animate-fade-in">
+        {error}
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="max-w-4xl mx-auto mt-8 p-6 bg-gray-50 border border-gray-200 rounded-2xl text-gray-500 text-center font-semibold">
+        No profile information found.
+      </div>
+    );
+  }
+
+  // View Mode fields config
+  const fields = [
+    { label: "Trainer ID", value: profile.trainerId, icon: Shield, editable: false },
+    { label: "Full Name", value: profile.fullName, icon: User, editable: false },
+    { label: "Email Address", value: profile.email, icon: Mail, editable: false },
+    { label: "Phone Number", value: profile.phone, icon: Phone, editable: true },
+    { label: "Gender", value: profile.gender, icon: User, editable: true },
+    {
+      label: "Date of Birth",
+      value: profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString("en-IN") : "",
+      icon: Calendar,
+      editable: true
+    },
+    { label: "Specialization", value: profile.specialization, icon: GraduationCap, editable: false },
+    { label: "Qualification", value: profile.qualification, icon: GraduationCap, editable: false },
+    { label: "Experience (Years)", value: profile.experience, icon: Shield, editable: false },
+    { label: "Department", value: profile.department, icon: GraduationCap, editable: false },
+    { label: "Designation", value: profile.designation, icon: Shield, editable: false },
+    { label: "Blood Group", value: profile.bloodGroup, icon: Shield, editable: true },
+    { label: "Address", value: profile.address, icon: MapPin, editable: true },
+    { label: "City", value: profile.city, icon: MapPin, editable: true },
+    { label: "State", value: profile.state, icon: MapPin, editable: true },
+    { label: "Country", value: profile.country, icon: MapPin, editable: true },
+    { label: "Pincode", value: profile.pincode, icon: MapPin, editable: true },
+    { label: "Emergency Contact", value: profile.emergencyContact, icon: Phone, editable: true },
+    { label: "Status", value: profile.status, icon: Shield, editable: false },
+    {
+      label: "Joining Date",
+      value: profile.joiningDate ? new Date(profile.joiningDate).toLocaleDateString("en-IN") : "",
+      icon: Calendar,
+      editable: false
+    }
+  ];
+
+  const getPhotoUrl = (path) => {
+    if (!path) return null;
+    if (path.startsWith("http://") || path.startsWith("https://")) return path;
+    return `http://localhost:5000${path}`;
   };
 
   return (
-    <div className="space-y-8 bg-slate-50 min-h-screen p-4 sm:p-6">
-      {/* Top Welcome Card */}
+    <div className="max-w-4xl mx-auto space-y-8 pb-12 text-gray-800 antialiased text-left relative">
+      
+      {/* Toast Notification */}
+      {toast.message && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-white/95 backdrop-blur-md border border-gray-100 shadow-xl px-5 py-3.5 rounded-2xl animate-in slide-in-from-bottom duration-200">
+          <div className={`p-1.5 rounded-full ${toast.type === 'success' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-655'}`}>
+            {toast.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+          </div>
+          <p className="text-xs font-bold text-gray-850">{toast.message}</p>
+        </div>
+      )}
+
+      {/* Header */}
       <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full blur-3xl -z-10" />
-        <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
-          {/* Avatar frame */}
+        <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50/40 rounded-full blur-3xl -z-10" />
+        
+        <div className="flex flex-col md:flex-row items-center gap-6">
           <div className="relative group">
-            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-500 p-1 shadow-lg shadow-indigo-500/20">
-              <div className="w-full h-full rounded-full bg-white flex items-center justify-center overflow-hidden">
-                {avatar ? (
-                  <img src={avatar} alt={name} className="w-full h-full object-cover" />
+            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-indigo-500 to-pink-500 p-1 shadow-lg shadow-indigo-500/10">
+              <div className="w-full h-full rounded-full bg-white flex items-center justify-center overflow-hidden relative">
+                {photoPreview ? (
+                  <img src={getPhotoUrl(photoPreview)} alt={profile.fullName} className="w-full h-full object-cover" />
                 ) : (
                   <User size={38} className="text-indigo-600" />
                 )}
+                
+                {isEditing && (
+                  <button 
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="absolute inset-0 bg-black/40 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition duration-200"
+                  >
+                    <Camera size={20} />
+                  </button>
+                )}
               </div>
             </div>
-            <label className="absolute bottom-0 right-0 p-2 bg-indigo-600 text-white rounded-full cursor-pointer hover:bg-indigo-700 transition shadow-md group-hover:scale-105 active:scale-95">
-              <Camera size={14} />
-              <input 
-                type="text" 
-                placeholder="Enter URL" 
-                className="hidden" 
-                onChange={(e) => {
-                  const url = prompt("Enter image URL for your profile picture:");
-                  if (url) setAvatar(url);
-                }}
-              />
-            </label>
+            
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              onChange={handleFileChange} 
+              className="hidden" 
+              accept="image/jpeg,image/jpg,image/png,image/webp"
+            />
           </div>
 
-          <div>
-            <div className="flex items-center gap-2 justify-center sm:justify-start">
-              <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                {role} Account
+          <div className="text-center md:text-left">
+            <div className="flex items-center gap-2 justify-center md:justify-start">
+              <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
+                Trainer Profile
               </span>
-              <span className="text-xs text-gray-400 font-medium flex items-center gap-1">
-                <Clock size={12} /> Last login: {user?.lastLogin ? new Date(user.lastLogin).toLocaleDateString("en-IN") : "Today"}
-              </span>
             </div>
-            <h1 className="text-2xl font-extrabold text-gray-900 mt-2">{name || "Trainer"}</h1>
-            <p className="text-gray-500 text-sm">{email || "trainer@tims.company"}</p>
+            <h1 className="text-2xl font-black text-gray-900 mt-2">{profile.fullName}</h1>
+            <p className="text-gray-500 text-xs font-semibold">{profile.trainerId}</p>
           </div>
         </div>
 
-        <div className="text-center md:text-right bg-slate-50 border border-gray-100 p-4 rounded-2xl min-w-[200px]">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Trainer ID</p>
-          <p className="text-lg font-bold text-emerald-600 mt-1 flex items-center justify-center md:justify-end gap-1">
-            <Award size={16} /> {trainerId}
-          </p>
-          <p className="text-[10px] text-gray-400 mt-0.5">Status: <span className="font-bold text-indigo-600">{status}</span></p>
-        </div>
-      </div>
-
-      {/* Messages */}
-      {(successMsg || lastMessage) && (
-        <div className="bg-emerald-50 border border-emerald-100 text-emerald-800 px-5 py-4 rounded-2xl flex items-center gap-3">
-          <CheckCircle2 size={20} className="text-emerald-600" />
-          <span className="text-sm font-semibold">{successMsg || lastMessage}</span>
-        </div>
-      )}
-
-      {(failureMsg || error) && (
-        <div className="bg-rose-50 border border-rose-100 text-rose-800 px-5 py-4 rounded-2xl flex items-center gap-3">
-          <AlertCircle size={20} className="text-rose-600" />
-          <span className="text-sm font-semibold">{failureMsg || error}</span>
-        </div>
-      )}
-
-      {/* Profile Details & Security Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Profile Card */}
-        <div className="lg:col-span-2 bg-white rounded-3xl border border-gray-100 p-6 shadow-sm space-y-6">
-          <div className="border-b border-gray-100 pb-4">
-            <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-              <User size={20} className="text-indigo-600" />
-              <span>Personal Information</span>
-            </h2>
-            <p className="text-xs text-gray-400 mt-0.5">Edit trainer profile fields</p>
-          </div>
-
-          <form onSubmit={handleUpdateProfile} className="space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User size={18} className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Enter full name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                  Email Address (Read-only)
-                </label>
-                <div className="relative">
-                  <Mail size={18} className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="email"
-                    disabled
-                    value={email}
-                    className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-100 bg-gray-50 text-gray-400 rounded-xl outline-none cursor-not-allowed"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                  Phone Number
-                </label>
-                <div className="relative">
-                  <Phone size={18} className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="tel"
-                    placeholder="Enter phone number"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                  Avatar Image URL
-                </label>
-                <div className="relative">
-                  <Camera size={18} className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="https://example.com/avatar.jpg"
-                    value={avatar}
-                    onChange={(e) => setAvatar(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-4 border-t border-gray-50">
+        <div className="flex items-center gap-3">
+          {!isEditing ? (
+            <button
+              onClick={() => setIsEditing(true)}
+              className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/10 hover:bg-indigo-700 transition"
+            >
+              <Edit2 size={14} />
+              Edit Profile
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
               <button
-                type="submit"
-                disabled={isUpdatingProfile}
-                className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-2xl shadow-lg shadow-indigo-600/10 hover:shadow-indigo-600/20 transition-all duration-300 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed text-sm"
+                onClick={handleCancel}
+                disabled={isSaving}
+                className="flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 text-gray-655 rounded-xl text-xs font-bold hover:bg-gray-200 transition"
               >
-                <Save size={18} />
-                <span>{isUpdatingProfile ? "Saving..." : "Save Changes"}</span>
+                <X size={14} />
+                Cancel
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={isSaving}
+                className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/10 hover:bg-indigo-700 transition disabled:opacity-50"
+              >
+                {isSaving ? (
+                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <Save size={14} />
+                )}
+                Save
               </button>
             </div>
-          </form>
-
-          {/* Trainer Profile Read-Only Info */}
-          <div className="border-t border-gray-100 pt-6 space-y-4">
-            <h3 className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
-              <Info size={16} className="text-indigo-600" /> Professional Details (Managed by HR/Admin)
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 bg-slate-50 border border-gray-100 rounded-2xl space-y-1">
-                <span className="text-[10px] text-gray-400 font-bold block uppercase">Specialization</span>
-                <span className="text-xs font-extrabold text-gray-800 flex items-center gap-1.5">
-                  <BookOpen size={14} className="text-indigo-500" /> {specialization}
-                </span>
-              </div>
-              <div className="p-4 bg-slate-50 border border-gray-100 rounded-2xl space-y-1">
-                <span className="text-[10px] text-gray-400 font-bold block uppercase">Experience</span>
-                <span className="text-xs font-extrabold text-gray-800 flex items-center gap-1.5">
-                  <Briefcase size={14} className="text-indigo-500" /> {experience} Years
-                </span>
-              </div>
-              <div className="p-4 bg-slate-50 border border-gray-100 rounded-2xl space-y-1 md:col-span-2">
-                <span className="text-[10px] text-gray-400 font-bold block uppercase">Qualification</span>
-                <span className="text-xs font-semibold text-gray-800">
-                  {qualification}
-                </span>
-              </div>
-              <div className="p-4 bg-slate-50 border border-gray-100 rounded-2xl space-y-1 md:col-span-2">
-                <span className="text-[10px] text-gray-400 font-bold block uppercase">Professional Bio</span>
-                <p className="text-xs text-gray-600 leading-relaxed font-medium">
-                  {bio}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Security / Password Card */}
-        <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm space-y-6">
-          <div className="border-b border-gray-100 pb-4">
-            <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-              <Lock size={20} className="text-indigo-600" />
-              <span>Security Settings</span>
-            </h2>
-            <p className="text-xs text-gray-400 mt-0.5">Manage password credentials</p>
-          </div>
-
-          <form onSubmit={handlePasswordChange} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                Current Password
-              </label>
-              <div className="relative">
-                <Key size={18} className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                New Password
-              </label>
-              <div className="relative">
-                <Lock size={18} className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  placeholder="Minimum 8 characters"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                Confirm New Password
-              </label>
-              <div className="relative">
-                <Lock size={18} className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  placeholder="Re-enter new password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isUpdatingPassword}
-              className="w-full py-2.5 bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-900 hover:to-black text-white font-semibold rounded-2xl shadow-lg transition duration-300 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed text-sm flex items-center justify-center gap-2"
-            >
-              <Key size={16} />
-              <span>{isUpdatingPassword ? "Updating..." : "Change Password"}</span>
-            </button>
-          </form>
+          )}
         </div>
       </div>
+
+      {/* Main Details Form */}
+      <form onSubmit={handleSave} className="space-y-8">
+        
+        <div className="bg-white rounded-3xl border border-gray-100 p-6 md:p-8 shadow-sm space-y-6">
+          <div className="border-b border-gray-100 pb-4">
+            <h2 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
+              <FileText size={18} className="text-indigo-600" />
+              <span>Personal & Work Information</span>
+            </h2>
+            <p className="text-[10px] text-gray-400 mt-0.5">Your professional registry profile</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {isEditing ? (
+              <>
+                {/* 1. Read-only fields in Edit Mode */}
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Shield size={12} className="text-gray-400" />
+                    Trainer ID
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.trainerId}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <User size={12} className="text-gray-400" />
+                    Full Name
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.fullName}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Mail size={12} className="text-gray-400" />
+                    Email Address
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.email}
+                  </span>
+                </div>
+
+                {/* 2. Editable fields */}
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Phone size={12} className="text-gray-400" />
+                    Phone Number
+                  </label>
+                  <input
+                    type="text"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0"
+                    placeholder="Enter phone number"
+                  />
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <User size={12} className="text-gray-400" />
+                    Gender
+                  </label>
+                  <select
+                    name="gender"
+                    value={formData.gender}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0 cursor-pointer"
+                  >
+                    <option value="">Select Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Calendar size={12} className="text-gray-400" />
+                    Date of Birth
+                  </label>
+                  <input
+                    type="date"
+                    name="dateOfBirth"
+                    value={formData.dateOfBirth}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0 cursor-pointer"
+                  />
+                </div>
+
+                {/* Read-only Qualification, Experience, Specialization */}
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <GraduationCap size={12} className="text-gray-400" />
+                    Specialization
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.specialization}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <GraduationCap size={12} className="text-gray-400" />
+                    Qualification
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.qualification || "Not Provided"}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Shield size={12} className="text-gray-400" />
+                    Experience (Years)
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.experience} Years
+                  </span>
+                </div>
+
+                {/* Read-only Department / Designation */}
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <GraduationCap size={12} className="text-gray-400" />
+                    Department
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.department || "N/A"}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Shield size={12} className="text-gray-400" />
+                    Designation
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.designation || "N/A"}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Shield size={12} className="text-gray-400" />
+                    Blood Group
+                  </label>
+                  <select
+                    name="bloodGroup"
+                    value={formData.bloodGroup}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0 cursor-pointer"
+                  >
+                    <option value="">Select Blood Group</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <MapPin size={12} className="text-gray-400" />
+                    Address
+                  </label>
+                  <input
+                    type="text"
+                    name="address"
+                    value={formData.address}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0"
+                    placeholder="Street Address"
+                  />
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <MapPin size={12} className="text-gray-400" />
+                    City
+                  </label>
+                  <input
+                    type="text"
+                    name="city"
+                    value={formData.city}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0"
+                    placeholder="City"
+                  />
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <MapPin size={12} className="text-gray-400" />
+                    State
+                  </label>
+                  <input
+                    type="text"
+                    name="state"
+                    value={formData.state}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0"
+                    placeholder="State"
+                  />
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <MapPin size={12} className="text-gray-400" />
+                    Country
+                  </label>
+                  <input
+                    type="text"
+                    name="country"
+                    value={formData.country}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0"
+                    placeholder="Country"
+                  />
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <MapPin size={12} className="text-gray-400" />
+                    Pincode
+                  </label>
+                  <input
+                    type="text"
+                    name="pincode"
+                    value={formData.pincode}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0"
+                    placeholder="Pincode"
+                  />
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-white rounded-2xl border border-gray-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500/40 transition">
+                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Phone size={12} className="text-gray-400" />
+                    Emergency Contact
+                  </label>
+                  <input
+                    type="text"
+                    name="emergencyContact"
+                    value={formData.emergencyContact}
+                    onChange={handleInputChange}
+                    className="w-full text-xs font-bold text-gray-800 bg-transparent outline-none p-0 border-0"
+                    placeholder="Emergency Contact"
+                  />
+                </div>
+
+                {/* Read-only Status / Joining Date */}
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Shield size={12} className="text-gray-400" />
+                    Status
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.status}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 p-3.5 bg-gray-50/30 rounded-2xl border border-gray-100/50 opacity-60">
+                  <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                    <Calendar size={12} className="text-gray-400" />
+                    Joining Date
+                  </span>
+                  <span className="block text-xs font-bold text-gray-750 leading-tight">
+                    {profile.joiningDate ? new Date(profile.joiningDate).toLocaleDateString("en-IN") : ""}
+                  </span>
+                </div>
+              </>
+            ) : (
+              // View Mode mapping
+              fields.map((field, idx) => {
+                const IconComponent = field.icon;
+                return (
+                  <div key={idx} className="space-y-1.5 p-3.5 bg-gray-50/50 rounded-2xl border border-gray-100/50">
+                    <span className="block text-[10px] font-black text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                      <IconComponent size={12} className="text-gray-400" />
+                      {field.label}
+                    </span>
+                    <span className="block text-xs font-bold text-gray-800 leading-tight">
+                      {field.value || <span className="text-gray-300 italic">Not Available</span>}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Bio / About Me */}
+        <div className="bg-white rounded-3xl border border-gray-100 p-6 md:p-8 shadow-sm space-y-6">
+          <div>
+            <h2 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
+              <Sparkles size={18} className="text-indigo-600" />
+              <span>About Me & Bio</span>
+            </h2>
+            <p className="text-[10px] text-gray-400 mt-0.5">Brief description about your background and specialized training skills</p>
+          </div>
+
+          <div className="w-full">
+            {isEditing ? (
+              <textarea
+                name="bio"
+                value={formData.bio}
+                onChange={handleInputChange}
+                className="w-full min-h-[120px] p-4 bg-white border border-gray-200 rounded-2xl text-xs font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/40 transition resize-y"
+                placeholder="Write something about yourself..."
+              />
+            ) : (
+              <div className="p-4 bg-gray-50/50 border border-gray-100 rounded-2xl min-h-[80px]">
+                <p className="text-xs font-bold text-gray-700 leading-relaxed whitespace-pre-line">
+                  {profile.bio || <span className="text-gray-300 italic font-semibold">No bio provided. Click Edit Profile to add one!</span>}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </form>
     </div>
   );
 }

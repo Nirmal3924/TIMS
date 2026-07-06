@@ -46,9 +46,26 @@ const getStudentAttendanceSchema = z.object({
   month: z.coerce.number().int().min(1).max(12).optional(),
 });
 
+// Update Student Profile Schema
+const updateStudentProfileSchema = z.object({
+  phone: z.string().trim().min(10).max(20).optional(),
+  dateOfBirth: z.preprocess((val) => val === "" ? null : val, z.coerce.date().nullable().optional()),
+  gender: z.string().trim().max(20).nullable().optional(),
+  address: z.string().trim().max(500).nullable().optional(),
+  city: z.string().trim().max(100).nullable().optional(),
+  state: z.string().trim().max(100).nullable().optional(),
+  country: z.string().trim().max(100).nullable().optional(),
+  pincode: z.string().trim().max(20).nullable().optional(),
+  emergencyContact: z.string().trim().max(20).nullable().optional(),
+  guardianName: z.string().trim().max(100).nullable().optional(),
+  bloodGroup: z.string().trim().max(10).nullable().optional(),
+  bio: z.string().trim().max(1000).nullable().optional(),
+});
+
 module.exports = {
   createStudentSchema,
   updateStudentSchema,
+  updateStudentProfileSchema,
   createStudentProjectSchema,
   paginationSchema,
   getStudentAttendanceSchema,

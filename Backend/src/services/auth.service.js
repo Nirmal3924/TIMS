@@ -174,6 +174,27 @@ const login = async (email, password) => {
   const tokens = generateTokens(user);
   await userRepository.updateLastLogin(user.id);
 
+  let avatar = user.avatar;
+  if (user.role === 'STUDENT') {
+    const { getPrisma } = require('../config/db');
+    const prisma = getPrisma();
+    const student = await prisma.student.findUnique({
+      where: { userId: user.id }
+    });
+    if (student) {
+      avatar = student.photo;
+    }
+  } else if (user.role === 'TRAINER') {
+    const { getPrisma } = require('../config/db');
+    const prisma = getPrisma();
+    const trainer = await prisma.trainer.findUnique({
+      where: { userId: user.id }
+    });
+    if (trainer) {
+      avatar = trainer.photo;
+    }
+  }
+
   return {
     user: {
       id: user.id,
@@ -184,6 +205,7 @@ const login = async (email, password) => {
       status: user.status,
       isApproved: user.isApproved,
       isActive: user.isActive,
+      avatar: avatar || "",
       studentId: user.student?.studentId || null,
       studentProfileId: user.student?.id || null,
       trainerId: user.trainer?.trainerId || null,

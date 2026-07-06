@@ -1099,9 +1099,17 @@ class StudentController {
           studentId: student.studentId || "",
           email: student.email || "",
           phone: student.phone || "",
-          gender: null,
-          dateOfBirth: null,
-          address: formattedAddress || "",
+          gender: student.gender || "",
+          dateOfBirth: student.dateOfBirth || null,
+          address: student.address || "",
+          city: student.city || "",
+          state: student.state || "",
+          country: student.country || "",
+          pincode: student.pincode || "",
+          emergencyContact: student.emergencyContact || "",
+          guardianName: student.guardianName || "",
+          bloodGroup: student.bloodGroup || "",
+          bio: student.bio || "",
           batchName: student.batch || "",
           batch: student.batch || "",
           admissionDate: student.joiningDate || student.createdAt || "",
@@ -1327,6 +1335,90 @@ class StudentController {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename=certificate-${courseId}.pdf`);
       res.send(pdfBuffer);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // PUT /api/v1/students/profile
+  async updateStudentProfile(req, res, next) {
+    try {
+      const prisma = getPrisma();
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student profile not found'
+        });
+      }
+
+      const updated = await prisma.student.update({
+        where: { id: student.id },
+        data: {
+          phone: req.body.phone !== undefined ? req.body.phone : student.phone,
+          dateOfBirth: req.body.dateOfBirth !== undefined ? (req.body.dateOfBirth ? new Date(req.body.dateOfBirth) : null) : student.dateOfBirth,
+          gender: req.body.gender !== undefined ? req.body.gender : student.gender,
+          address: req.body.address !== undefined ? req.body.address : student.address,
+          city: req.body.city !== undefined ? req.body.city : student.city,
+          state: req.body.state !== undefined ? req.body.state : student.state,
+          country: req.body.country !== undefined ? req.body.country : student.country,
+          pincode: req.body.pincode !== undefined ? req.body.pincode : student.pincode,
+          emergencyContact: req.body.emergencyContact !== undefined ? req.body.emergencyContact : student.emergencyContact,
+          guardianName: req.body.guardianName !== undefined ? req.body.guardianName : student.guardianName,
+          bloodGroup: req.body.bloodGroup !== undefined ? req.body.bloodGroup : student.bloodGroup,
+          bio: req.body.bio !== undefined ? req.body.bio : student.bio,
+        }
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Profile updated successfully',
+        data: updated
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // POST /api/v1/students/profile/photo
+  async updateStudentProfilePhoto(req, res, next) {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          message: 'No file uploaded.'
+        });
+      }
+
+      const prisma = getPrisma();
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.id }
+      });
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student profile not found'
+        });
+      }
+
+      const relativePath = `/uploads/profile-images/${req.file.filename}`;
+
+      await prisma.student.update({
+        where: { id: student.id },
+        data: { photo: relativePath }
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Profile photo uploaded successfully',
+        data: {
+          photo: relativePath
+        }
+      });
     } catch (error) {
       next(error);
     }

@@ -7,10 +7,19 @@ const { evaluateProjectSchema } = require('../validations/project.validation');
 
 router.use(authenticate);
 
-const { createTrainerSchema, updateTrainerSchema } = require('../validations/trainer.validation');
+const {
+  createTrainerSchema,
+  updateTrainerSchema,
+  updateTrainerProfileSchema
+} = require('../validations/trainer.validation');
+const uploadProfile = require('../config/multer.profile.config');
 
 // Routes for trainer CRUD (Accessible by ADMIN and HR)
 router.get('/', authorize('ADMIN', 'HR'), trainerController.getAllTrainers);
+router.get('/profile', authorize('TRAINER'), trainerController.getTrainerProfile);
+router.put('/profile', authorize('TRAINER'), validateBody(updateTrainerProfileSchema), trainerController.updateTrainerProfile);
+router.post('/profile/photo', authorize('TRAINER'), uploadProfile.single('photo'), trainerController.updateTrainerProfilePhoto);
+
 router.get('/:id', authorize('ADMIN', 'HR'), trainerController.getTrainerById);
 router.post('/', authorize('ADMIN', 'HR'), validateBody(createTrainerSchema), trainerController.createTrainer);
 router.put('/:id', authorize('ADMIN', 'HR'), validateBody(updateTrainerSchema), trainerController.updateTrainer);

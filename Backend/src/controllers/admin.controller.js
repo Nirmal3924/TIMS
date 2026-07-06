@@ -72,13 +72,48 @@ class AdminController {
     try {
       const { userId } = req.params;
       const adminId = req.user.id;
+      const { getPrisma } = require('../config/db');
+      const prisma = getPrisma();
 
-      const user = await userRepository.update(userId, {
-        status: 'APPROVED',
-        isApproved: true,
-        approvedBy: adminId,
-        approvedAt: new Date(),
-        rejectionReason: null,
+      const result = await prisma.$transaction(async (tx) => {
+        // 1. Update user approval status
+        const user = await tx.user.update({
+          where: { id: userId },
+          data: {
+            status: 'APPROVED',
+            isApproved: true,
+            approvedBy: adminId,
+            approvedAt: new Date(),
+            rejectionReason: null,
+          }
+        });
+
+        // 2. Check and create trainer profile if user is a TRAINER
+        if (user.role === 'TRAINER') {
+          const existingTrainer = await tx.trainer.findUnique({
+            where: { userId: user.id }
+          });
+
+          if (!existingTrainer) {
+            const trainerCount = await tx.trainer.count();
+            const trainerId = `TRN${String(trainerCount + 1).padStart(3, '0')}`;
+            
+            await tx.trainer.create({
+              data: {
+                trainerId,
+                fullName: user.name || 'Trainer',
+                email: user.email,
+                phone: user.phone || '0000000000',
+                photo: user.avatar || '',
+                specialization: 'General Development',
+                experience: 0,
+                userId: user.id
+              }
+            });
+          }
+        }
+
+        return user;
       });
 
       const { getPrisma } = require('../config/db');
@@ -126,12 +161,12 @@ class AdminController {
         success: true,
         message: 'User approved successfully',
         data: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          status: user.status,
-          isApproved: user.isApproved,
+          id: result.id,
+          email: result.email,
+          name: result.name,
+          role: result.role,
+          status: result.status,
+          isApproved: result.isApproved,
         },
       });
     } catch (error) {

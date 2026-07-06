@@ -55,6 +55,27 @@ exports.getCurrentUser = async (req, res) => {
       });
     }
 
+    let avatar = user.avatar;
+    if (user.role === 'STUDENT') {
+      const { getPrisma } = require('../config/db');
+      const prisma = getPrisma();
+      const student = await prisma.student.findUnique({
+        where: { userId: user.id }
+      });
+      if (student) {
+        avatar = student.photo;
+      }
+    } else if (user.role === 'TRAINER') {
+      const { getPrisma } = require('../config/db');
+      const prisma = getPrisma();
+      const trainer = await prisma.trainer.findUnique({
+        where: { userId: user.id }
+      });
+      if (trainer) {
+        avatar = trainer.photo;
+      }
+    }
+
     res.status(200).json({
       success: true,
       user: {
@@ -63,7 +84,7 @@ exports.getCurrentUser = async (req, res) => {
         name: user.name,
         phone: user.phone,
         role: user.role,
-        avatar: user.avatar,
+        avatar: avatar || "",
         isActive: user.isActive,
         studentId: user.student?.studentId || null,
         studentProfileId: user.student?.id || null,

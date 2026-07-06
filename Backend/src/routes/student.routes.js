@@ -3,9 +3,11 @@ const router = express.Router();
 const studentController = require('../controllers/student.controller');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
 const { validateBody, validateQuery } = require('../middleware/validate.middleware');
+const uploadProfile = require('../config/multer.profile.config');
 const {
   createStudentSchema,
   updateStudentSchema,
+  updateStudentProfileSchema,
   createStudentProjectSchema,
   paginationSchema,
   getStudentAttendanceSchema,
@@ -92,6 +94,12 @@ router.get('/dashboard', authorize('STUDENT'), studentController.getStudentDashb
 
 // GET /api/v1/students/profile - Get logged in student's profile data
 router.get('/profile', authorize('STUDENT'), studentController.getStudentProfile);
+
+// PUT /api/v1/students/profile - Update student profile
+router.put('/profile', authorize('STUDENT'), validateBody(updateStudentProfileSchema), studentController.updateStudentProfile);
+
+// POST /api/v1/students/profile/photo - Upload student profile photo
+router.post('/profile/photo', authorize('STUDENT'), uploadProfile.single('photo'), studentController.updateStudentProfilePhoto);
 
 // GET /api/v1/students/my-courses - Get logged in student's courses
 router.get('/my-courses', authorize('STUDENT'), studentController.getStudentCourses);
