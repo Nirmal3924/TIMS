@@ -131,8 +131,15 @@ function translateInclude(includeOptions) {
     if (!val) continue;
 
     // Convert relationship name to Model
-    const modelName = key.charAt(0).toUpperCase() + key.slice(1);
-    const model = models[modelName];
+    let modelName = key.charAt(0).toUpperCase() + key.slice(1);
+    let model = models[modelName];
+    if (!model) {
+      if (modelName.endsWith('ies')) {
+        model = models[modelName.slice(0, -3) + 'y'] || models[modelName.slice(0, -3) + 'yProfile'];
+      } else if (modelName.endsWith('s')) {
+        model = models[modelName.slice(0, -1)];
+      }
+    }
 
     if (model) {
       const includeObj = {
@@ -368,8 +375,21 @@ class ModelShim {
   }
 
   async upsert(options = {}, tx) {
+    const flatWhere = {};
+    if (options.where) {
+      for (const [k, v] of Object.entries(options.where)) {
+        if (v && typeof v === 'object' && !(v instanceof Date)) {
+          for (const [subK, subV] of Object.entries(v)) {
+            flatWhere[subK] = subV;
+          }
+        } else {
+          flatWhere[k] = v;
+        }
+      }
+    }
+
     const existing = await this.model.findOne({
-      where: translateWhere(options.where),
+      where: translateWhere(flatWhere),
       transaction: tx,
     });
     if (existing) {

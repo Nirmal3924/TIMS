@@ -36,7 +36,12 @@ class BatchRepository {
     // Role-based filtering
     if (user) {
       if (user.role === 'TRAINER') {
-        where.trainerId = user.trainerProfileId;
+        let trainerId = user.trainerProfileId;
+        if (!trainerId) {
+          const trainer = await prisma.trainer.findFirst({ where: { userId: user.id } });
+          trainerId = trainer?.id || null;
+        }
+        where.trainerId = trainerId;
       } else if (user.role === 'STUDENT') {
         where.enrollments = {
           some: {

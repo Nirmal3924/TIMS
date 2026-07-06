@@ -114,19 +114,26 @@ const register = async (data) => {
   }
 
   // Generate tokens for approved users
-  const tokens = generateTokens(user);
-  await userRepository.updateLastLogin(user.id);
+  const freshUser = await userRepository.findById(user.id);
+  const tokens = generateTokens(freshUser);
+  await userRepository.updateLastLogin(freshUser.id);
 
   return {
     user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      phone: user.phone,
-      role: user.role,
-      status: user.status,
-      isApproved: user.isApproved,
-      isActive: user.isActive,
+      id: freshUser.id,
+      email: freshUser.email,
+      name: freshUser.name,
+      phone: freshUser.phone,
+      role: freshUser.role,
+      status: freshUser.status,
+      isApproved: freshUser.isApproved,
+      isActive: freshUser.isActive,
+      studentId: freshUser.student?.studentId || null,
+      studentProfileId: freshUser.student?.id || null,
+      trainerId: freshUser.trainer?.trainerId || null,
+      trainerProfileId: freshUser.trainer?.id || null,
+      hrId: freshUser.hrProfile?.hrId || null,
+      hrProfileId: freshUser.hrProfile?.id || null,
     },
     tokens,
   };
@@ -177,6 +184,12 @@ const login = async (email, password) => {
       status: user.status,
       isApproved: user.isApproved,
       isActive: user.isActive,
+      studentId: user.student?.studentId || null,
+      studentProfileId: user.student?.id || null,
+      trainerId: user.trainer?.trainerId || null,
+      trainerProfileId: user.trainer?.id || null,
+      hrId: user.hrProfile?.hrId || null,
+      hrProfileId: user.hrProfile?.id || null,
     },
     tokens,
   };

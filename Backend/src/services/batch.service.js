@@ -42,7 +42,9 @@ class BatchService {
       // Role-based read check
       if (user) {
         if (user.role === 'TRAINER') {
-          if (batch.trainerId !== user.trainerProfileId) {
+          const prisma = getPrisma();
+          const trainerProfileId = user.trainerProfileId || (await prisma.trainer.findFirst({ where: { userId: user.id } }))?.id;
+          if (batch.trainerId !== trainerProfileId) {
             throw new AppError('You do not have permission to view this batch.', 403);
           }
         } else if (user.role === 'STUDENT') {

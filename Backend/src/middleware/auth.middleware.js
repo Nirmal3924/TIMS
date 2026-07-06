@@ -49,6 +49,7 @@ const resolveUserFromDatabase = async (userId) => {
     include: {
       student: true,
       trainer: true,
+      hrProfile: true,
     },
   });
 };
@@ -69,6 +70,8 @@ const buildRequestUser = (decoded, dbUser) => {
     studentProfileId: dbUser?.student?.id || decoded.studentProfileId || null,
     trainerId: dbUser?.trainer?.trainerId || decoded.trainerId || null,
     trainerProfileId: dbUser?.trainer?.id || decoded.trainerProfileId || null,
+    hrId: dbUser?.hrProfile?.hrId || decoded.hrId || null,
+    hrProfileId: dbUser?.hrProfile?.id || decoded.hrProfileId || null,
   };
 };
 

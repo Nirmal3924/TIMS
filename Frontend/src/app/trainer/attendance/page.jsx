@@ -15,23 +15,29 @@ import {
   Search,
   X,
   Save,
-  TrendingUp,
+  TrendingUp
 } from "lucide-react";
 import attendanceService from "@/services/attendance.service";
 import AnalyticsCard from "@/components/dashboard/AnalyticsCard";
+import useAuthStore from "@/store/authStore";
+import useBatchStore from "@/store/batchStore";
+import batchService from "@/services/batch.service";
 
 export default function TrainerAttendancePage() {
+  const { user } = useAuthStore();
+  const { fetchBatchesByTrainer } = useBatchStore();
+
   // ============================================
   // STATE MANAGEMENT
   // ============================================
-
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [batches, setBatches] = useState([]);
   const [students, setStudents] = useState([]);
-  const [attendance, setAttendance] = useState({});
+  const [attendance, setAttendance] = useState({}); // Shape: { [studentId]: { [dateStr]: record } }
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [stats, setStats] = useState({
     total: 0,
     present: 0,
@@ -41,19 +47,20 @@ export default function TrainerAttendancePage() {
     percentage: 0,
   });
   const [searchQuery, setSearchQuery] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
   const [error, setError] = useState(null);
 
   // ============================================
   // LIFECYCLE HOOKS
   // ============================================
 
-  // Fetch batches on mount
+  // Fetch batches when user is available
   useEffect(() => {
-    fetchBatches();
-  }, []);
+    if (user) {
+      fetchBatches();
+    }
+  }, [user]);
 
-  // Fetch attendance when date or batch changes
+  // Fetch attendance and students when date or batch changes
   useEffect(() => {
     if (selectedBatch) {
       fetchAttendance();
@@ -62,30 +69,93 @@ export default function TrainerAttendancePage() {
   }, [selectedDate, selectedBatch]);
 
   // ============================================
+  // HELPER FUNCTIONS
+  // ============================================
+
+  // Format date for API: YYYY-MM-DD
+  const formatDateForAPI = (date) => {
+    return date.toISOString().split("T")[0];
+  };
+
+  // Generate 7 days ending at selectedDate
+  const getDatesRange = (endDate) => {
+    const dates = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(endDate);
+      d.setDate(d.getDate() - i);
+      dates.push(d);
+    }
+    return dates;
+  };
+
+  // Format date for column headers: "Mon 06 Jul"
+  const formatDateForHeader = (date) => {
+    return date.toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+    });
+  };
+
+  // Format date for main banner display
+  const formatDateForDisplay = (date) => {
+    return date.toLocaleDateString("en-IN", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  };
+
+  // Calculate statistics over the nested attendance map
+  const calculateStats = (records) => {
+    const total = records.length;
+    const present = records.filter((r) => r.status === "PRESENT").length;
+    const absent = records.filter((r) => r.status === "ABSENT").length;
+    const late = records.filter((r) => r.status === "LATE").length;
+    const percentage = total > 0 ? Math.round(((present + late) / total) * 100) : 0;
+
+    setStats({ total, present, absent, late, excused: 0, percentage });
+  };
+
+  // Get color for attendance select element
+  const getStatusSelectClass = (status) => {
+    switch (status) {
+      case "PRESENT":
+        return "bg-emerald-50 text-emerald-700 border-emerald-250 font-extrabold";
+      case "ABSENT":
+        return "bg-rose-50 text-rose-750 border-rose-250 font-extrabold";
+      case "LATE":
+        return "bg-amber-50 text-amber-750 border-amber-250 font-extrabold";
+      case "EXCUSED":
+        return "bg-blue-50 text-blue-750 border-blue-250 font-extrabold";
+      default:
+        return "bg-gray-50 text-gray-400 border-gray-200 font-semibold";
+    }
+  };
+
+  // ============================================
   // API CALLS
   // ============================================
 
   // Fetch batches assigned to trainer
   const fetchBatches = async () => {
     try {
-      // TODO: Replace with actual trainer batch service call
-      // For now, we'll use mock data
-      const mockBatches = [
-        {
-          id: "1",
-          batchCode: "WEBDEV-2025-01",
-          course: { name: "Full Stack Web Development" },
-        },
-        {
-          id: "2",
-          batchCode: "DSA-2025-02",
-          course: { name: "Data Structures & Algorithms" },
-        },
-      ];
-      setBatches(mockBatches);
-      // Auto-select first batch
-      if (mockBatches.length > 0) {
-        setSelectedBatch(mockBatches[0]);
+      const trainerId = user?.trainerProfileId || user?.id;
+      let list = [];
+      if (trainerId) {
+        list = await fetchBatchesByTrainer(trainerId);
+      }
+      
+      // Fallback to all batches if empty
+      if (!list || list.length === 0) {
+        const res = await batchService.getAllBatches(1, 50);
+        list = res.data || [];
+      }
+
+      setBatches(list);
+      if (list && list.length > 0) {
+        setSelectedBatch(list[0]);
       }
     } catch (err) {
       setError("Failed to fetch batches");
@@ -93,7 +163,7 @@ export default function TrainerAttendancePage() {
     }
   };
 
-  // Fetch attendance for selected date and batch
+  // Fetch attendance for the selected date
   const fetchAttendance = async () => {
     if (!selectedBatch) return;
     setIsLoading(true);
@@ -101,23 +171,30 @@ export default function TrainerAttendancePage() {
 
     try {
       const dateStr = formatDateForAPI(selectedDate);
-      const response = await attendanceService.getAttendanceByDateAndBatch(
+
+      const response = await attendanceService.getAttendanceByBatch(
         selectedBatch.id,
         dateStr,
+        dateStr
       );
+      
+      const records = response?.data || response || [];
 
-      // Build attendance map
+      // Build nested map: { [studentId]: { [dateStr]: record } }
       const attendanceMap = {};
-      response.data.forEach((record) => {
-        attendanceMap[record.studentId] = record;
+      records.forEach((record) => {
+        const sId = record.studentId;
+        const dStr = formatDateForAPI(new Date(record.date));
+        if (!attendanceMap[sId]) {
+          attendanceMap[sId] = {};
+        }
+        attendanceMap[sId][dStr] = record;
       });
 
       setAttendance(attendanceMap);
-
-      // Calculate stats
-      calculateStats(response.data);
+      calculateStats(records);
     } catch (err) {
-      setError("Failed to fetch attendance");
+      setError("Failed to fetch attendance records");
       console.error(err);
     } finally {
       setIsLoading(false);
@@ -129,36 +206,20 @@ export default function TrainerAttendancePage() {
     if (!selectedBatch) return;
 
     try {
-      // TODO: Replace with actual API call
-      const mockStudents = [
-        {
-          student: {
-            id: "1",
-            fullName: "Raj Patel",
-            studentId: "STU2025001",
-            email: "raj.patel@example.com",
-          },
-        },
-        {
-          student: {
-            id: "2",
-            fullName: "Priya Sharma",
-            studentId: "STU2025002",
-            email: "priya.sharma@example.com",
-          },
-        },
-        {
-          student: {
-            id: "3",
-            fullName: "Amit Singh",
-            studentId: "STU2025003",
-            email: "amit.singh@example.com",
-          },
-        },
-      ];
-      setStudents(mockStudents);
+      const res = await batchService.getBatchById(selectedBatch.id);
+      const details = res?.data || res;
+      if (details && details.enrollments) {
+        const batchStudents = details.enrollments.map(e => ({
+          student: e.student,
+          enrollmentDate: e.enrollmentDate
+        })).filter(e => e.student);
+        setStudents(batchStudents);
+      } else {
+        setStudents([]);
+      }
     } catch (err) {
       console.error("Failed to fetch students:", err);
+      setStudents([]);
     }
   };
 
@@ -166,98 +227,127 @@ export default function TrainerAttendancePage() {
   // EVENT HANDLERS
   // ============================================
 
-  // Handle status change
-  const handleStatusChange = (studentId, status) => {
-    setAttendance((prev) => ({
-      ...prev,
-      [studentId]: {
-        ...prev[studentId],
+  // Handle individual status change in grid
+  const handleStatusChange = (studentId, dateStr, status) => {
+    setAttendance((prev) => {
+      const studentMap = prev[studentId] ? { ...prev[studentId] } : {};
+      studentMap[dateStr] = {
+        ...studentMap[dateStr],
         studentId,
+        date: dateStr,
         status,
         batchId: selectedBatch?.id,
-        date: formatDateForAPI(selectedDate),
-      },
-    }));
+      };
+      return {
+        ...prev,
+        [studentId]: studentMap,
+      };
+    });
+  };
+  // Toggle status for a checkbox click (mutual exclusivity)
+  const toggleStatus = (studentId, dateStr, statusName) => {
+    const currentStatus = attendance[studentId]?.[dateStr]?.status || "";
+    const newStatus = currentStatus === statusName ? "" : statusName;
+    handleStatusChange(studentId, dateStr, newStatus);
   };
 
-  // Save attendance
+
+  // Mark all students present for a specific date
+  const handleMarkDateAllPresent = (dateStr) => {
+    setAttendance((prev) => {
+      const updated = { ...prev };
+      students.forEach((enrollment) => {
+        const student = enrollment.student;
+        const studentMap = updated[student.id] ? { ...updated[student.id] } : {};
+        studentMap[dateStr] = {
+          ...studentMap[dateStr],
+          studentId: student.id,
+          date: dateStr,
+          status: "PRESENT",
+          batchId: selectedBatch?.id,
+        };
+        updated[student.id] = studentMap;
+      });
+      return updated;
+    });
+  };
+
+  // Save the entire attendance matrix
   const handleSaveAttendance = async () => {
-    const attendanceRecords = Object.values(attendance).filter(
-      (record) => record.status,
-    );
-
-    if (attendanceRecords.length === 0) {
-      setError("No attendance records to save");
-      return;
-    }
-
     setIsSaving(true);
     setError(null);
 
     try {
-      await attendanceService.bulkMarkAttendance(attendanceRecords);
-      alert("Attendance saved successfully!");
+      const recordsToSave = [];
+      Object.keys(attendance).forEach((studentId) => {
+        const studentMap = attendance[studentId];
+        Object.keys(studentMap).forEach((dateStr) => {
+          const record = studentMap[dateStr];
+          if (record && record.status) {
+            recordsToSave.push({
+              id: record.id || undefined,
+              studentId: record.studentId,
+              batchId: record.batchId || selectedBatch?.id,
+              date: record.date,
+              status: record.status,
+              remarks: record.remarks || "",
+              markedBy: user?.name || user?.id || "Trainer",
+            });
+          }
+        });
+      });
+
+      if (recordsToSave.length === 0) {
+        setError("No attendance records to save");
+        setIsSaving(false);
+        return;
+      }
+
+      await attendanceService.bulkMarkAttendance(recordsToSave);
+      setShowSuccessPopup(true);
       fetchAttendance(); // Refresh
     } catch (err) {
-      setError("Failed to save attendance");
+      setError("Failed to save attendance records");
       console.error(err);
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Mark all as present
-  const handleMarkAllPresent = () => {
-    const attendanceMap = {};
-    students.forEach((enrollment) => {
-      const student = enrollment.student;
-      attendanceMap[student.id] = {
-        studentId: student.id,
-        batchId: selectedBatch?.id,
-        date: formatDateForAPI(selectedDate),
-        status: "PRESENT",
-        markedBy: "current-user-id", // TODO: Get from auth
-      };
-    });
-    setAttendance(attendanceMap);
-  };
-
-  // Navigate to previous day
+  // Navigation handlers
   const handlePreviousDay = () => {
     const newDate = new Date(selectedDate);
     newDate.setDate(newDate.getDate() - 1);
     setSelectedDate(newDate);
   };
 
-  // Navigate to next day
   const handleNextDay = () => {
     const newDate = new Date(selectedDate);
     newDate.setDate(newDate.getDate() + 1);
     setSelectedDate(newDate);
   };
 
-  // Go to today
   const handleGoToToday = () => {
     setSelectedDate(new Date());
   };
 
-  // Handle export
+  const handleRefresh = () => {
+    fetchAttendance();
+  };
+
   const handleExport = async (format) => {
     try {
-      const startDate = new Date(selectedDate);
-      startDate.setDate(1);
-      const endDate = new Date(selectedDate);
-
+      const dateStr = formatDateForAPI(selectedDate);
       const exportMethod = `export${format}`;
       const blob = await attendanceService[exportMethod]({
         batchId: selectedBatch?.id,
-        startDate: formatDateForAPI(startDate),
-        endDate: formatDateForAPI(endDate),
+        startDate: dateStr,
+        endDate: dateStr,
       });
 
       attendanceService.downloadFile(
         blob,
-        `attendance-${formatDateForAPI(selectedDate)}.${format.toLowerCase()}`,
+        `attendance-${dateStr}.${format.toLowerCase()}`
       );
     } catch (err) {
       setError("Export failed");
@@ -265,77 +355,7 @@ export default function TrainerAttendancePage() {
     }
   };
 
-  // Handle refresh
-  const handleRefresh = () => {
-    fetchAttendance();
-  };
-
-  // ============================================
-  // HELPER FUNCTIONS
-  // ============================================
-
-  // Format date for API
-  const formatDateForAPI = (date) => {
-    return date.toISOString().split("T")[0];
-  };
-
-  // Format date for display
-  const formatDateForDisplay = (date) => {
-    return date.toLocaleDateString("en-IN", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  };
-
-  // Calculate statistics
-  const calculateStats = (attendanceRecords) => {
-    const total = attendanceRecords.length;
-    const present = attendanceRecords.filter(
-      (r) => r.status === "PRESENT",
-    ).length;
-    const absent = attendanceRecords.filter(
-      (r) => r.status === "ABSENT",
-    ).length;
-    const late = attendanceRecords.filter((r) => r.status === "LATE").length;
-    const excused = attendanceRecords.filter(
-      (r) => r.status === "EXCUSED",
-    ).length;
-    const percentage =
-      total > 0 ? Math.round(((present + late) / total) * 100) : 0;
-
-    setStats({ total, present, absent, late, excused, percentage });
-  };
-
-  // Get status color
-  const getStatusColor = (status) => {
-    const colors = {
-      PRESENT: "bg-green-100 text-green-800 border-green-300",
-      ABSENT: "bg-red-100 text-red-800 border-red-300",
-      LATE: "bg-yellow-100 text-yellow-800 border-yellow-300",
-      EXCUSED: "bg-blue-100 text-blue-800 border-blue-300",
-    };
-    return colors[status] || "bg-gray-100 text-gray-800 border-gray-300";
-  };
-
-  // Get status icon
-  const getStatusIcon = (status) => {
-    const icons = {
-      PRESENT: <CheckCircle size={16} />,
-      ABSENT: <XCircle size={16} />,
-      LATE: <Clock size={16} />,
-      EXCUSED: <AlertCircle size={16} />,
-    };
-    return icons[status] || null;
-  };
-
-  // Check if student has attendance
-  const hasAttendance = (studentId) => {
-    return attendance[studentId]?.status ? true : false;
-  };
-
-  // Filter students by search
+  // Filter students based on search query
   const filteredStudents = students.filter((enrollment) => {
     const student = enrollment.student;
     return (
@@ -344,166 +364,162 @@ export default function TrainerAttendancePage() {
     );
   });
 
+  const activeDates = getDatesRange(selectedDate);
+
   // ============================================
   // RENDER
   // ============================================
-
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">
-            Attendance Tracking
-          </h1>
-          <p className="text-gray-600 mt-1">Mark and manage daily attendance</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={handleRefresh}
-            className="btn-secondary flex items-center gap-2"
-            disabled={isLoading}
-          >
-            <RefreshCw size={18} className={isLoading ? "animate-spin" : ""} />
-            Refresh
-          </button>
-          <div className="relative group">
-            <button className="btn-secondary flex items-center gap-2">
-              <Download size={18} />
-              Export
+    <div className="space-y-8 pb-12 bg-gray-55/50 min-h-screen text-gray-800 antialiased relative">
+      {/* Header Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-100/60 via-purple-100/40 to-pink-100/50 p-6 md:p-8 border border-white/60 shadow-sm backdrop-blur-md">
+        <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 text-[10px] font-bold text-indigo-600 border border-indigo-100/40 shadow-sm uppercase tracking-wider mb-3.5">
+              <Calendar size={11} className="animate-pulse" />
+              Daily Register
+            </span>
+            <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight leading-tight">
+              Daily Attendance Roster
+            </h1>
+            <p className="mt-2 text-xs md:text-sm font-semibold text-gray-655 leading-relaxed">
+              Mark and edit attendance for a single day using checkboxes, then save all changes at once.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2 w-full md:w-auto">
+            <button
+              onClick={handleRefresh}
+              className="px-4 py-2.5 text-xs font-bold rounded-2xl bg-white border border-gray-150 hover:bg-slate-55 transition flex items-center gap-1.5 shadow-sm text-gray-700 animate-fade-in"
+              disabled={isLoading}
+            >
+              <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
+              Refresh
             </button>
-            <div className="absolute right-0 mt-2 w-40 bg-white rounded-lg shadow-lg border border-gray-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-10">
-              <button
-                onClick={() => handleExport("CSV")}
-                className="w-full px-4 py-2 text-left hover:bg-gray-100 rounded-t-lg"
-              >
-                Export as CSV
+            <div className="relative group">
+              <button className="px-4 py-2.5 text-xs font-bold rounded-2xl bg-white border border-gray-150 hover:bg-slate-55 transition flex items-center gap-1.5 shadow-sm text-gray-700">
+                <Download size={14} />
+                Export
               </button>
-              <button
-                onClick={() => handleExport("Excel")}
-                className="w-full px-4 py-2 text-left hover:bg-gray-100"
-              >
-                Export as Excel
-              </button>
-              <button
-                onClick={() => handleExport("PDF")}
-                className="w-full px-4 py-2 text-left hover:bg-gray-100 rounded-b-lg"
-              >
-                Export as PDF
-              </button>
+              <div className="absolute right-0 mt-2 w-40 bg-white rounded-2xl shadow-xl border border-gray-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-20 overflow-hidden font-semibold text-xs">
+                <button
+                  onClick={() => handleExport("CSV")}
+                  className="w-full px-4 py-3 text-left hover:bg-indigo-50 hover:text-indigo-600 border-b border-gray-50"
+                >
+                  Export CSV
+                </button>
+                <button
+                  onClick={() => handleExport("Excel")}
+                  className="w-full px-4 py-3 text-left hover:bg-indigo-50 hover:text-indigo-600 border-b border-gray-50"
+                >
+                  Export Excel
+                </button>
+                <button
+                  onClick={() => handleExport("PDF")}
+                  className="w-full px-4 py-3 text-left hover:bg-indigo-50 hover:text-indigo-600"
+                >
+                  Export PDF
+                </button>
+              </div>
             </div>
           </div>
-          <button
-            onClick={handleSaveAttendance}
-            disabled={isSaving || Object.keys(attendance).length === 0}
-            className="btn-primary flex items-center gap-2 disabled:opacity-50"
-          >
-            <Save size={18} />
-            {isSaving ? "Saving..." : "Save Attendance"}
-          </button>
         </div>
+        <div className="absolute right-0 top-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-purple-200/20 blur-3xl" />
       </div>
 
       {/* Error Message */}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-center justify-between">
+        <div className="bg-rose-50 border border-rose-100 text-rose-800 px-5 py-4 rounded-2xl flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2">
-            <AlertCircle size={20} />
-            <span>{error}</span>
+            <AlertCircle size={18} className="text-rose-600" />
+            <span className="text-sm font-semibold">{error}</span>
           </div>
-          <button
-            onClick={() => setError(null)}
-            className="text-red-600 hover:text-red-800"
-          >
-            <X size={18} />
+          <button onClick={() => setError(null)} className="text-rose-600 hover:text-rose-800">
+            <X size={16} />
           </button>
         </div>
       )}
 
       {/* Analytics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <AnalyticsCard
           title="Total Marked"
           value={stats.total}
-          icon={<Users size={28} />}
+          icon={<Users size={20} />}
           color="blue"
         />
-
         <AnalyticsCard
           title="Present"
           value={stats.present}
-          icon={<CheckCircle size={28} />}
+          icon={<CheckCircle size={20} />}
           color="green"
         />
-
         <AnalyticsCard
           title="Absent"
           value={stats.absent}
-          icon={<XCircle size={28} />}
+          icon={<XCircle size={20} />}
           color="red"
         />
-
         <AnalyticsCard
           title="Late"
           value={stats.late}
-          icon={<Clock size={28} />}
+          icon={<Clock size={20} />}
           color="yellow"
         />
-
         <AnalyticsCard
-          title="Attendance %"
+          title="Average %"
           value={`${stats.percentage}%`}
-          icon={<TrendingUp size={28} />}
+          icon={<TrendingUp size={20} />}
           color="purple"
         />
       </div>
 
-      {/* Date Navigation & Batch Selection */}
-      <div className="card">
-        <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between">
-          {/* Date Navigation */}
-          <div className="flex items-center gap-4">
+      {/* Control panel: Dates navigation and Batch selector */}
+      <div className="bg-white/80 border border-gray-150 rounded-3xl p-6 shadow-sm backdrop-blur-md">
+        <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
+          
+          {/* Daily date navigator */}
+          <div className="flex items-center gap-3">
             <button
               onClick={handlePreviousDay}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              className="p-2.5 border border-gray-200 hover:bg-slate-55 rounded-2xl transition shadow-sm bg-white"
+              title="Previous Day"
             >
-              <ChevronLeft size={20} />
+              <ChevronLeft size={16} />
             </button>
-            <div className="text-center">
-              <p className="text-sm text-gray-500">Selected Date</p>
-              <p className="text-lg font-semibold text-gray-900">
+            <div className="text-left px-1">
+              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Selected Date</span>
+              <span className="text-xs font-black text-gray-900">
                 {formatDateForDisplay(selectedDate)}
-              </p>
+              </span>
             </div>
             <button
               onClick={handleNextDay}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              className="p-2.5 border border-gray-200 hover:bg-slate-55 rounded-2xl transition shadow-sm bg-white"
+              title="Next Day"
             >
-              <ChevronRight size={20} />
+              <ChevronRight size={16} />
             </button>
             <button
               onClick={handleGoToToday}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              className="px-4 py-2 border border-gray-200 bg-white text-xs font-extrabold rounded-2xl hover:bg-slate-55 transition shadow-sm text-indigo-655"
             >
               Today
             </button>
           </div>
 
-          {/* Batch Selection */}
-          <div className="flex items-center gap-4">
-            <div className="flex-1">
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
-                Select Batch
-              </label>
+          {/* Batch Selector & Search */}
+          <div className="flex flex-col sm:flex-row gap-4 w-full lg:w-auto">
+            <div className="flex-1 sm:w-64">
               <select
                 value={selectedBatch?.id || ""}
                 onChange={(e) => {
                   const batch = batches.find((b) => b.id === e.target.value);
                   setSelectedBatch(batch);
                 }}
-                className="input-field"
+                className="w-full px-4 py-2.5 text-xs font-bold rounded-2xl bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 shadow-sm"
               >
-                <option value="">Select a batch</option>
+                <option value="" disabled>Select Batch</option>
                 {batches.map((batch) => (
                   <option key={batch.id} value={batch.id}>
                     {batch.batchCode} - {batch.course?.name}
@@ -511,190 +527,187 @@ export default function TrainerAttendancePage() {
                 ))}
               </select>
             </div>
+
+            {selectedBatch && (
+              <div className="relative w-full sm:w-64">
+                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search student..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2.5 text-xs font-semibold rounded-2xl bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 shadow-sm focus:bg-white transition"
+                />
+              </div>
+            )}
           </div>
+
         </div>
       </div>
 
-      {/* Search & Actions Bar */}
-      {selectedBatch && (
-        <div className="card">
-          <div className="flex flex-col md:flex-row gap-4">
-            {/* Search */}
-            <div className="flex-1 relative">
-              <Search
-                size={20}
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
-              />
-
-              <input
-                type="text"
-                placeholder="Search by student name or ID..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="input-field pl-10"
-              />
-
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2"
-                >
-                  <X size={18} className="text-gray-400 hover:text-gray-600" />
-                </button>
-              )}
-            </div>
-
-            {/* Actions */}
-            <div className="flex gap-2">
-              <button
-                onClick={handleMarkAllPresent}
-                className="btn-secondary flex items-center gap-2"
-              >
-                <CheckCircle size={18} />
-                Mark All Present
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Attendance Grid */}
+      {/* Grid attendance register table */}
       {selectedBatch ? (
-        <div className="card">
+        <div className="bg-white/80 border border-gray-150 rounded-3xl p-6 shadow-sm backdrop-blur-md">
           {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <div className="flex flex-col items-center justify-center py-20 space-y-4">
+              <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+              <p className="text-xs font-bold text-gray-500">Loading daily attendance register...</p>
             </div>
           ) : filteredStudents.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500 text-lg">No students found</p>
+            <div className="text-center py-12 text-xs text-gray-400 font-semibold">
+              No students found matching current filters.
             </div>
           ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b-2 border-gray-200">
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                        Student
-                      </th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                        Student ID
-                      </th>
-                      <th className="text-center py-3 px-4 text-sm font-semibold text-gray-700">
-                        Status
-                      </th>
-                      <th className="text-center py-3 px-4 text-sm font-semibold text-gray-700">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredStudents.map((enrollment) => {
-                      const student = enrollment.student;
-                      const currentStatus = attendance[student.id]?.status;
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-100 text-[10px] text-gray-400 font-black uppercase tracking-wider">
+                    <th className="pb-3 pl-2 min-w-[200px]">Student Info</th>
+                    <th className="pb-3 text-center min-w-[120px] border-l border-gray-50">
+                      <span className="block text-emerald-700 font-black mb-1">Present</span>
+                      <button
+                        onClick={() => handleMarkDateAllPresent(formatDateForAPI(selectedDate))}
+                        className="px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-[8px] text-emerald-600 font-extrabold uppercase border border-emerald-100 tracking-tighter"
+                        title="Mark all present for today"
+                      >
+                        Mark All P
+                      </button>
+                    </th>
+                    <th className="pb-3 text-center min-w-[120px] border-l border-gray-50">
+                      <span className="block text-rose-700 font-black">Absent</span>
+                    </th>
+                    <th className="pb-3 text-center min-w-[120px] border-l border-gray-50">
+                      <span className="block text-amber-700 font-black">Late</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {filteredStudents.map((enrollment) => {
+                    const student = enrollment.student;
+                    const dStr = formatDateForAPI(selectedDate);
+                    const currentRecord = attendance[student.id]?.[dStr];
+                    const currentStatus = currentRecord?.status || "";
 
-                      return (
-                        <tr
-                          key={student.id}
-                          className={`border-b border-gray-100 hover:bg-gray-50 transition-colors ${
-                            hasAttendance(student.id) ? "bg-green-50" : ""
-                          }`}
-                        >
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-3">
-                              {student.photo ? (
-                                <img
-                                  src={student.photo}
-                                  alt={student.fullName}
-                                  className="w-10 h-10 rounded-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-10 h-10 rounded-full bg-gray-300 flex items-center justify-center">
-                                  <span className="text-gray-700 font-semibold">
-                                    {student.fullName.charAt(0)}
-                                  </span>
-                                </div>
-                              )}
-                              <div>
-                                <p className="font-medium text-gray-900">
-                                  {student.fullName}
-                                </p>
-                                <p className="text-sm text-gray-500">
-                                  {student.email}
-                                </p>
-                              </div>
+                    return (
+                      <tr key={student.id} className="hover:bg-gray-55/30 transition duration-200">
+                        {/* Student Details */}
+                        <td className="py-4 pl-2">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-indigo-50 flex items-center justify-center text-xs font-black text-indigo-600 border border-indigo-100">
+                              {student.fullName?.charAt(0) || "S"}
                             </div>
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="font-mono text-sm text-gray-700">
-                              {student.studentId}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center justify-center gap-2">
-                              {["PRESENT", "ABSENT", "LATE", "EXCUSED"].map(
-                                (status) => (
-                                  <button
-                                    key={status}
-                                    onClick={() =>
-                                      handleStatusChange(student.id, status)
-                                    }
-                                    className={`px-3 py-1 rounded-lg text-xs font-medium border transition-all ${
-                                      currentStatus === status
-                                        ? getStatusColor(status)
-                                        : "bg-gray-50 text-gray-600 border-gray-300 hover:bg-gray-100"
-                                    }`}
-                                    title={status}
-                                  >
-                                    {getStatusIcon(status)}
-                                  </button>
-                                ),
-                              )}
+                            <div>
+                              <span className="text-xs font-bold text-gray-900 block leading-tight">{student.fullName}</span>
+                              <span className="text-[9px] text-gray-400 font-mono block mt-0.5">{student.studentId}</span>
                             </div>
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            {currentStatus && (
-                              <span
-                                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                                  currentStatus,
-                                )}`}
-                              >
-                                {getStatusIcon(currentStatus)}
-                                {currentStatus}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          </div>
+                        </td>
+
+                        {/* Present Checkbox */}
+                        <td className="py-4 text-center border-l border-gray-50/60 px-2">
+                          <div className="flex justify-center">
+                            <button
+                              onClick={() => toggleStatus(student.id, dStr, "PRESENT")}
+                              className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all ${
+                                currentStatus === "PRESENT"
+                                  ? "bg-emerald-500 border-emerald-600 text-white shadow-sm shadow-emerald-500/20"
+                                  : "border-gray-200 hover:border-emerald-350 hover:bg-emerald-50/30 text-transparent"
+                              }`}
+                            >
+                              <CheckCircle size={14} className={currentStatus === "PRESENT" ? "block" : "hover:text-emerald-450"} />
+                            </button>
+                          </div>
+                        </td>
+
+                        {/* Absent Checkbox */}
+                        <td className="py-4 text-center border-l border-gray-50/60 px-2">
+                          <div className="flex justify-center">
+                            <button
+                              onClick={() => toggleStatus(student.id, dStr, "ABSENT")}
+                              className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all ${
+                                currentStatus === "ABSENT"
+                                  ? "bg-rose-500 border-rose-600 text-white shadow-sm shadow-rose-500/20"
+                                  : "border-gray-200 hover:border-rose-350 hover:bg-rose-50/30 text-transparent"
+                              }`}
+                            >
+                              <XCircle size={14} className={currentStatus === "ABSENT" ? "block" : ""} />
+                            </button>
+                          </div>
+                        </td>
+
+                        {/* Late Checkbox */}
+                        <td className="py-4 text-center border-l border-gray-50/60 px-2">
+                          <div className="flex justify-center">
+                            <button
+                              onClick={() => toggleStatus(student.id, dStr, "LATE")}
+                              className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all ${
+                                currentStatus === "LATE"
+                                  ? "bg-amber-500 border-amber-600 text-white shadow-sm shadow-amber-500/20"
+                                  : "border-gray-200 hover:border-amber-350 hover:bg-amber-50/30 text-transparent"
+                              }`}
+                            >
+                              <Clock size={14} className={currentStatus === "LATE" ? "block" : ""} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              {/* Grid Legend & Actions */}
+              <div className="mt-8 pt-6 border-t border-gray-100 flex flex-col sm:flex-row gap-6 items-center justify-between">
+                <div className="flex flex-wrap gap-4 items-center text-[10px] text-gray-450 font-bold uppercase">
+                  <span className="text-gray-400">Legend:</span>
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-emerald-500 block" /> P = Present</span>
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-rose-500 block" /> A = Absent</span>
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-amber-500 block" /> L = Late</span>
+                </div>
+                
+                <button
+                  onClick={handleSaveAttendance}
+                  disabled={isSaving}
+                  className="w-full sm:w-auto px-6 py-3 text-xs font-bold rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 shadow-md hover:shadow-indigo-600/20 transition flex items-center justify-center gap-1.5"
+                >
+                  <Save size={14} />
+                  {isSaving ? "Saving..." : "Save Attendance"}
+                </button>
               </div>
 
-              {/* Summary */}
-              <div className="mt-6 pt-4 border-t border-gray-200">
-                <p className="text-sm text-gray-600">
-                  Marked:{" "}
-                  <span className="font-semibold">
-                    {Object.keys(attendance).length}
-                  </span>{" "}
-                  /{" "}
-                  <span className="font-semibold">
-                    {filteredStudents.length}
-                  </span>{" "}
-                  students
-                </p>
-              </div>
-            </>
+            </div>
           )}
         </div>
       ) : (
-        <div className="card text-center py-12">
-          <Calendar size={48} className="mx-auto text-gray-400 mb-4" />
-          <p className="text-gray-500 text-lg">
-            Select a batch to view attendance
+        <div className="bg-white/80 border border-gray-150 rounded-3xl p-12 text-center shadow-sm max-w-lg mx-auto">
+          <Calendar size={40} className="mx-auto text-gray-300 mb-4" />
+          <h3 className="text-sm font-extrabold text-gray-900">No Batch Selected</h3>
+          <p className="text-[11px] text-gray-500 mt-1.5 font-medium leading-relaxed">
+            Please choose one of your allocated batches from the dropdown menu to load the student attendance roster.
           </p>
+        </div>
+      )}
+
+      {/* Success Popup Modal */}
+      {showSuccessPopup && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 transition-all duration-300">
+          <div className="bg-white rounded-3xl p-8 max-w-sm w-full mx-4 shadow-2xl border border-gray-100 text-center space-y-5 animate-scale-in">
+            <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto text-emerald-600 border border-emerald-250">
+              <CheckCircle size={36} className="animate-bounce" />
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-lg font-black text-gray-900">Data Saved Successfully</h3>
+              <p className="text-xs text-gray-500 font-semibold leading-relaxed">
+                All changes to the weekly attendance roster have been committed to the database.
+              </p>
+            </div>
+            <button
+              onClick={() => setShowSuccessPopup(false)}
+              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-2xl shadow-md active:scale-95 transition"
+            >
+              Done
+            </button>
+          </div>
         </div>
       )}
     </div>

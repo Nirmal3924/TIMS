@@ -81,6 +81,47 @@ class AdminController {
         rejectionReason: null,
       });
 
+      const { getPrisma } = require('../config/db');
+      const prisma = getPrisma();
+
+      if (user.role === 'TRAINER') {
+        const existingTrainer = await prisma.trainer.findUnique({
+          where: { userId: user.id }
+        });
+        if (!existingTrainer) {
+          const trainerCount = await prisma.trainer.count();
+          const trainerId = `TRN-${String(trainerCount + 1).padStart(3, '0')}`;
+          await prisma.trainer.create({
+            data: {
+              trainerId,
+              fullName: user.name || 'Trainer',
+              email: user.email,
+              phone: user.phone || '0000000000',
+              specialization: 'Full Stack Development',
+              userId: user.id
+            }
+          });
+        }
+      } else if (user.role === 'HR') {
+        const existingHr = await prisma.hrProfile.findUnique({
+          where: { userId: user.id }
+        });
+        if (!existingHr) {
+          const hrCount = await prisma.hrProfile.count();
+          const hrId = `HR-${new Date().getFullYear()}-${String(hrCount + 1).padStart(3, '0')}`;
+          await prisma.hrProfile.create({
+            data: {
+              hrId,
+              fullName: user.name || 'HR Manager',
+              email: user.email,
+              phone: user.phone || '0000000000',
+              department: 'Talent Operations',
+              userId: user.id
+            }
+          });
+        }
+      }
+
       res.status(200).json({
         success: true,
         message: 'User approved successfully',

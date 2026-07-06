@@ -17,7 +17,16 @@ router.use(authenticate);
 // GET /api/v1/assignments - Fetch all assignments
 router.get('/', async (req, res, next) => {
   try {
+    const where = {};
+    if (req.user.role === 'TRAINER') {
+      const trainer = await Trainer.findOne({ where: { userId: req.user.id } });
+      if (trainer) {
+        where.trainerId = trainer.id;
+      }
+    }
+
     const assignments = await Assignment.findAll({
+      where,
       include: [
         { model: Batch, as: 'batch', attributes: ['batchCode', 'timing'] },
         { model: Trainer, as: 'trainer', attributes: ['fullName', 'specialization'] }

@@ -48,6 +48,7 @@ const GithubIcon = ({ className = "w-4 h-4" }) => (
 import useAuthStore from "@/store/authStore";
 import useBatchStore from "@/store/batchStore";
 import useProjectStore from "@/store/projectStore";
+import batchService from "@/services/batch.service";
 
 export default function TrainerDashboard() {
   const [mounted, setMounted] = useState(false);
@@ -74,9 +75,11 @@ export default function TrainerDashboard() {
   const [evaluationGrade, setEvaluationGrade] = useState("A");
   const [evaluationScore, setEvaluationScore] = useState("85");
   const [evaluationFeedback, setEvaluationFeedback] = useState("");
-  const [attendanceBatch, setAttendanceBatch] = useState("MERN_FS_06");
+  const [attendanceBatch, setAttendanceBatch] = useState("");
+  const [attendanceStudents, setAttendanceStudents] = useState([]);
+  const [isLoadingStudents, setIsLoadingStudents] = useState(false);
   const [attendanceStatusList, setAttendanceStatusList] = useState({});
-  const [newAssignment, setNewAssignment] = useState({ title: "", batch: "MERN_FS_06", deadline: "" });
+  const [newAssignment, setNewAssignment] = useState({ title: "", batch: "", deadline: "" });
   const [newMaterial, setNewMaterial] = useState({ title: "", type: "PDF", link: "" });
 
   // Mock Data definitions
@@ -128,8 +131,9 @@ export default function TrainerDashboard() {
     // Fetch live data
     const loadTrainerData = async () => {
       try {
-        if (user?.id) {
-          await fetchBatchesByTrainer(user.id);
+        const trainerId = user?.trainerProfileId || user?.id;
+        if (trainerId) {
+          await fetchBatchesByTrainer(trainerId);
         } else {
           await fetchBatches(1);
         }
@@ -151,16 +155,20 @@ export default function TrainerDashboard() {
         "from-amber-100/50 to-amber-200/40 border-amber-200 text-amber-700"
       ];
       const mappedBatches = storeBatches.map((b, idx) => ({
-        id: b.batchCode || b.id || `BATCH_${idx}`,
+        id: b.id || b.batchCode || `BATCH_${idx}`,
         name: b.name || `Batch ${b.batchCode || idx}`,
         course: b.course?.name || "Offline Classroom Training",
-        students: b.studentCount || b.students?.length || 15,
+        students: b._count?.enrollments || b.studentCount || b.students?.length || 0,
         attendance: b.averageAttendance || 85,
         progress: b.syllabusProgress || 50,
-        pendingAssignments: b.pendingAssignmentsCount || 3,
+        pendingAssignments: b.pendingAssignmentsCount || 0,
         color: colors[idx % colors.length]
       }));
       setBatches(mappedBatches);
+      if (mappedBatches.length > 0) {
+        setAttendanceBatch(mappedBatches[0].id);
+        setNewAssignment(prev => ({ ...prev, batch: mappedBatches[0].id }));
+      }
     }
   }, [storeBatches]);
 
@@ -332,29 +340,39 @@ export default function TrainerDashboard() {
     setShowEvaluateModal(true);
   };
 
+  const loadAttendanceStudents = async (batchId) => {
+    if (!batchId) return;
+    setIsLoadingStudents(true);
+    try {
+      const details = await batchService.getBatchById(batchId);
+      const enrollments = details?.enrollments || details?.data?.enrollments || [];
+      const mapped = enrollments.map(e => ({
+        id: e.student?.id || e.id,
+        name: e.student?.fullName || e.student?.user?.name || "Unknown Student",
+        present: true
+      }));
+      setAttendanceStudents(mapped);
+      
+      // Initialize attendance status list
+      const initialStatus = {};
+      mapped.forEach(s => {
+        initialStatus[s.id] = true;
+      });
+      setAttendanceStatusList(initialStatus);
+    } catch (err) {
+      console.error("Failed to load students for attendance", err);
+    } finally {
+      setIsLoadingStudents(false);
+    }
+  };
+
   const handleOpenAttendance = () => {
-    // initialize mockup attendance lists
-    const batchStudents = {
-      "MERN_FS_06": [
-        { id: 1, name: "Aditya Roy", present: true },
-        { id: 2, name: "Aarav Sharma", present: false },
-        { id: 3, name: "Priya Nair", present: true },
-        { id: 4, name: "Devendra Verma", present: true }
-      ],
-      "DS_ML_03": [
-        { id: 11, name: "Sneha Patel", present: true },
-        { id: 12, name: "Meera Sen", present: true },
-        { id: 13, name: "Amit Verma", present: false }
-      ]
-    };
-    
-    const students = batchStudents[attendanceBatch] || batchStudents["MERN_FS_06"];
-    const initialStatus = {};
-    students.forEach(s => {
-      initialStatus[s.id] = s.present;
-    });
-    setAttendanceStatusList(initialStatus);
     setShowAttendanceModal(true);
+    const activeBatchId = attendanceBatch || (batches && batches.length > 0 ? batches[0].id : "");
+    if (activeBatchId) {
+      setAttendanceBatch(activeBatchId);
+      loadAttendanceStudents(activeBatchId);
+    }
   };
 
   const submitAttendance = () => {
@@ -398,7 +416,7 @@ export default function TrainerDashboard() {
     // Increment assignment review pending or simulate success
     triggerToast(`New assignment "${newAssignment.title}" published for batch ${newAssignment.batch}!`);
     setShowCreateAssignmentModal(false);
-    setNewAssignment({ title: "", batch: "MERN_FS_06", deadline: "" });
+    setNewAssignment({ title: "", batch: batches && batches.length > 0 ? batches[0].id : "", deadline: "" });
   };
 
   const handleUploadMaterial = (e) => {
@@ -624,55 +642,58 @@ export default function TrainerDashboard() {
                 <label className="text-[10px] text-gray-400 font-bold block uppercase leading-none mb-2">Select Active Batch</label>
                 <select 
                   value={attendanceBatch}
-                  onChange={(e) => setAttendanceBatch(e.target.value)}
+                  onChange={(e) => {
+                    setAttendanceBatch(e.target.value);
+                    loadAttendanceStudents(e.target.value);
+                  }}
                   className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition bg-white"
                 >
-                  <option value="MERN_FS_06">MERN Alpha 6</option>
-                  <option value="DS_ML_03">Data Science Masters 3</option>
-                  <option value="UI_UX_09">UI/UX Design Studio 9</option>
-                  <option value="CYBER_02">Cybersecurity Pro 2</option>
+                  {batches.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name || `Batch - ${b.id}`}</option>
+                  ))}
                 </select>
               </div>
 
               <div className="border-t border-gray-100 pt-4">
                 <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-3">Students Attendance Roster</p>
                 <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                  {(attendanceBatch === "MERN_FS_06" ? [
-                    { id: 1, name: "Aditya Roy" },
-                    { id: 2, name: "Aarav Sharma" },
-                    { id: 3, name: "Priya Nair" },
-                    { id: 4, name: "Devendra Verma" }
-                  ] : [
-                    { id: 11, name: "Sneha Patel" },
-                    { id: 12, name: "Meera Sen" },
-                    { id: 13, name: "Amit Verma" }
-                  ]).map((st) => (
-                    <div key={st.id} className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50 border border-gray-100">
-                      <span className="text-xs font-bold text-gray-800">{st.name}</span>
-                      <div className="flex items-center gap-1">
-                        <button 
-                          onClick={() => setAttendanceStatusList({...attendanceStatusList, [st.id]: true})}
-                          className={`px-2.5 py-1 text-[9px] font-black uppercase rounded-lg border transition ${
-                            attendanceStatusList[st.id] === true
-                              ? "bg-emerald-50 border-emerald-200 text-emerald-600"
-                              : "bg-white text-gray-400 border-gray-200 hover:bg-gray-50"
-                          }`}
-                        >
-                          Present
-                        </button>
-                        <button 
-                          onClick={() => setAttendanceStatusList({...attendanceStatusList, [st.id]: false})}
-                          className={`px-2.5 py-1 text-[9px] font-black uppercase rounded-lg border transition ${
-                            attendanceStatusList[st.id] === false
-                              ? "bg-rose-50 border-rose-200 text-rose-600"
-                              : "bg-white text-gray-400 border-gray-200 hover:bg-gray-50"
-                          }`}
-                        >
-                          Absent
-                        </button>
-                      </div>
+                  {isLoadingStudents ? (
+                    <div className="text-center py-6 text-xs text-gray-500 font-semibold">
+                      Loading roster from backend...
                     </div>
-                  ))}
+                  ) : attendanceStudents.length === 0 ? (
+                    <div className="text-center py-6 text-xs text-gray-500 font-semibold">
+                      No enrolled students found in this batch.
+                    </div>
+                  ) : (
+                    attendanceStudents.map((st) => (
+                      <div key={st.id} className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+                        <span className="text-xs font-bold text-gray-800">{st.name}</span>
+                        <div className="flex items-center gap-1">
+                          <button 
+                            onClick={() => setAttendanceStatusList({...attendanceStatusList, [st.id]: true})}
+                            className={`px-2.5 py-1 text-[9px] font-black uppercase rounded-lg border transition ${
+                              attendanceStatusList[st.id] === true
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-600"
+                                : "bg-white text-gray-400 border-gray-200 hover:bg-gray-50"
+                            }`}
+                          >
+                            Present
+                          </button>
+                          <button 
+                            onClick={() => setAttendanceStatusList({...attendanceStatusList, [st.id]: false})}
+                            className={`px-2.5 py-1 text-[9px] font-black uppercase rounded-lg border transition ${
+                              attendanceStatusList[st.id] === false
+                                ? "bg-rose-50 border-rose-200 text-rose-600"
+                                : "bg-white text-gray-400 border-gray-200 hover:bg-gray-50"
+                            }`}
+                          >
+                            Absent
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
 
@@ -730,10 +751,9 @@ export default function TrainerDashboard() {
                   onChange={(e) => setNewAssignment({...newAssignment, batch: e.target.value})}
                   className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 transition bg-white"
                 >
-                  <option value="MERN_FS_06">MERN Alpha 6</option>
-                  <option value="DS_ML_03">Data Science Masters 3</option>
-                  <option value="UI_UX_09">UI/UX Design Studio 9</option>
-                  <option value="CYBER_02">Cybersecurity Pro 2</option>
+                  {batches.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name || `Batch - ${b.id}`}</option>
+                  ))}
                 </select>
               </div>
 

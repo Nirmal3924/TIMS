@@ -63,7 +63,14 @@ exports.getCurrentUser = async (req, res) => {
         name: user.name,
         phone: user.phone,
         role: user.role,
+        avatar: user.avatar,
         isActive: user.isActive,
+        studentId: user.student?.studentId || null,
+        studentProfileId: user.student?.id || null,
+        trainerId: user.trainer?.trainerId || null,
+        trainerProfileId: user.trainer?.id || null,
+        hrId: user.hrProfile?.hrId || null,
+        hrProfileId: user.hrProfile?.id || null,
       },
     });
   } catch (error) {
@@ -79,16 +86,25 @@ exports.getCurrentUser = async (req, res) => {
 exports.updateProfile = async (req, res) => {
   try {
     const user = await userRepository.update(req.user.id, req.body);
+    // Fetch user with relations again to return fresh profile ids
+    const freshUser = await userRepository.findById(user.id);
     res.status(200).json({
       success: true,
       message: 'Profile updated successfully',
       user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        phone: user.phone,
-        role: user.role,
-        isActive: user.isActive,
+        id: freshUser.id,
+        email: freshUser.email,
+        name: freshUser.name,
+        phone: freshUser.phone,
+        role: freshUser.role,
+        avatar: freshUser.avatar,
+        isActive: freshUser.isActive,
+        studentId: freshUser.student?.studentId || null,
+        studentProfileId: freshUser.student?.id || null,
+        trainerId: freshUser.trainer?.trainerId || null,
+        trainerProfileId: freshUser.trainer?.id || null,
+        hrId: freshUser.hrProfile?.hrId || null,
+        hrProfileId: freshUser.hrProfile?.id || null,
       },
     });
   } catch (error) {
