@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import GlobalSearch from "@/components/dashboard/GlobalSearch";
 import NotificationCenter from "@/components/dashboard/NotificationCenter";
+import Button from "./Button";
 import useAuthStore from "@/store/authStore";
 
 const Navbar = ({ hideToggle = false }) => {
