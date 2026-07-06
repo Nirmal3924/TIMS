@@ -2,14 +2,29 @@ const { Sequelize, DataTypes } = require('sequelize');
 
 // Initialize Sequelize dynamically using the DATABASE_URL environment variable
 const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:qwer@localhost:5432/company';
-const sequelize = new Sequelize(dbUrl, {
-  dialect: 'postgres',
-  logging: false,
-  define: {
-    timestamps: true,
-    underscored: false,
-  },
-});
+let sequelize;
+
+if (dbUrl.startsWith('file:') || dbUrl.startsWith('sqlite:')) {
+  const storagePath = dbUrl.replace(/^(file:|sqlite:)/, '');
+  sequelize = new Sequelize({
+    dialect: 'sqlite',
+    storage: storagePath,
+    logging: false,
+    define: {
+      timestamps: true,
+      underscored: false,
+    },
+  });
+} else {
+  sequelize = new Sequelize(dbUrl, {
+    dialect: 'postgres',
+    logging: false,
+    define: {
+      timestamps: true,
+      underscored: false,
+    },
+  });
+}
 
 // Intercept define to globally specify default timestamp attributes.
 // This ensures that sync({ alter: true }) adds columns with a DEFAULT constraint,
