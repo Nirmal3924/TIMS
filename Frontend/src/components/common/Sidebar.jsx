@@ -30,6 +30,7 @@ import {
   Headphones,
   ChevronDown,
   ShieldCheck,
+  TrendingUp,
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import adminService from "@/services/admin.service";
@@ -136,14 +137,9 @@ const navigationConfig = {
       icon: FileText,
     },
     {
-      name: "Assessments",
-      href: "/trainer/assessments",
-      icon: FileBarChart,
-    },
-    {
       name: "Marks & Grades",
       href: "/trainer/grades",
-      icon: Award,
+      icon: TrendingUp,
     },
     {
       name: "Announcements",
@@ -219,9 +215,9 @@ const navigationConfig = {
       icon: FileText,
     },
     {
-      name: "Assessments",
-      href: "/student/assessments",
-      icon: FileBarChart,
+      name: "Marks & Grades",
+      href: "/student/grades",
+      icon: TrendingUp,
     },
     {
       name: "Fees & Payments",
@@ -239,8 +235,8 @@ const navigationConfig = {
       icon: Calendar,
     },
     {
-      name: "Notifications",
-      href: "/student/notifications",
+      name: "Announcements",
+      href: "/student/announcements",
       icon: Bell,
     },
     {
@@ -558,21 +554,45 @@ const Sidebar = () => {
         <div className="flex flex-col h-full justify-between">
           <div>
             {/* Logo/Brand */}
-            <div className="p-5 flex items-start gap-2.5">
-              <div className="p-2 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-650">
-                <Star size={24} fill="currentColor" />
+            <div className="p-5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                {isOpen ? (
+                  <>
+                    <div className="p-2 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-650">
+                      <Star size={24} fill="currentColor" />
+                    </div>
+                    <div className="transition-opacity duration-300">
+                      <h1 className="text-xl font-black text-gray-900 tracking-tight leading-none">
+                        TIMS
+                      </h1>
+                      <span className="text-[9px] text-gray-400 font-bold tracking-tight block mt-1 leading-none uppercase">
+                        Training & Internship
+                      </span>
+                      <span className="text-[9px] text-gray-400 font-bold tracking-tight block mt-0.5 leading-none uppercase">
+                        Management System
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    onClick={toggleSidebar}
+                    className="p-2 mx-auto text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200 flex items-center justify-center"
+                    aria-label="Open Sidebar"
+                  >
+                    <Menu size={20} className="text-gray-800" />
+                  </button>
+                )}
               </div>
-              <div className={`${!isOpen && "md:hidden"} transition-opacity duration-300`}>
-                <h1 className="text-xl font-black text-gray-900 tracking-tight leading-none">
-                  TIMS
-                </h1>
-                <span className="text-[9px] text-gray-400 font-bold tracking-tight block mt-1 leading-none uppercase">
-                  Training & Internship
-                </span>
-                <span className="text-[9px] text-gray-400 font-bold tracking-tight block mt-0.5 leading-none uppercase">
-                  Management System
-                </span>
-              </div>
+
+              {isOpen && (
+                <button
+                  onClick={toggleSidebar}
+                  className="p-1.5 text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200"
+                  aria-label="Close Sidebar"
+                >
+                  <Menu size={20} className="text-gray-800" />
+                </button>
+              )}
             </div>
 
             {/* Navigation Links */}

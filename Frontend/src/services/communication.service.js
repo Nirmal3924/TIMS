@@ -6,6 +6,11 @@ class CommunicationService {
     return response.data;
   }
 
+  async getAnnouncements(batchId = "") {
+    const response = await api.get(`/communication/announcements?batchId=${batchId}`);
+    return response.data;
+  }
+
   async sendBroadcast(data) {
     const response = await api.post("/communication/broadcast", data);
     return response.data;

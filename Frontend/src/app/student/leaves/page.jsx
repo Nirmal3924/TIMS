@@ -306,8 +306,8 @@ export default function StudentLeavesPage() {
       {/* Apply Modal */}
       {isApplyModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl max-w-xl w-full overflow-hidden flex flex-col shadow-2xl">
-            <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between bg-slate-50/50">
+          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden flex flex-col shadow-2xl">
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-50/50">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">Apply for Leave</h3>
                 <p className="text-xs text-gray-500 mt-0.5">Please provide correct details and submit</p>
@@ -320,7 +320,7 @@ export default function StudentLeavesPage() {
               </button>
             </div>
 
-            <form onSubmit={handleFormSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleFormSubmit} className="p-5 space-y-3">
               {(localError || submitError) && (
                 <div className="bg-rose-50 border border-rose-100 text-rose-800 p-4 rounded-2xl flex items-center gap-2 text-xs font-semibold">
                   <AlertCircle size={18} className="text-rose-600 flex-shrink-0" />

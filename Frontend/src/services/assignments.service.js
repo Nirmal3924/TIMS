@@ -34,6 +34,17 @@ const assignmentsService = {
   delete: async (id) => {
     const response = await api.delete(`${ASSIGNMENTS_BASE_PATH}/${id}`);
     return response.data;
+  },
+
+  // POST /api/v1/assignments/:id/submit
+  submitWork: async (assignmentId, submissionUrl, marks = null, status = 'Submitted', feedback = '') => {
+    const response = await api.post(`${ASSIGNMENTS_BASE_PATH}/${assignmentId}/submit`, { 
+      submissionUrl,
+      marks,
+      status,
+      feedback
+    });
+    return response.data?.data;
   }
 };
 

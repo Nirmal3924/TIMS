@@ -22,8 +22,10 @@ import {
   Search,
   Bell,
   Volume2,
-  ChevronLeft
+  ChevronLeft,
+  XCircle
 } from "lucide-react";
+import { io } from "socket.io-client";
 import useAuthStore from "@/store/authStore";
 import studentService from "@/services/student.service";
 import api from "@/services/api";
@@ -36,6 +38,8 @@ export default function StudentDashboard() {
   // Dynamic state hooks
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [todayStatus, setTodayStatus] = useState("UNMARKED");
+  const [todayCheckIn, setTodayCheckIn] = useState(null);
 
   useEffect(() => {
     setMounted(true);
@@ -56,6 +60,50 @@ export default function StudentDashboard() {
 
     loadStudentData();
   }, [user]);
+
+  // Sync today's attendance state from fetched dashboard data
+  useEffect(() => {
+    if (dashboardData?.attendance) {
+      setTodayStatus(dashboardData.attendance.todayStatus || "UNMARKED");
+      setTodayCheckIn(dashboardData.attendance.todayCheckIn || null);
+    }
+  }, [dashboardData]);
+
+  // Socket.io Real-Time Synchronization
+  useEffect(() => {
+    const batchId = dashboardData?.student?.batchId;
+    const studentId = dashboardData?.student?.id;
+    
+    if (!batchId || !studentId) return;
+
+    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+    const socketHost = apiBaseUrl.replace("/api/v1", "");
+    const socket = io(socketHost);
+
+    socket.emit("join_batch", batchId);
+
+    // Socket listeners for attendance events
+    socket.on("attendance_updated", (data) => {
+      const studentRecord = data.records?.find(r => r.studentId === studentId);
+      if (studentRecord) {
+        setTodayStatus(studentRecord.status);
+        setTodayCheckIn(studentRecord.checkInTime);
+      }
+    });
+
+    socket.on("student_attendance_changed", (data) => {
+      if (data.studentId === studentId) {
+        setTodayStatus(data.status);
+        if (data.record?.checkInTime) {
+          setTodayCheckIn(data.record.checkInTime);
+        }
+      }
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [dashboardData?.student?.batchId, dashboardData?.student?.id]);
 
   if (!mounted) return null;
 
@@ -437,6 +485,43 @@ export default function StudentDashboard() {
                 <span className="text-base font-black text-gray-505 block mt-1.5">
                   {dashboardData?.attendance?.absent !== undefined ? dashboardData.attendance.absent : 0} Days
                 </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Today's Attendance Status Widget */}
+          <div className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-3xl p-6 shadow-sm relative overflow-hidden group text-left">
+            <h3 className="text-sm font-extrabold text-gray-900 mb-4">Today's Attendance</h3>
+            <div className="flex items-center gap-4">
+              <div className={`p-3 rounded-2xl ${
+                todayStatus === 'PRESENT' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' :
+                todayStatus === 'LATE' ? 'bg-amber-50 text-amber-600 border border-amber-100' :
+                todayStatus === 'ABSENT' ? 'bg-rose-50 text-rose-650 border border-rose-100' :
+                'bg-gray-50 text-gray-400 border border-gray-100'
+              }`}>
+                {todayStatus === 'PRESENT' && <CheckCircle size={24} />}
+                {todayStatus === 'LATE' && <Clock size={24} />}
+                {todayStatus === 'ABSENT' && <XCircle size={24} />}
+                {todayStatus === 'UNMARKED' && <AlertCircle size={24} />}
+              </div>
+              <div>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Status</span>
+                <span className={`text-base font-black ${
+                  todayStatus === 'PRESENT' ? 'text-emerald-600' :
+                  todayStatus === 'LATE' ? 'text-amber-500' :
+                  todayStatus === 'ABSENT' ? 'text-rose-600' :
+                  'text-gray-500'
+                }`}>
+                  {todayStatus === 'PRESENT' ? 'Present' :
+                   todayStatus === 'LATE' ? 'Late' :
+                   todayStatus === 'ABSENT' ? 'Absent' :
+                   'Not Marked Yet'}
+                </span>
+                {todayCheckIn && (
+                  <span className="text-[9px] text-gray-400 font-bold block mt-0.5">
+                    Checked in at: {new Date(todayCheckIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
               </div>
             </div>
           </div>

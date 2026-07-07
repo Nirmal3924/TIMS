@@ -30,5 +30,6 @@ router.delete('/:id', authorize('ADMIN', 'HR'), trainerController.deleteTrainer)
 router.get('/batches/:trainerId', authorize('ADMIN', 'TRAINER'), trainerController.getTrainerBatches);
 router.get('/projects/:trainerId', authorize('ADMIN', 'TRAINER'), trainerController.getTrainerProjects);
 router.post('/projects/evaluate', authorize('ADMIN', 'TRAINER'), validateBody(evaluateProjectSchema), trainerController.evaluateProject);
+router.patch('/enrollments/:enrollmentId/grade', authorize('ADMIN', 'TRAINER'), trainerController.updateEnrollmentGrade);
 
 module.exports = router;

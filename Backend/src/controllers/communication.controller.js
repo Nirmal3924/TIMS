@@ -97,6 +97,22 @@ class CommunicationController {
       next(error);
     }
   }
+
+  // GET /api/v1/communication/announcements
+  async getAnnouncements(req, res, next) {
+    try {
+      const { batchId, page = 1, limit = 50 } = req.query;
+      const result = await communicationService.getAnnouncements({
+        batchId,
+        page: parseInt(page),
+        limit: parseInt(limit),
+        user: req.user
+      });
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new CommunicationController();

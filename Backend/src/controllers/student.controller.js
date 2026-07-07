@@ -1032,6 +1032,22 @@ class StudentController {
         };
       }
 
+      // 7. Fetch today's student attendance
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const todayEnd = new Date();
+      todayEnd.setHours(23, 59, 59, 999);
+
+      const todayAttendance = await prisma.attendance.findFirst({
+        where: {
+          studentId: student.id,
+          date: {
+            gte: todayStart,
+            lte: todayEnd,
+          },
+        },
+      });
+
       res.status(200).json({
         success: true,
         student: {
@@ -1040,6 +1056,7 @@ class StudentController {
           email: student.email,
           profileImage: student.photo || '',
           batch: activeEnrollment?.batch?.batchCode || student.batch || '',
+          batchId: activeEnrollment?.batch?.id || '',
           trainerName: activeEnrollment?.batch?.trainer?.fullName || ''
         },
         courses: {
@@ -1049,7 +1066,9 @@ class StudentController {
           percentage: attendancePercentage,
           total: totalAtt,
           present: presentAtt,
-          absent: absentAtt
+          absent: absentAtt,
+          todayStatus: todayAttendance?.status || 'UNMARKED',
+          todayCheckIn: todayAttendance?.checkInTime || null,
         },
         projects: {
           pending: pendingProjects,

@@ -443,6 +443,16 @@ class StudentService {
       throw error;
     }
   }
+
+  // Get logged in student's enrollments with batch schedule details
+  async getMyEnrollments() {
+    try {
+      const response = await api.get("/students/my-enrollments");
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  }
 }
 
 // Export singleton instance

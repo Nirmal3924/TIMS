@@ -234,6 +234,58 @@ class TrainerController {
       next(error);
     }
   }
+
+  // PATCH /api/v1/trainers/enrollments/:enrollmentId/grade
+  async updateEnrollmentGrade(req, res, next) {
+    try {
+      const { enrollmentId } = req.params;
+      const { grade, progress, remarks } = req.body;
+      const { getPrisma } = require('../config/db');
+      const prisma = getPrisma();
+
+      if (!enrollmentId) {
+        throw new AppError('Enrollment ID is required', 400);
+      }
+
+      // Check if enrollment exists
+      const enrollment = await prisma.enrollment.findUnique({
+        where: { id: enrollmentId },
+        include: { batch: true }
+      });
+
+      if (!enrollment) {
+        throw new AppError('Enrollment not found', 404);
+      }
+
+      // If user is trainer, verify they own the batch
+      if (req.user.role === 'TRAINER') {
+        const trainer = await prisma.trainer.findUnique({
+          where: { userId: req.user.id }
+        });
+        if (!trainer || (enrollment.batch && enrollment.batch.trainerId !== trainer.id)) {
+          throw new AppError('You do not have permission to grade this enrollment.', 403);
+        }
+      }
+
+      const updateData = {};
+      if (grade !== undefined) updateData.grade = grade;
+      if (progress !== undefined) updateData.progress = Number(progress);
+      if (remarks !== undefined) updateData.remarks = remarks;
+
+      const updated = await prisma.enrollment.update({
+        where: { id: enrollmentId },
+        data: updateData
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Enrollment grade updated successfully',
+        data: updated
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new TrainerController();

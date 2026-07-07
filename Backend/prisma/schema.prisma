@@ -281,12 +281,33 @@ model Attendance {
   checkOutTime DateTime?        @map("check_out_time")
   remarks      String?
   markedBy     String?          @map("marked_by") 
+  sessionId    String?          @map("session_id")
+  session      Session?         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
   @@unique([studentId, date])
   @@map("attendances")
 }
+
+model Session {
+  id           String       @id @default(uuid())
+  batchId      String       @map("batch_id")
+  batch        Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  trainerId    String       @map("trainer_id")
+  trainer      Trainer      @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  date         DateTime     @default(now())
+  startTime    DateTime     @default(now()) @map("start_time")
+  endTime      DateTime?    @map("end_time")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  attendances  Attendance[]
+
+  @@unique([batchId, date])
+  @@map("sessions")
+}
+
 
 // ============================================
 // FEE MANAGEMENT

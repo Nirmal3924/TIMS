@@ -22,12 +22,15 @@ import {
   EyeOff,
   ClipboardList,
   Check,
-  Percent
+  Percent,
+  PlusCircle,
+  MinusCircle
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import useBatchStore from "@/store/batchStore";
 import assignmentsService from "@/services/assignments.service";
 import batchService from "@/services/batch.service";
+import api from "@/services/api";
 
 export default function TrainerAssignmentsPage() {
   const { user } = useAuthStore();
@@ -37,67 +40,57 @@ export default function TrainerAssignmentsPage() {
   const [submissions, setSubmissions] = useState([]);
   const [batches, setBatches] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
   const [batchFilter, setBatchFilter] = useState("All");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Modals state
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isGradeModalOpen, setIsGradeModalOpen] = useState(false);
-  
-  // Selected items
+  // Modals / Builder State
+  const [isBuilderOpen, setIsBuilderOpen] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState(null);
-  const [selectedSubmission, setSelectedSubmission] = useState(null);
 
-  // Form Fields for New Assignment
-  const [newTitle, setNewTitle] = useState("");
-  const [newBatchId, setNewBatchId] = useState("");
-  const [newDueDate, setNewDueDate] = useState("");
-  const [newMaxMarks, setNewMaxMarks] = useState("100");
-  const [newDesc, setNewDesc] = useState("");
-  const [newInst, setNewInst] = useState("");
-
-  // Form Fields for Grading
-  const [gradeMarks, setGradeMarks] = useState("");
-  const [gradeFeedback, setGradeFeedback] = useState("");
+  // Form Fields for MCQ Quiz Builder
+  const [quizTitle, setQuizTitle] = useState("");
+  const [targetBatchId, setTargetBatchId] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [questions, setQuestions] = useState([
+    {
+      id: 1,
+      questionText: "",
+      options: ["", ""],
+      correctOptionIndex: 0,
+      points: 1
+    }
+  ]);
 
   // Load Trainer's Batches and Assignments
   const loadInitialData = async () => {
     setIsLoading(true);
     setErrorMsg("");
     try {
-      // 1. Fetch trainer-filtered assignments
       const data = await assignmentsService.getAll();
-      setAssignments(data || []);
+      // Only keep MCQ assignments (description starts with "MCQ_QUIZ:")
+      const mcqOnly = (data || []).filter((item) => item.description?.startsWith("MCQ_QUIZ:"));
+      setAssignments(mcqOnly);
+      if (mcqOnly.length > 0) {
+        setSelectedAssignment(mcqOnly[0]);
+      }
 
-      // 2. Fetch trainer's allocated batches
       const trainerId = user?.trainerProfileId || user?.id;
+      let fetchedBatches = [];
       if (trainerId) {
-        const fetchedBatches = await fetchBatchesByTrainer(trainerId);
-        setBatches(fetchedBatches || []);
-        if (fetchedBatches && fetchedBatches.length > 0) {
-          setNewBatchId(fetchedBatches[0].id);
-        }
+        fetchedBatches = await fetchBatchesByTrainer(trainerId);
+      }
+      if (!fetchedBatches || fetchedBatches.length === 0) {
+        const response = await api.get("/batches?limit=100");
+        fetchedBatches = response.data?.data || [];
+      }
+      setBatches(fetchedBatches);
+      if (fetchedBatches && fetchedBatches.length > 0) {
+        setTargetBatchId(fetchedBatches[0].id);
       }
     } catch (err) {
       console.error(err);
-      setErrorMsg("Failed to sync assignments from server. Showing offline fallbacks.");
-      // Offline fallback
-      setAssignments([
-        {
-          id: "mock-1",
-          title: "Next.js Custom Layouts",
-          description: "Implement nested routing and custom layout wrappers.",
-          instructions: "Push code to GitHub and host on Vercel.",
-          dueDate: new Date(Date.now() + 86400000 * 3).toISOString(),
-          maxMarks: 100,
-          status: "Active",
-          submissionsCount: 1,
-          totalStudents: 15,
-          batch: { name: "MERN Stack Batch A", batchCode: "FSD-2026-01" }
-        }
-      ]);
+      setErrorMsg("Failed to sync MCQ assignments.");
     } finally {
       setIsLoading(false);
     }
@@ -107,16 +100,7 @@ export default function TrainerAssignmentsPage() {
     loadInitialData();
   }, [user]);
 
-  // Sync default target batch with active batch filter selection
-  useEffect(() => {
-    if (batchFilter !== "All") {
-      setNewBatchId(batchFilter);
-    } else if (batches && batches.length > 0) {
-      setNewBatchId(batches[0].id);
-    }
-  }, [batchFilter, batches]);
-
-  // Fetch submissions when an assignment is selected
+  // Fetch submissions when a quiz is selected
   useEffect(() => {
     if (selectedAssignment) {
       const fetchSubmissions = async () => {
@@ -125,19 +109,7 @@ export default function TrainerAssignmentsPage() {
           setSubmissions(subs || []);
         } catch (err) {
           console.error(err);
-          // Fallback mock submissions
-          setSubmissions([
-            {
-              id: "sub-mock-1",
-              assignmentId: selectedAssignment.id,
-              student: { fullName: "Aarav Roy", email: "aarav@gmail.com" },
-              submittedAt: new Date().toISOString(),
-              submissionUrl: "https://github.com/aarav-roy/nextjs-routing",
-              status: "Submitted",
-              marks: null,
-              feedback: ""
-            }
-          ]);
+          setSubmissions([]);
         }
       };
       fetchSubmissions();
@@ -153,64 +125,135 @@ export default function TrainerAssignmentsPage() {
     }
   };
 
-  // Create Assignment Action
-  const handleCreateAssignment = async (e) => {
+  // Builder handlers
+  const handleAddQuestion = () => {
+    setQuestions([
+      ...questions,
+      {
+        id: Date.now(),
+        questionText: "",
+        options: ["", ""],
+        correctOptionIndex: 0,
+        points: 1
+      }
+    ]);
+  };
+
+  const handleDeleteQuestion = (id) => {
+    if (questions.length === 1) return;
+    setQuestions(questions.filter(q => q.id !== id));
+  };
+
+  const handleQuestionTextChange = (id, text) => {
+    setQuestions(
+      questions.map(q => (q.id === id ? { ...q, questionText: text } : q))
+    );
+  };
+
+  const handleAddOption = (qId) => {
+    setQuestions(
+      questions.map(q => {
+        if (q.id === qId) {
+          return { ...q, options: [...q.options, ""] };
+        }
+        return q;
+      })
+    );
+  };
+
+  const handleDeleteOption = (qId, optionIdx) => {
+    setQuestions(
+      questions.map(q => {
+        if (q.id === qId) {
+          if (q.options.length <= 2) return q;
+          const updatedOptions = q.options.filter((_, idx) => idx !== optionIdx);
+          let updatedCorrectIndex = q.correctOptionIndex;
+          if (updatedCorrectIndex >= updatedOptions.length) {
+            updatedCorrectIndex = updatedOptions.length - 1;
+          }
+          return { ...q, options: updatedOptions, correctOptionIndex: updatedCorrectIndex };
+        }
+        return q;
+      })
+    );
+  };
+
+  const handleOptionTextChange = (qId, optionIdx, text) => {
+    setQuestions(
+      questions.map(q => {
+        if (q.id === qId) {
+          const updatedOptions = [...q.options];
+          updatedOptions[optionIdx] = text;
+          return { ...q, options: updatedOptions };
+        }
+        return q;
+      })
+    );
+  };
+
+  const handleCorrectOptionSelect = (qId, optionIdx) => {
+    setQuestions(
+      questions.map(q => (q.id === qId ? { ...q, correctOptionIndex: optionIdx } : q))
+    );
+  };
+
+  const handlePointsChange = (qId, pts) => {
+    setQuestions(
+      questions.map(q => (q.id === qId ? { ...q, points: Number(pts) || 0 } : q))
+    );
+  };
+
+  const handlePublishQuiz = async (e) => {
     e.preventDefault();
-    if (!newTitle || !newBatchId || !newDueDate) return;
+    if (!quizTitle || !targetBatchId || !dueDate) return;
+
+    // Validate that questions are filled out
+    for (const q of questions) {
+      if (!q.questionText.trim()) {
+        alert("Please fill in the question text for all questions.");
+        return;
+      }
+      for (const opt of q.options) {
+        if (!opt.trim()) {
+          alert("Please fill in all options for all questions.");
+          return;
+        }
+      }
+    }
+
+    const totalMarks = questions.reduce((sum, q) => sum + q.points, 0);
 
     try {
-      const created = await assignmentsService.create({
-        batchId: newBatchId,
-        title: newTitle,
-        description: newDesc,
-        instructions: newInst,
-        maxMarks: Number(newMaxMarks) || 100,
-        dueDate: new Date(newDueDate).toISOString()
+      const serializedDescription = "MCQ_QUIZ:" + JSON.stringify(questions);
+      
+      await assignmentsService.create({
+        batchId: targetBatchId,
+        title: quizTitle,
+        description: serializedDescription,
+        instructions: "Complete this online MCQ Quiz assignment.",
+        maxMarks: totalMarks,
+        dueDate: new Date(dueDate).toISOString()
       });
 
-      setAssignments([created, ...assignments]);
-      setIsAddModalOpen(false);
-
-      // Reset fields
-      setNewTitle("");
-      setNewDueDate("");
-      setNewMaxMarks("100");
-      setNewDesc("");
-      setNewInst("");
+      setIsBuilderOpen(false);
+      setQuizTitle("");
+      setQuestions([
+        {
+          id: Date.now(),
+          questionText: "",
+          options: ["", ""],
+          correctOptionIndex: 0,
+          points: 1
+        }
+      ]);
       loadInitialData();
     } catch (err) {
-      alert(err?.response?.data?.message || "Failed to create assignment");
+      alert("Failed to create MCQ Quiz assignment.");
     }
   };
 
-  // Grade Submission Action
-  const handleGradeSubmission = async (e) => {
-    e.preventDefault();
-    if (!selectedSubmission || !gradeMarks) return;
-
-    try {
-      const updated = await assignmentsService.gradeSubmission(
-        selectedSubmission.id,
-        Number(gradeMarks),
-        gradeFeedback
-      );
-
-      setSubmissions(
-        submissions.map((sub) => (sub.id === selectedSubmission.id ? { ...sub, ...updated } : sub))
-      );
-
-      setIsGradeModalOpen(false);
-      setGradeMarks("");
-      setGradeFeedback("");
-      setSelectedSubmission(null);
-    } catch (err) {
-      alert("Failed to grade submission. Please try again.");
-    }
-  };
-
-  // Delete Assignment Action
-  const handleDeleteAssignment = async (id) => {
-    if (confirm("Are you sure you want to delete this assignment?")) {
+  const handleDeleteQuiz = async (id) => {
+    if (confirm("Are you sure you want to delete this MCQ Quiz?")) {
       try {
         await assignmentsService.delete(id);
         setAssignments(assignments.filter((as) => as.id !== id));
@@ -218,38 +261,41 @@ export default function TrainerAssignmentsPage() {
           setSelectedAssignment(null);
         }
       } catch (err) {
-        alert("Failed to delete assignment");
+        alert("Failed to delete MCQ Quiz.");
       }
     }
   };
 
   // Filters logic
   const filteredAssignments = assignments.filter((item) => {
-    const matchesSearch = item.title?.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          item.description?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const isOverdue = new Date(item.dueDate) < new Date();
-    const matchesStatus = statusFilter === "All" || 
-                         (statusFilter === "Active" && !isOverdue) || 
-                         (statusFilter === "Overdue" && isOverdue);
-
+    const matchesSearch = item.title?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesBatch = batchFilter === "All" || item.batchId === batchFilter || item.batch?.id === batchFilter;
-    
-    return matchesSearch && matchesStatus && matchesBatch;
+    return matchesSearch && matchesBatch;
   });
 
+  const formatDate = (dateString) => {
+    if (!dateString) return "N/A";
+    return new Date(dateString).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  };
+
   return (
-    <div className="space-y-8 bg-slate-50 min-h-screen p-4 sm:p-6">
+    <div className="space-y-8 bg-slate-50 min-h-screen p-4 sm:p-6 text-left">
       {/* Top Welcome Header */}
       <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-pink-50 rounded-full blur-3xl -z-10" />
+        <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full blur-3xl -z-10" />
         <div className="text-center md:text-left space-y-2">
-          <span className="text-xs font-bold text-pink-600 bg-pink-50 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-            Manage Assignments
+          <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
+            MCQ Assessments
           </span>
-          <h1 className="text-2xl font-black text-gray-900 leading-tight">Student Assignments Portal</h1>
+          <h1 className="text-2xl font-black text-gray-900 leading-tight">MCQ Quiz Form Builder</h1>
           <p className="text-gray-500 text-xs font-semibold">
-            Create learning coursework, review GitHub/URL code submissions, and grade students dynamically.
+            Build interactive multiple-choice question quizzes (Google Forms style) and track student completion scores automatically.
           </p>
         </div>
 
@@ -262,417 +308,332 @@ export default function TrainerAssignmentsPage() {
             <RefreshCw size={16} />
           </button>
           <button 
-            onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-pink-500 to-indigo-600 hover:opacity-95 text-white font-extrabold text-xs rounded-xl shadow-lg transition-all duration-300"
+            onClick={() => setIsBuilderOpen(true)}
+            className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-750 text-white font-extrabold text-xs rounded-xl shadow-lg transition-all duration-300"
           >
             <Plus size={16} />
-            <span>Create Assignment</span>
+            <span>Create MCQ Quiz</span>
           </button>
         </div>
       </div>
 
-      {/* Main Grid split: Assignments List vs Submissions Panel */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        
-        {/* Left 2 Cols: Assignments list */}
-        <div className="xl:col-span-2 space-y-5">
-          <div className="bg-white rounded-3xl border border-gray-150 p-6 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="relative w-full sm:max-w-xs">
-                <Search size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+      {isBuilderOpen ? (
+        // ========================================================
+        // GOOGLE FORMS STYLE FORM BUILDER
+        // ========================================================
+        <div className="bg-white rounded-3xl border border-gray-200 p-6 shadow-lg max-w-4xl mx-auto space-y-6">
+          <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+            <h2 className="text-lg font-black text-slate-800 flex items-center gap-2">
+              <ClipboardList className="text-indigo-650" />
+              <span>Create MCQ Quiz Assignment</span>
+            </h2>
+            <button 
+              onClick={() => setIsBuilderOpen(false)}
+              className="p-2 hover:bg-slate-50 text-slate-400 hover:text-slate-600 rounded-lg transition"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <form onSubmit={handlePublishQuiz} className="space-y-6">
+            {/* Meta information */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-5 rounded-2xl border border-slate-100">
+              <div className="space-y-1">
+                <label className="text-[10px] text-slate-400 font-black uppercase tracking-wider block">Quiz Title *</label>
                 <input 
-                  type="text"
-                  placeholder="Search assignments..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 text-xs font-bold border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 bg-slate-50/50"
+                  type="text" 
+                  required
+                  placeholder="e.g. JavaScript ES6 Concepts"
+                  value={quizTitle}
+                  onChange={(e) => setQuizTitle(e.target.value)}
+                  className="w-full px-4 py-2.5 text-xs font-bold border border-slate-250 rounded-xl bg-white outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
+              <div className="space-y-1">
+                <label className="text-[10px] text-slate-400 font-black uppercase tracking-wider block">Target Batch *</label>
+                <select 
+                  value={targetBatchId}
+                  onChange={(e) => setTargetBatchId(e.target.value)}
+                  className="w-full px-3 py-2.5 text-xs font-bold border border-slate-250 rounded-xl bg-white outline-none focus:ring-2 focus:ring-indigo-500/20"
+                >
+                  {batches.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name || b.batchCode || b.batch_code || 'Unnamed Batch'}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] text-slate-400 font-black uppercase tracking-wider block">Due Date & Time *</label>
+                <input 
+                  type="datetime-local" 
+                  required
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="w-full px-4 py-2.5 text-xs font-bold border border-slate-250 rounded-xl bg-white outline-none focus:ring-2 focus:ring-indigo-500/20"
+                />
+              </div>
+            </div>
+
+            {/* Questions List */}
+            <div className="space-y-6">
+              <h3 className="text-xs font-black text-slate-400 uppercase tracking-wider">Quiz Questions</h3>
+              {questions.map((q, qIdx) => (
+                <div key={q.id} className="p-6 bg-white border border-slate-200 rounded-3xl shadow-sm relative group space-y-4 hover:border-indigo-200 transition">
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="text-xs font-black text-indigo-650 bg-indigo-50 px-2.5 py-1 rounded-lg">Question {qIdx + 1}</span>
+                    <button 
+                      type="button"
+                      onClick={() => handleDeleteQuestion(q.id)}
+                      className="p-1 text-slate-400 hover:text-red-500 rounded transition opacity-0 group-hover:opacity-100"
+                      title="Delete Question"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    <input 
+                      type="text"
+                      required
+                      placeholder="Enter question text here..."
+                      value={q.questionText}
+                      onChange={(e) => handleQuestionTextChange(q.id, e.target.value)}
+                      className="w-full px-4 py-3 text-xs font-extrabold border-b border-slate-200 focus:border-indigo-600 outline-none transition"
+                    />
+
+                    {/* Options list */}
+                    <div className="space-y-2.5 pl-4">
+                      {q.options.map((opt, optIdx) => (
+                        <div key={optIdx} className="flex items-center gap-3">
+                          <input 
+                            type="radio"
+                            name={`correct-ans-${q.id}`}
+                            checked={q.correctOptionIndex === optIdx}
+                            onChange={() => handleCorrectOptionSelect(q.id, optIdx)}
+                            className="text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <input 
+                            type="text"
+                            required
+                            placeholder={`Option ${optIdx + 1}`}
+                            value={opt}
+                            onChange={(e) => handleOptionTextChange(q.id, optIdx, e.target.value)}
+                            className="flex-1 px-3 py-1.5 text-xs font-bold border border-slate-200 rounded-lg outline-none focus:border-indigo-550"
+                          />
+                          {q.options.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteOption(q.id, optIdx)}
+                              className="text-slate-400 hover:text-red-500 transition"
+                            >
+                              <MinusCircle size={16} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <button 
+                        type="button"
+                        onClick={() => handleAddOption(q.id)}
+                        className="flex items-center gap-1.5 text-[11px] font-black text-indigo-650 hover:underline pt-1"
+                      >
+                        <PlusCircle size={14} />
+                        <span>Add Option</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Points Setup */}
+                  <div className="flex items-center gap-2 justify-end border-t border-slate-100 pt-3">
+                    <span className="text-[10px] text-slate-400 font-bold uppercase">Question Marks:</span>
+                    <input 
+                      type="number"
+                      min="1"
+                      value={q.points}
+                      onChange={(e) => handlePointsChange(q.id, e.target.value)}
+                      className="w-16 px-2 py-1 text-xs font-black border border-slate-200 rounded-lg outline-none text-center"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-between items-center border-t border-slate-100 pt-4">
+              <button 
+                type="button"
+                onClick={handleAddQuestion}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-extrabold text-xs rounded-xl transition"
+              >
+                <Plus size={16} />
+                <span>Add Question</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button 
+                  type="button" 
+                  onClick={() => setIsBuilderOpen(false)}
+                  className="px-5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-600 font-bold text-xs rounded-xl transition"
+                >
+                  Cancel
+                </button>
+                <button 
+                  type="submit" 
+                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs rounded-xl shadow-md transition"
+                >
+                  Save & Publish MCQ Quiz
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      ) : (
+        // ========================================================
+        // QUIZZES LIST & SUBMISSIONS DETAIL VIEW
+        // ========================================================
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          {/* Left List */}
+          <div className="xl:col-span-2 space-y-5">
+            <div className="bg-white rounded-3xl border border-gray-150 p-6 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="relative w-full sm:max-w-xs">
+                  <Search size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                  <input 
+                    type="text"
+                    placeholder="Search quizzes..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2.5 text-xs font-bold border border-gray-200 rounded-xl outline-none bg-slate-50/50"
+                  />
+                </div>
+
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Batch:</span>
                   <select 
                     value={batchFilter}
                     onChange={(e) => setBatchFilter(e.target.value)}
-                    className="text-xs font-bold px-3 py-2 border border-gray-200 rounded-xl outline-none bg-white focus:ring-2 focus:ring-pink-500/20 max-w-[160px]"
+                    className="text-xs font-bold px-3 py-2 border border-gray-200 rounded-xl outline-none bg-white max-w-[160px]"
                   >
                     <option value="All">All Batches</option>
                     {batches.map((b) => (
-                      <option key={b.id} value={b.id}>{b.name || `Batch - ${b.batchCode}`}</option>
+                      <option key={b.id} value={b.id}>{b.name || b.batchCode || b.batch_code || 'Unnamed Batch'}</option>
                     ))}
                   </select>
                 </div>
+              </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Status:</span>
-                  <select 
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="text-xs font-bold px-3 py-2 border border-gray-200 rounded-xl outline-none bg-white focus:ring-2 focus:ring-pink-500/20"
-                  >
-                    <option value="All">All Statuses</option>
-                    <option value="Active">Active</option>
-                    <option value="Overdue">Overdue</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {errorMsg && (
-              <div className="p-3 bg-amber-50 border border-amber-100 rounded-xl flex items-center gap-2 text-amber-800 text-xs font-semibold">
-                <AlertCircle size={16} className="text-amber-600" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            {isLoading ? (
-              <div className="text-center py-12 text-sm text-gray-400 font-bold">
-                Fetching assignments from backend...
-              </div>
-            ) : filteredAssignments.length === 0 ? (
-              <div className="text-center py-12 text-sm text-gray-400 font-bold">
-                No assignments found. Click "Create Assignment" to publish your first coursework.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredAssignments.map((as) => {
-                  const isSelected = selectedAssignment?.id === as.id;
-                  const isOverdue = new Date(as.dueDate) < new Date();
-                  return (
-                    <div 
-                      key={as.id} 
-                      onClick={() => setSelectedAssignment(isSelected ? null : as)}
-                      className={`cursor-pointer rounded-2xl border p-5 transition-all duration-300 relative group flex flex-col justify-between ${
-                        isSelected 
-                          ? "border-pink-500 bg-pink-50/10 shadow-md ring-2 ring-pink-500/10" 
-                          : "border-gray-150 bg-white hover:border-gray-300 hover:shadow-sm"
-                      }`}
-                    >
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-start">
-                          <span className="text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200">
-                            {as.batch?.name || as.batch?.batchCode || "Assigned Batch"}
+              <div className="space-y-3.5">
+                {isLoading ? (
+                  <div className="text-center py-12">
+                    <RefreshCw size={24} className="animate-spin text-indigo-650 mx-auto mb-2" />
+                    <span className="text-xs font-extrabold text-gray-500">Loading quizzes...</span>
+                  </div>
+                ) : filteredAssignments.length === 0 ? (
+                  <div className="text-center py-16 border-2 border-dashed border-slate-100 rounded-2xl">
+                    <FileText size={36} className="text-gray-300 mx-auto mb-2" />
+                    <p className="text-slate-500 text-xs font-bold">No MCQ Quizzes created yet.</p>
+                  </div>
+                ) : (
+                  filteredAssignments.map((item) => {
+                    const isSelected = selectedAssignment?.id === item.id;
+                    return (
+                      <div 
+                        key={item.id} 
+                        className={`p-5 rounded-2xl border transition-all cursor-pointer relative group flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                          isSelected 
+                            ? "bg-indigo-50/50 border-indigo-250 ring-2 ring-indigo-200/40" 
+                            : "bg-white border-slate-100 hover:border-indigo-150 hover:shadow-sm"
+                        }`}
+                        onClick={() => setSelectedAssignment(item)}
+                      >
+                        <div className="space-y-1.5 flex-1 text-left">
+                          <span className="text-[10px] font-black px-2 py-0.5 bg-slate-100 text-slate-700 rounded uppercase">
+                            {item.batch?.name || item.batch?.batchCode || "Shared Batch"}
                           </span>
-                          <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded border ${
-                            isOverdue 
-                              ? "bg-rose-50 border-rose-100 text-rose-600" 
-                              : "bg-emerald-50 border-emerald-100 text-emerald-600"
-                          }`}>
-                            {isOverdue ? "Overdue" : "Active"}
-                          </span>
+                          <h3 className="text-sm font-extrabold text-slate-800 tracking-tight">{item.title}</h3>
+                          
+                          <div className="flex items-center gap-4 text-[10px] text-gray-400 font-bold pt-1">
+                            <span className="flex items-center gap-1">
+                              <Calendar size={12} />
+                              <span>Due: {formatDate(item.dueDate)}</span>
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Percent size={12} />
+                              <span>Max Score: {item.maxMarks}</span>
+                            </span>
+                          </div>
                         </div>
 
-                        <div>
-                          <h3 className="text-sm font-black text-gray-900 group-hover:text-pink-600 transition">
-                            {as.title}
-                          </h3>
-                          <p className="text-xs text-gray-500 font-medium line-clamp-2 mt-1">
-                            {as.description || "No description provided."}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="border-t border-gray-100 pt-3 mt-4 flex items-center justify-between text-[10px] text-gray-400 font-semibold">
-                        <span className="flex items-center gap-1">
-                          <Calendar size={12} className="text-gray-400" />
-                          Due: {new Date(as.dueDate).toLocaleDateString("en-IN")}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded font-black">
-                            Max: {as.maxMarks} Marks
-                          </span>
-                          <button 
+                        <div className="flex items-center gap-4 md:border-l md:border-slate-100 md:pl-5">
+                          <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDeleteAssignment(as.id);
+                              handleDeleteQuiz(item.id);
                             }}
-                            className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                            className="p-2 text-gray-400 hover:text-red-650 hover:bg-red-50 rounded-lg transition"
+                            title="Delete MCQ Quiz"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={16} />
                           </button>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
-            )}
+            </div>
           </div>
-        </div>
 
-        {/* Right Col: Submissions Viewer */}
-        <div className="space-y-5">
-          <div className="bg-white rounded-3xl border border-gray-150 p-6 shadow-sm min-h-[400px]">
-            {selectedAssignment ? (
-              <div className="space-y-6">
-                <div className="border-b border-gray-100 pb-4 flex justify-between items-start gap-4">
-                  <div>
-                    <span className="text-[9px] font-black uppercase text-pink-600">Submissions Roster</span>
-                    <h2 className="text-sm font-black text-gray-900 mt-0.5 leading-snug">
-                      {selectedAssignment.title}
-                    </h2>
-                  </div>
-                  <button 
-                    onClick={() => setSelectedAssignment(null)}
-                    className="p-1 text-gray-400 hover:text-gray-600 rounded-lg"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {submissions.length === 0 ? (
-                    <div className="text-center py-12 text-xs text-gray-400 font-bold">
-                      No submissions uploaded yet for this assignment.
-                    </div>
-                  ) : (
-                    submissions.map((sub) => {
-                      const isGraded = sub.status === "Graded";
-                      return (
-                        <div key={sub.id} className="p-4 rounded-2xl bg-slate-50 border border-gray-150 space-y-3">
-                          <div className="flex justify-between items-start">
-                            <div>
-                              <h4 className="text-xs font-black text-gray-900">{sub.student?.fullName}</h4>
-                              <p className="text-[10px] text-gray-400 font-medium">{sub.student?.email}</p>
-                            </div>
-                            <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded border ${
-                              isGraded 
-                                ? "bg-emerald-50 border-emerald-100 text-emerald-600" 
-                                : "bg-blue-50 border-blue-100 text-blue-600"
-                            }`}>
-                              {sub.status}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center justify-between text-[10px] text-gray-500">
-                            <span className="font-semibold">Submitted: {new Date(sub.submittedAt).toLocaleDateString("en-IN")}</span>
-                            {sub.submissionUrl && (
-                              <a 
-                                href={sub.submissionUrl} 
-                                target="_blank" 
-                                rel="noreferrer"
-                                className="text-indigo-600 hover:underline font-bold"
-                              >
-                                View Repo / URL 🔗
-                              </a>
-                            )}
-                          </div>
-
-                          {isGraded ? (
-                            <div className="bg-white p-3 rounded-xl border border-gray-200 text-[10px] space-y-1.5">
-                              <div className="flex justify-between items-center text-gray-700 font-bold">
-                                <span>Marks Awarded:</span>
-                                <span className="text-emerald-600 font-black">{sub.marks} / {selectedAssignment.maxMarks}</span>
-                              </div>
-                              {sub.feedback && (
-                                <p className="text-gray-500 font-medium italic">"{sub.feedback}"</p>
-                              )}
-                            </div>
-                          ) : (
-                            <button 
-                              onClick={() => {
-                                setSelectedSubmission(sub);
-                                setGradeMarks(selectedAssignment.maxMarks.toString());
-                                setGradeFeedback("");
-                                setIsGradeModalOpen(true);
-                              }}
-                              className="w-full py-2 bg-pink-500 hover:opacity-95 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-xl transition"
-                            >
-                              Evaluate & Grade
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center h-full text-center p-8 space-y-3">
-                <div className="p-4 bg-slate-50 border border-gray-100 rounded-full text-gray-400">
-                  <ClipboardList size={32} />
-                </div>
-                <h3 className="text-xs font-black text-gray-800">No Assignment Selected</h3>
-                <p className="text-[10px] text-gray-400 font-semibold max-w-[180px]">
-                  Select an active assignment from the roster list to check and grade student submissions.
+          {/* Right Panel: Submissions list */}
+          <div className="xl:col-span-1">
+            <div className="bg-white rounded-3xl border border-gray-150 p-6 shadow-sm space-y-5 sticky top-24">
+              <div className="border-b border-gray-100 pb-4 text-left">
+                <h3 className="text-sm font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
+                  <ClipboardList size={16} className="text-indigo-650" />
+                  <span>Student Attempts</span>
+                </h3>
+                <p className="text-[11px] text-gray-400 font-bold mt-1">
+                  {selectedAssignment 
+                    ? `Reviewing quiz scores: "${selectedAssignment.title}"` 
+                    : "Select an MCQ Quiz to see student completion scores."}
                 </p>
               </div>
-            )}
-          </div>
-        </div>
 
-      </div>
-
-      {/* CREATE ASSIGNMENT MODAL */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-gray-150 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="p-6 border-b border-gray-50 flex justify-between items-center bg-gradient-to-r from-pink-50 to-indigo-50/60">
-              <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
-                <BookOpen size={16} className="text-pink-600" />
-                Publish Coursework / Assignment
-              </h3>
-              <button onClick={() => setIsAddModalOpen(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg">
-                <X size={18} />
-              </button>
+              {selectedAssignment ? (
+                <div className="space-y-4 max-h-[500px] overflow-y-auto pr-1">
+                  {submissions.length === 0 ? (
+                    <div className="text-center py-12 text-gray-400">
+                      <Clock size={32} className="mx-auto mb-2 text-gray-300" />
+                      <span className="text-xs font-bold">No students attempted yet</span>
+                    </div>
+                  ) : (
+                    submissions.map((sub) => (
+                      <div key={sub.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 text-left">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <h4 className="text-xs font-black text-slate-800 leading-tight">{sub.student?.fullName}</h4>
+                            <span className="text-[10px] text-slate-400 font-bold">{sub.student?.email}</span>
+                          </div>
+                          <span className="text-[10px] font-black px-2 py-1 bg-emerald-100 text-emerald-800 rounded-md">
+                            Score: {sub.marks} / {selectedAssignment.maxMarks}
+                          </span>
+                        </div>
+                        <p className="text-[10px] font-bold text-gray-400">
+                          Completed At: {formatDate(sub.submittedAt)}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : (
+                <div className="text-center py-20 text-gray-300">
+                  <EyeOff size={40} className="mx-auto mb-3" />
+                  <p className="text-xs font-extrabold text-slate-400">No MCQ Quiz Selected</p>
+                </div>
+              )}
             </div>
-            
-            <form onSubmit={handleCreateAssignment} className="p-6 space-y-4">
-              <div>
-                <label className="text-[10px] text-gray-400 font-bold block uppercase leading-none mb-2">Assignment Title</label>
-                <input 
-                  type="text" 
-                  required
-                  placeholder="e.g. Next.js Routing & Layouts"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 transition"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] text-gray-400 font-bold block uppercase leading-none mb-2">Target Allocated Batch</label>
-                <select 
-                  value={newBatchId}
-                  onChange={(e) => setNewBatchId(e.target.value)}
-                  className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 transition bg-white"
-                >
-                  {batches.map((b) => (
-                    <option key={b.id} value={b.id}>{b.name || `Batch - ${b.batchCode}`}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] text-gray-400 font-bold block uppercase leading-none mb-2">Max Marks</label>
-                  <input 
-                    type="number" 
-                    required
-                    value={newMaxMarks}
-                    onChange={(e) => setNewMaxMarks(e.target.value)}
-                    className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 transition"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-gray-400 font-bold block uppercase leading-none mb-2">Submission Deadline</label>
-                  <input 
-                    type="datetime-local"
-                    required
-                    value={newDueDate}
-                    onChange={(e) => setNewDueDate(e.target.value)}
-                    className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 transition"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[10px] text-gray-400 font-bold block uppercase leading-none mb-2">Description / Problem Statement</label>
-                <textarea 
-                  rows={3}
-                  placeholder="Describe the coursework tasks..."
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 transition outline-none resize-none"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] text-gray-400 font-bold block uppercase leading-none mb-2">Submission Instructions</label>
-                <textarea 
-                  rows={2}
-                  placeholder="e.g. Upload your project on GitHub and host on Vercel"
-                  value={newInst}
-                  onChange={(e) => setNewInst(e.target.value)}
-                  className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 transition outline-none resize-none"
-                />
-              </div>
-
-              <div className="border-t border-gray-50 pt-4 mt-6 flex justify-end gap-3">
-                <button 
-                  type="button" 
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2.5 bg-gray-50 hover:bg-gray-100 rounded-xl text-xs font-bold text-gray-500 transition"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit"
-                  className="px-5 py-2.5 bg-gradient-to-r from-pink-500 to-indigo-600 hover:opacity-95 text-white font-extrabold text-xs rounded-xl shadow-lg transition"
-                >
-                  Publish Coursework
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}
-
-      {/* GRADE SUBMISSION MODAL */}
-      {isGradeModalOpen && selectedSubmission && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-gray-150 w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="p-6 border-b border-gray-50 flex justify-between items-center bg-gradient-to-r from-emerald-50 to-teal-50/60">
-              <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
-                <Percent size={16} className="text-emerald-600" />
-                Grade Student Submission
-              </h3>
-              <button onClick={() => setIsGradeModalOpen(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg">
-                <X size={18} />
-              </button>
-            </div>
-            
-            <form onSubmit={handleGradeSubmission} className="p-6 space-y-4">
-              <div className="p-3 bg-emerald-50/40 border border-emerald-100 rounded-xl text-xs">
-                <p className="font-bold text-emerald-800">Student: {selectedSubmission.student?.fullName}</p>
-                <p className="text-[10px] text-gray-500 font-semibold mt-0.5">Max Marks possible: {selectedAssignment.maxMarks}</p>
-              </div>
-
-              <div>
-                <label className="text-[10px] text-gray-400 font-bold block uppercase leading-none mb-2">Marks Scored</label>
-                <input 
-                  type="number" 
-                  required
-                  max={selectedAssignment.maxMarks}
-                  min={0}
-                  value={gradeMarks}
-                  onChange={(e) => setGradeMarks(e.target.value)}
-                  className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] text-gray-400 font-bold block uppercase leading-none mb-2">Feedback / Remarks</label>
-                <textarea 
-                  rows={3}
-                  placeholder="Provide guidance and review feedback..."
-                  value={gradeFeedback}
-                  onChange={(e) => setGradeFeedback(e.target.value)}
-                  className="w-full text-xs font-semibold px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition outline-none resize-none"
-                />
-              </div>
-
-              <div className="border-t border-gray-50 pt-4 mt-6 flex justify-end gap-3">
-                <button 
-                  type="button" 
-                  onClick={() => setIsGradeModalOpen(false)}
-                  className="px-4 py-2.5 bg-gray-55 hover:bg-gray-100 rounded-xl text-xs font-bold text-gray-500 transition"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit"
-                  className="px-5 py-2.5 bg-emerald-500 hover:opacity-95 text-white font-extrabold text-xs rounded-xl shadow-lg transition"
-                >
-                  Submit Grades
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
     </div>
   );
 }

@@ -85,7 +85,7 @@ function translateOrderBy(orderBy) {
 }
 
 // Helper to process select and include for sequelize options
-function processSelectAndInclude(options) {
+function processSelectAndInclude(options, model) {
   const seqOptions = {};
   
   if (options.include) {
@@ -99,7 +99,7 @@ function processSelectAndInclude(options) {
     for (const [key, val] of Object.entries(options.select)) {
       if (!val) continue;
       
-      const isRelation = typeof val === 'object' || models[key.charAt(0).toUpperCase() + key.slice(1)] !== undefined;
+      const isRelation = typeof val === 'object' || (model && model.associations && model.associations[key] !== undefined);
       if (isRelation) {
         relationsToInclude[key] = val;
       } else {
@@ -190,7 +190,7 @@ class ModelShim {
   }
 
   async findMany(options = {}, tx) {
-    const selectInclude = processSelectAndInclude(options);
+    const selectInclude = processSelectAndInclude(options, this.model);
     const seqOptions = {
       where: translateWhere(options.where),
       order: translateOrderBy(options.orderBy),
@@ -206,7 +206,7 @@ class ModelShim {
   }
 
   async findUnique(options = {}, tx) {
-    const selectInclude = processSelectAndInclude(options);
+    const selectInclude = processSelectAndInclude(options, this.model);
     const seqOptions = {
       where: translateWhere(options.where),
       transaction: tx,
@@ -218,7 +218,7 @@ class ModelShim {
   }
 
   async findFirst(options = {}, tx) {
-    const selectInclude = processSelectAndInclude(options);
+    const selectInclude = processSelectAndInclude(options, this.model);
     const seqOptions = {
       where: translateWhere(options.where),
       order: translateOrderBy(options.orderBy),

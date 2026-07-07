@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Calendar,
   CheckCircle,
@@ -10,116 +11,231 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
-  X,
   UserCheck,
-  CheckCircle2,
+  TrendingUp,
+  Award
 } from "lucide-react";
+import api from "@/services/api";
+import studentAttendanceService from "@/services/studentAttendance.service";
 import AnalyticsCard from "@/components/dashboard/AnalyticsCard";
+import useAuthStore from "@/store/authStore";
 
-// Mock data for demo
-const mockAttendance = [
-  {
-    id: "1",
-    date: "2024-06-01",
-    status: "PRESENT",
-    batchId: "1",
-    subject: "Web Development",
-  },
-  {
-    id: "2",
-    date: "2024-06-02",
-    status: "PRESENT",
-    batchId: "1",
-    subject: "Web Development",
-  },
-  {
-    id: "3",
-    date: "2024-06-03",
-    status: "ABSENT",
-    batchId: "1",
-    subject: "Web Development",
-  },
-  {
-    id: "4",
-    date: "2024-06-04",
-    status: "PRESENT",
-    batchId: "1",
-    subject: "Web Development",
-  },
-  {
-    id: "5",
-    date: "2024-06-05",
-    status: "LATE",
-    batchId: "1",
-    subject: "Web Development",
-  },
-  {
-    id: "6",
-    date: "2024-06-06",
-    status: "PRESENT",
-    batchId: "1",
-    subject: "Web Development",
-  },
-  {
-    id: "7",
-    date: "2024-06-07",
-    status: "PRESENT",
-    batchId: "1",
-    subject: "Web Development",
-  },
-  {
-    id: "8",
-    date: "2024-06-08",
-    status: "ABSENT",
-    batchId: "1",
-    subject: "Web Development",
-  },
-  {
-    id: "9",
-    date: "2024-06-10",
-    status: "PRESENT",
-    batchId: "1",
-    subject: "Web Development",
-  },
-  {
-    id: "10",
-    date: "2024-06-11",
-    status: "EXCUSED",
-    batchId: "1",
-    subject: "Web Development",
-  },
-];
+// Dynamically import ApexCharts to prevent Next.js SSR document-not-defined errors
+const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 export default function StudentAttendancePage() {
-  // ============================================
-  // LOCAL STATE
-  // ============================================
+  const { user } = useAuthStore();
 
+  // ============================================
+  // STATE MANAGEMENT
+  // ============================================
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [attendance, setAttendance] = useState(mockAttendance);
+  const [attendance, setAttendance] = useState([]);
+  const [studentId, setStudentId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  
+  const [stats, setStats] = useState({
+    total: 0,
+    present: 0,
+    late: 0,
+    absent: 0,
+    excused: 0,
+    percentage: 0,
+  });
+
+  // ============================================
+  // LIFECYCLE HOOKS
+  // ============================================
+
+  // Fetch student profile first to get student ID
+  useEffect(() => {
+    const fetchStudentProfile = async () => {
+      try {
+        const res = await api.get("/students/dashboard");
+        const student = res.data?.student || res.data;
+        if (student && student.id) {
+          setStudentId(student.id);
+        }
+      } catch (err) {
+        console.error("Failed to load student context:", err);
+        setError("Failed to load student profile context.");
+      }
+    };
+    fetchStudentProfile();
+  }, [user]);
+
+  // Load attendance logs and statistics when month/year changes
+  useEffect(() => {
+    if (studentId) {
+      loadAttendanceData();
+    }
+  }, [studentId, currentDate]);
+
+  // ============================================
+  // API LOAD LOGIC
+  // ============================================
+  const loadAttendanceData = async () => {
+    setIsLoading(true);
+    setError(null);
+
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth() + 1; // 1-indexed
+
+    try {
+      // 1. Fetch monthly stats
+      const statsData = await studentAttendanceService.getMyAttendanceStats(studentId, year, month);
+      if (statsData) {
+        setStats(statsData);
+      }
+
+      // 2. Fetch monthly detailed logs
+      const logs = await studentAttendanceService.getMyAttendance(studentId, year, month);
+      setAttendance(logs || []);
+    } catch (err) {
+      console.error(err);
+      setError("Failed to synchronize attendance data.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // ============================================
+  // CHART CONFIGURATIONS (APEXCHARTS)
+  // ============================================
+
+  // Donut Chart: Status Distribution
+  const donutOptions = {
+    chart: {
+      id: "status-donut",
+      fontFamily: "Outfit, Inter, sans-serif",
+    },
+    labels: ["Present", "Late", "Absent"],
+    colors: ["#10b981", "#f59e0b", "#ef4444"],
+    legend: {
+      position: "bottom",
+      fontSize: "12px",
+      fontWeight: 600,
+      labels: {
+        colors: "#475569",
+      },
+    },
+    plotOptions: {
+      pie: {
+        donut: {
+          size: "70%",
+          labels: {
+            show: true,
+            total: {
+              show: true,
+              label: "Attendance",
+              formatter: () => `${stats.percentage}%`,
+              style: {
+                fontSize: "16px",
+                fontWeight: 900,
+                color: "#1e293b",
+              },
+            },
+          },
+        },
+      },
+    },
+    dataLabels: {
+      enabled: false,
+    },
+  };
+
+  const donutSeries = [stats.present, stats.late, stats.absent];
+
+  // Area Chart: Weekly Presence Distribution (Dynamic Mock mapping based on real logs)
+  const getTrendData = () => {
+    const categories = ["Week 1", "Week 2", "Week 3", "Week 4"];
+    // Map actual logs to weeks
+    const weeklyPresence = [0, 0, 0, 0];
+    
+    if (Array.isArray(attendance)) {
+      attendance.forEach(log => {
+        const date = new Date(log.date);
+        const day = date.getDate();
+        const weekIdx = Math.min(Math.floor((day - 1) / 7), 3);
+        if (log.status === 'PRESENT' || log.status === 'LATE') {
+          weeklyPresence[weekIdx]++;
+        }
+      });
+    }
+
+    return {
+      series: [{
+        name: "Days Attended",
+        data: weeklyPresence
+      }],
+      options: {
+        chart: {
+          type: "area",
+          toolbar: { show: false },
+          sparkline: { enabled: false },
+        },
+        stroke: {
+          curve: "smooth",
+          width: 3,
+        },
+        fill: {
+          type: "gradient",
+          gradient: {
+            shadeIntensity: 1,
+            opacityFrom: 0.45,
+            opacityTo: 0.05,
+            stops: [0, 100]
+          }
+        },
+        colors: ["#6366f1"],
+        xaxis: {
+          categories,
+          labels: {
+            style: {
+              colors: "#94a3b8",
+              fontSize: "10px",
+              fontWeight: 600,
+            }
+          }
+        },
+        yaxis: {
+          min: 0,
+          max: 7,
+          labels: {
+            style: {
+              colors: "#94a3b8",
+              fontSize: "10px",
+              fontWeight: 600,
+            }
+          }
+        },
+        grid: {
+          borderColor: "#f1f5f9",
+        }
+      }
+    };
+  };
+
+  const trend = getTrendData();
 
   // ============================================
   // HELPERS
   // ============================================
-
   const getStatusColor = (status) => {
     const colors = {
       PRESENT: "bg-emerald-100 text-emerald-800 border-emerald-300",
       ABSENT: "bg-red-100 text-red-800 border-red-300",
       LATE: "bg-amber-100 text-amber-800 border-amber-300",
-      EXCUSED: "bg-blue-100 text-blue-800 border-blue-300",
     };
     return colors[status] || colors.ABSENT;
   };
 
   const getStatusIcon = (status) => {
     const icons = {
-      PRESENT: <CheckCircle size={16} />,
-      ABSENT: <XCircle size={16} />,
-      LATE: <Clock size={16} />,
-      EXCUSED: <AlertCircle size={16} />,
+      PRESENT: <CheckCircle size={14} />,
+      ABSENT: <XCircle size={14} />,
+      LATE: <Clock size={14} />,
     };
     return icons[status] || null;
   };
@@ -140,29 +256,6 @@ export default function StudentAttendancePage() {
     });
   };
 
-  // Calculate stats
-  const calculateStats = () => {
-    const total = attendance.length;
-    const present = attendance.filter((a) => a.status === "PRESENT").length;
-    const late = attendance.filter((a) => a.status === "LATE").length;
-    const absent = attendance.filter((a) => a.status === "ABSENT").length;
-    const excused = attendance.filter((a) => a.status === "EXCUSED").length;
-    const percentage =
-      total > 0 ? Math.round(((present + late) / total) * 100) : 0;
-    const isCompliant = percentage >= 75;
-    return {
-      total,
-      present,
-      late,
-      absent,
-      excused,
-      percentage,
-      isCompliant,
-    };
-  };
-
-  const stats = calculateStats();
-
   // Generate calendar days
   const getCalendarDays = () => {
     const year = currentDate.getFullYear();
@@ -172,20 +265,21 @@ export default function StudentAttendancePage() {
     const daysInMonth = lastDay.getDate();
     const startDay = firstDay.getDay(); // 0 = Sunday
     const days = [];
+    
     // Add empty slots for days before the month starts
     for (let i = 0; i < startDay; i++) {
       days.push({ day: null, isCurrentMonth: false });
     }
+    
     // Add days of the month
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-      const attendanceRecord = attendance.find((a) => a.date === dateStr);
+      const attendanceRecord = attendance.find((a) => a.date.split("T")[0] === dateStr);
       days.push({
         day,
         date: dateStr,
         isCurrentMonth: true,
         status: attendanceRecord?.status || null,
-        subject: attendanceRecord?.subject || null,
       });
     }
     return days;
@@ -193,338 +287,258 @@ export default function StudentAttendancePage() {
 
   const calendarDays = getCalendarDays();
 
+  // Navigation handlers
   const previousMonth = () => {
-    setCurrentDate(
-      new Date(currentDate.getFullYear(), currentDate.getMonth() - 1),
-    );
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
   };
 
   const nextMonth = () => {
-    setCurrentDate(
-      new Date(currentDate.getFullYear(), currentDate.getMonth() + 1),
-    );
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
   };
 
   const goToToday = () => {
     setCurrentDate(new Date());
   };
 
-  // ============================================
-  // RENDER
-  // ============================================
+  const isCompliant = stats.percentage >= 75;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 pb-12 bg-gray-55/50 min-h-screen text-gray-800 antialiased">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">My Attendance</h1>
-          <p className="text-gray-600 mt-1">
-            Track your monthly attendance and 75% compliance
-          </p>
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-100/60 via-purple-100/40 to-pink-100/50 p-6 md:p-8 border border-white/60 shadow-sm backdrop-blur-md">
+        <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 text-[10px] font-bold text-indigo-600 border border-indigo-100/40 shadow-sm uppercase tracking-wider mb-3.5">
+              <Calendar size={11} className="animate-pulse" />
+              Roster overview
+            </span>
+            <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight leading-tight">
+              My Attendance Dashboard
+            </h1>
+            <p className="mt-2 text-xs md:text-sm font-semibold text-gray-655 leading-relaxed">
+              Track your weekly sessions, monthly logs, and maintain the 75% training compliance rate.
+            </p>
+          </div>
+          <button
+            onClick={loadAttendanceData}
+            disabled={isLoading}
+            className="px-4 py-2.5 text-xs font-bold rounded-2xl bg-white border border-gray-150 hover:bg-slate-55 transition flex items-center gap-1.5 shadow-sm text-gray-700 disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
+            Sync Logs
+          </button>
         </div>
-        <button
-          onClick={() => setAttendance(mockAttendance)}
-          className="btn-secondary flex items-center gap-2"
-        >
-          <RefreshCw size={18} />
-          Refresh
-        </button>
+        <div className="absolute right-0 top-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-purple-200/20 blur-3xl" />
       </div>
 
       {/* Error Message */}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-center justify-between">
+        <div className="bg-rose-50 border border-rose-100 text-rose-800 px-5 py-4 rounded-2xl flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2">
-            <AlertCircle size={20} />
-            <span>{error}</span>
+            <AlertCircle size={18} className="text-rose-600" />
+            <span className="text-sm font-semibold">{error}</span>
           </div>
-          <button
-            onClick={() => setError(null)}
-            className="text-red-600 hover:text-red-800"
-          >
-            <X size={18} />
+          <button onClick={() => setError(null)} className="text-rose-600 hover:text-rose-800">
+            <XCircle size={16} />
           </button>
         </div>
       )}
 
       {/* Compliance Banner */}
       <div
-        className={`p-4 rounded-lg border ${
-          stats.isCompliant
-            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-            : "bg-red-50 border-red-200 text-red-800"
+        className={`p-5 rounded-3xl border shadow-sm ${
+          isCompliant
+            ? "bg-emerald-50/70 border-emerald-150 text-emerald-800"
+            : "bg-rose-50/70 border-rose-150 text-rose-850"
         }`}
       >
-        <div className="flex items-center gap-3">
-          {stats.isCompliant ? (
-            <CheckCircle2 size={24} className="text-emerald-600" />
-          ) : (
-            <AlertCircle size={24} className="text-red-600" />
-          )}
+        <div className="flex items-center gap-4">
+          <div className={`p-2.5 rounded-full ${isCompliant ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"}`}>
+            <UserCheck size={20} />
+          </div>
           <div>
-            <p className="font-semibold">
-              {stats.isCompliant
-                ? "Attendance Compliance: On Track"
-                : "Attendance Compliance: At Risk"}
+            <p className="font-extrabold text-sm md:text-base">
+              {isCompliant
+                ? "Attendance Status: Compliant (Above 75%)"
+                : "Attendance Status: Action Required (Below 75%)"}
             </p>
-            <p className="text-sm">
-              {stats.isCompliant
-                ? "Your attendance is above 75%, keep it up!"
-                : `You need ${Math.ceil(0.75 * stats.total - (stats.present + stats.late))} more present days to meet 75% compliance.`}
+            <p className="text-xs font-semibold mt-1 opacity-90 leading-relaxed">
+              {isCompliant
+                ? "Excellent job! You are keeping up with all training sessions and maintain full academic clearance."
+                : `Your current presence rate is ${stats.percentage}%. You must attend upcoming classes to clear academic restrictions.`}
             </p>
           </div>
         </div>
       </div>
 
       {/* Analytics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <AnalyticsCard
-          title="Total Days"
+          title="Total Scheduled"
           value={stats.total}
-          icon={<Calendar size={28} />}
+          icon={<Calendar size={20} />}
           color="blue"
         />
-
         <AnalyticsCard
-          title="Present"
+          title="Present Days"
           value={stats.present}
-          icon={<CheckCircle size={28} />}
-          color="emerald"
+          icon={<CheckCircle size={20} />}
+          color="green"
         />
-
         <AnalyticsCard
-          title="Late"
+          title="Late Days"
           value={stats.late}
-          icon={<Clock size={28} />}
-          color="amber"
+          icon={<Clock size={20} />}
+          color="yellow"
         />
-
         <AnalyticsCard
-          title="Absent"
+          title="Absent Days"
           value={stats.absent}
-          icon={<XCircle size={28} />}
+          icon={<XCircle size={20} />}
           color="red"
         />
-
         <AnalyticsCard
-          title="Attendance %"
+          title="Attendance Rate"
           value={`${stats.percentage}%`}
-          icon={<UserCheck size={28} />}
-          color={stats.isCompliant ? "emerald" : "red"}
+          icon={<TrendingUp size={20} />}
+          color={isCompliant ? "purple" : "red"}
         />
       </div>
 
-      {/* Month Navigation */}
-      <div className="card">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={previousMonth}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-          >
-            <ChevronLeft size={20} />
-          </button>
-
-          <div className="text-center">
-            <h2 className="text-xl font-semibold text-gray-900">
-              {formatFullDate(currentDate)}
-            </h2>
+      {/* Modern Analytics & Charts Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Status Breakdown Donut Chart */}
+        <div className="lg:col-span-1 bg-white/80 border border-gray-150 rounded-3xl p-6 shadow-sm backdrop-blur-md flex flex-col justify-between">
+          <h3 className="text-sm font-black text-gray-900 mb-6 uppercase tracking-wider"> Roster Allocation</h3>
+          <div className="flex-1 flex items-center justify-center min-h-[220px]">
+            {stats.total > 0 ? (
+              <Chart
+                options={donutOptions}
+                series={donutSeries}
+                type="donut"
+                width="100%"
+                height={240}
+              />
+            ) : (
+              <p className="text-xs font-bold text-gray-400">No attendance data found for this month.</p>
+            )}
           </div>
-
-          <button
-            onClick={nextMonth}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-          >
-            <ChevronRight size={20} />
-          </button>
         </div>
-        <div className="mt-4 flex justify-center">
-          <button
-            onClick={goToToday}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            Today
-          </button>
+
+        {/* Weekly Trend Area Chart */}
+        <div className="lg:col-span-2 bg-white/80 border border-gray-150 rounded-3xl p-6 shadow-sm backdrop-blur-md flex flex-col justify-between">
+          <h3 className="text-sm font-black text-gray-900 mb-6 uppercase tracking-wider">Weekly Presence Trend</h3>
+          <div className="flex-1 min-h-[220px]">
+            {stats.total > 0 ? (
+              <Chart
+                options={trend.options}
+                series={trend.series}
+                type="area"
+                width="100%"
+                height={240}
+              />
+            ) : (
+              <p className="text-xs font-bold text-gray-400 flex items-center justify-center h-full">No active logs available to display trend.</p>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Attendance Calendar */}
-      <div className="card">
-        {/* Legend */}
-        <div className="flex flex-wrap gap-4 mb-6">
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded-full bg-emerald-500"></div>
-            <span className="text-sm text-gray-700">Present</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded-full bg-amber-500"></div>
-            <span className="text-sm text-gray-700">Late</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded-full bg-red-500"></div>
-            <span className="text-sm text-gray-700">Absent</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded-full bg-blue-500"></div>
-            <span className="text-sm text-gray-700">Excused</span>
-          </div>
-        </div>
-
-        {/* Calendar Grid */}
-        <div className="grid grid-cols-7 gap-2">
-          {/* Day Headers */}
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-            <div
-              key={day}
-              className="text-center py-2 text-sm font-semibold text-gray-500"
+      {/* Month Navigation & Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Left: Monthly Calendar Grid (2 Cols) */}
+        <div className="lg:col-span-2 bg-white/80 border border-gray-150 rounded-3xl p-6 shadow-sm backdrop-blur-md">
+          {/* Calendar Header with Navigation */}
+          <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-6">
+            <button
+              onClick={previousMonth}
+              className="p-2 border border-gray-250 hover:bg-slate-55 rounded-2xl transition shadow-sm bg-white"
             >
-              {day}
+              <ChevronLeft size={16} />
+            </button>
+            <div className="text-center">
+              <h2 className="text-sm font-black text-gray-900 uppercase tracking-widest">
+                {formatFullDate(currentDate)}
+              </h2>
             </div>
-          ))}
-
-          {/* Calendar Days */}
-          {calendarDays.map((day, index) => (
-            <div
-              key={index}
-              className={`
-                aspect-square flex flex-col items-center justify-center rounded-lg
-                ${day.isCurrentMonth ? "bg-white border border-gray-200" : "bg-gray-50"}
-                ${
-                  day.day === new Date().getDate() &&
-                  day.isCurrentMonth &&
-                  currentDate.getMonth() === new Date().getMonth() &&
-                  currentDate.getFullYear() === new Date().getFullYear()
-                    ? "ring-2 ring-blue-500"
-                    : ""
-                }
-                transition-colors
-              `}
+            <button
+              onClick={nextMonth}
+              className="p-2 border border-gray-250 hover:bg-slate-55 rounded-2xl transition shadow-sm bg-white"
             >
-              {day.isCurrentMonth && (
-                <>
-                  <span className="text-sm font-medium text-gray-900">
-                    {day.day}
-                  </span>
-                  {day.status && (
-                    <div className="mt-1">
-                      {day.status === "PRESENT" && (
-                        <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
-                      )}
-                      {day.status === "ABSENT" && (
-                        <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                      )}
-                      {day.status === "LATE" && (
-                        <div className="w-3 h-3 rounded-full bg-amber-500"></div>
-                      )}
-                      {day.status === "EXCUSED" && (
-                        <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Attendance Details Table */}
-      <div className="card">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          Attendance Details
-        </h3>
-
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b-2 border-gray-200">
-                <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                  Date
-                </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                  Subject
-                </th>
-                <th className="text-center py-3 px-4 text-sm font-semibold text-gray-700">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...attendance].reverse().map((record) => (
-                <tr
-                  key={record.id}
-                  className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
-                >
-                  <td className="py-3 px-4">
-                    <p className="text-sm text-gray-900">
-                      {formatDate(record.date)}
-                    </p>
-                  </td>
-                  <td className="py-3 px-4">
-                    <p className="text-sm text-gray-700">
-                      {record.subject || "N/A"}
-                    </p>
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="flex justify-center">
-                      <span
-                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(record.status)}`}
-                      >
-                        {getStatusIcon(record.status)}
-                        {record.status.replace("_", " ")}
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Progress Bar */}
-      <div className="card">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          Attendance Progress
-        </h3>
-
-        <div className="space-y-4">
-          <div className="flex justify-between text-sm">
-            <span className="text-gray-600">0%</span>
-            <span
-              className={`font-semibold ${stats.isCompliant ? "text-emerald-600" : "text-red-600"}`}
-            >
-              {stats.percentage}%
-            </span>
-            <span className="text-gray-600">100%</span>
+              <ChevronRight size={16} />
+            </button>
           </div>
 
-          <div className="w-full bg-gray-200 rounded-full h-4 overflow-hidden">
-            <div className="flex h-full">
-              <div
-                className={`h-full transition-all duration-500 ${
-                  stats.percentage >= 75
-                    ? "bg-emerald-500"
-                    : stats.percentage >= 60
-                      ? "bg-amber-500"
-                      : "bg-red-500"
-                }`}
-                style={{ width: `${Math.min(100, stats.percentage)}%` }}
-              ></div>
-              <div
-                className="h-full border-r-4 border-dashed border-blue-600 relative"
-                style={{ width: "0", marginLeft: "calc(75% - 4px)" }}
-              >
-                <span className="absolute top-full left-1/2 -translate-x-1/2 text-xs font-semibold text-blue-600 whitespace-nowrap mt-1">
-                  75% Target
-                </span>
+          {/* Calendar Grid */}
+          <div className="grid grid-cols-7 gap-2">
+            {/* Headers */}
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+              <div key={day} className="text-center text-[10px] font-black text-gray-400 uppercase tracking-widest pb-2">
+                {day}
               </div>
-            </div>
+            ))}
+            
+            {/* Days */}
+            {calendarDays.map((day, idx) => (
+              <div
+                key={idx}
+                className={`
+                  aspect-square flex flex-col items-center justify-center rounded-2xl border transition-all relative group
+                  ${day.isCurrentMonth ? "bg-white border-gray-150 hover:border-indigo-400 hover:shadow-sm" : "bg-gray-50/50 border-transparent text-transparent"}
+                  ${
+                    day.day === new Date().getDate() &&
+                    day.isCurrentMonth &&
+                    currentDate.getMonth() === new Date().getMonth() &&
+                    currentDate.getFullYear() === new Date().getFullYear()
+                      ? "ring-2 ring-indigo-500 border-indigo-400"
+                      : ""
+                  }
+                `}
+              >
+                {day.isCurrentMonth && (
+                  <>
+                    <span className="text-xs font-bold text-gray-800">{day.day}</span>
+                    {day.status && ["PRESENT", "ABSENT", "LATE"].includes(day.status) && (
+                      <div className="absolute bottom-2">
+                        <span className={`w-2 h-2 rounded-full block ${
+                          day.status === "PRESENT" ? "bg-emerald-500 shadow-sm shadow-emerald-500/30" :
+                          day.status === "ABSENT" ? "bg-rose-500 shadow-sm shadow-rose-500/30" :
+                          "bg-amber-500 shadow-sm shadow-amber-500/30"
+                        }`} />
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            ))}
           </div>
+        </div>
 
-          <div className="flex justify-between text-xs text-gray-500">
-            <span>Current</span>
-            <span>Required</span>
+        {/* Right: Detailed Logs Table (1 Col) */}
+        <div className="lg:col-span-1 bg-white/80 border border-gray-150 rounded-3xl p-6 shadow-sm backdrop-blur-md flex flex-col">
+          <h3 className="text-sm font-black text-gray-900 mb-4 uppercase tracking-wider">Roster Details</h3>
+          
+          <div className="overflow-y-auto max-h-[360px] flex-1 pr-2 space-y-3.5 scrollbar-thin">
+            {attendance.length === 0 ? (
+              <p className="text-xs font-bold text-gray-400 text-center py-20">No logs found for this period.</p>
+            ) : (
+              [...attendance].reverse().map((record) => (
+                <div
+                  key={record.id}
+                  className="flex items-center justify-between p-3.5 bg-gray-55/40 border border-gray-100/50 rounded-2xl hover:bg-slate-55 transition"
+                >
+                  <div>
+                    <span className="text-xs font-bold text-gray-900 block">{formatDate(record.date)}</span>
+                    <span className="text-[9px] text-gray-400 font-mono block mt-1">Ref: {record.id?.split('-')[0]}</span>
+                  </div>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black border ${getStatusColor(record.status)}`}>
+                    {getStatusIcon(record.status)}
+                    {record.status}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

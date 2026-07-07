@@ -134,7 +134,7 @@ export default function AdminLeavesPage() {
   const handleDownload = async (leave) => {
     try {
       const extension = leave.attachmentUrl ? leave.attachmentUrl.split(".").pop() : "pdf";
-      await downloadAttachment(leave.id, `${leave.userProfile?.fullName || 'leave'}_proof.${extension}`);
+      await downloadAttachment(leave.id, `${leave.name || 'leave'}_proof.${extension}`);
     } catch (err) {
       alert("Failed to download attachment.");
     }
@@ -238,6 +238,7 @@ export default function AdminLeavesPage() {
               <option value="All">All Roles</option>
               <option value="STUDENT">Student</option>
               <option value="TRAINER">Trainer</option>
+              <option value="HR">HR</option>
             </select>
 
             {/* Status Filter */}
@@ -303,10 +304,10 @@ export default function AdminLeavesPage() {
                           </div>
                           <div>
                             <p className="font-semibold text-gray-900 text-sm">
-                              {leave.userProfile?.fullName || "Staff Member"}
+                              {leave.name || "Unknown"}
                             </p>
                             <p className="text-xs text-gray-500 font-medium">
-                              {leave.userRole} • {leave.userProfile?.studentId || leave.userProfile?.trainerId || "N/A"}
+                              {leave.role}
                             </p>
                           </div>
                         </div>
@@ -392,7 +393,7 @@ export default function AdminLeavesPage() {
               <div>
                 <h3 className="text-lg font-bold text-gray-900">Leave Request Review</h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Review leave request for {selectedLeave.userProfile?.fullName}
+                  Review leave request for {selectedLeave.name}
                 </p>
               </div>
               <button
@@ -411,11 +412,11 @@ export default function AdminLeavesPage() {
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3.5 text-sm">
                 <div className="flex justify-between">
                   <span className="text-gray-500 font-semibold">Applicant:</span>
-                  <span className="font-bold text-gray-900">{selectedLeave.userProfile?.fullName}</span>
+                  <span className="font-bold text-gray-900">{selectedLeave.name}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500 font-semibold">Role:</span>
-                  <span className="font-bold text-gray-900">{selectedLeave.userRole}</span>
+                  <span className="font-bold text-gray-900">{selectedLeave.role}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500 font-semibold">Leave Type:</span>

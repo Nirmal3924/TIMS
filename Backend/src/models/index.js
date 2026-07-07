@@ -188,10 +188,25 @@ const Attendance = sequelize.define('Attendance', {
   checkOutTime: { type: DataTypes.DATE, field: 'check_out_time' },
   remarks: { type: DataTypes.STRING },
   markedBy: { type: DataTypes.STRING, field: 'marked_by' },
+  sessionId: { type: DataTypes.UUID, field: 'session_id' },
 }, {
   tableName: 'attendances',
   indexes: [
     { unique: true, fields: ['student_id', 'date'] }
+  ]
+});
+
+const Session = sequelize.define('Session', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  batchId: { type: DataTypes.UUID, allowNull: false, field: 'batch_id' },
+  trainerId: { type: DataTypes.UUID, allowNull: false, field: 'trainer_id' },
+  date: { type: DataTypes.DATEONLY, defaultValue: DataTypes.NOW },
+  startTime: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'start_time' },
+  endTime: { type: DataTypes.DATE, field: 'end_time' },
+}, {
+  tableName: 'sessions',
+  indexes: [
+    { unique: true, fields: ['batch_id', 'date'] }
   ]
 });
 
@@ -596,6 +611,15 @@ Enrollment.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
 Batch.hasMany(Attendance, { foreignKey: 'batchId', as: 'attendances' });
 Attendance.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
 
+Batch.hasMany(Session, { foreignKey: 'batchId', as: 'sessions', onDelete: 'CASCADE' });
+Session.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
+
+Trainer.hasMany(Session, { foreignKey: 'trainerId', as: 'sessions', onDelete: 'CASCADE' });
+Session.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
+
+Session.hasMany(Attendance, { foreignKey: 'sessionId', as: 'attendances', onDelete: 'CASCADE' });
+Attendance.belongsTo(Session, { foreignKey: 'sessionId', as: 'session' });
+
 Batch.hasMany(Enrollment, { foreignKey: 'batchId', as: 'enrollments' });
 Enrollment.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
 
@@ -704,6 +728,27 @@ NotificationRecipient.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 User.hasMany(ActivityLog, { foreignKey: 'userId', as: 'activities', onDelete: 'CASCADE' });
 ActivityLog.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
+// StudyMaterial Model
+const StudyMaterial = sequelize.define('StudyMaterial', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  title: { type: DataTypes.STRING, allowNull: false },
+  description: { type: DataTypes.TEXT },
+  fileUrl: { type: DataTypes.STRING, allowNull: false, field: 'file_url' },
+  fileName: { type: DataTypes.STRING, allowNull: false, field: 'file_name' },
+  fileSize: { type: DataTypes.INTEGER, field: 'file_size' },
+  mimeType: { type: DataTypes.STRING, field: 'mime_type' },
+  trainerId: { type: DataTypes.UUID, allowNull: false, field: 'trainer_id' },
+  batchId: { type: DataTypes.UUID, field: 'batch_id' },
+  createdAt: { type: DataTypes.DATE, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
+}, { tableName: 'study_materials' });
+
+Trainer.hasMany(StudyMaterial, { foreignKey: 'trainerId', as: 'studyMaterials', onDelete: 'CASCADE' });
+StudyMaterial.belongsTo(Trainer, { foreignKey: 'trainerId', as: 'trainer' });
+
+Batch.hasMany(StudyMaterial, { foreignKey: 'batchId', as: 'studyMaterials', onDelete: 'CASCADE' });
+StudyMaterial.belongsTo(Batch, { foreignKey: 'batchId', as: 'batch' });
+
 module.exports = {
   sequelize,
   User,
@@ -713,6 +758,7 @@ module.exports = {
   Course,
   Batch,
   Attendance,
+  Session,
   FeeStructure,
   StudentFee,
   Fee,
@@ -735,4 +781,6 @@ module.exports = {
   LeaveRequest,
   Conversation,
   Message,
+  StudyMaterial,
 };
+

@@ -29,7 +29,8 @@ router.get('/', async (req, res, next) => {
       where,
       include: [
         { model: Batch, as: 'batch', attributes: ['batchCode', 'timing'] },
-        { model: Trainer, as: 'trainer', attributes: ['fullName', 'specialization'] }
+        { model: Trainer, as: 'trainer', attributes: ['fullName', 'specialization'] },
+        { model: Submission, as: 'submissions', attributes: ['id'] }
       ],
       order: [['createdAt', 'DESC']]
     });
@@ -165,6 +166,66 @@ router.delete('/:id', authorize('ADMIN', 'TRAINER', 'HR'), async (req, res, next
     });
   } catch (error) {
     next(new AppError('Failed to delete assignment', 500));
+  }
+});
+
+// POST /api/v1/assignments/:id/submit - Submit work/MCQ for a classroom project (STUDENT only)
+router.post('/:id/submit', authorize('STUDENT'), async (req, res, next) => {
+  try {
+    const { submissionUrl, attachmentUrl, marks, feedback, status } = req.body;
+    const assignmentId = req.params.id;
+
+    // Resolve studentId from the authenticated user
+    const student = await Student.findOne({ where: { userId: req.user.id } });
+    if (!student) {
+      return next(new AppError('Student profile not found', 404));
+    }
+
+    const assignment = await Assignment.findByPk(assignmentId);
+    if (!assignment) {
+      return next(new AppError('Assignment not found', 404));
+    }
+
+    // Upsert or create submission
+    let submission = await Submission.findOne({
+      where: { assignmentId, studentId: student.id }
+    });
+
+    if (submission) {
+      submission.submissionUrl = submissionUrl || submission.submissionUrl;
+      submission.attachmentUrl = attachmentUrl || submission.attachmentUrl;
+      submission.submittedAt = new Date();
+      submission.status = status || 'Submitted';
+      if (marks !== undefined) {
+        submission.marks = Number(marks);
+        submission.gradedBy = 'AutoGrader';
+        submission.gradedAt = new Date();
+      }
+      if (feedback) {
+        submission.feedback = feedback;
+      }
+      await submission.save();
+    } else {
+      submission = await Submission.create({
+        assignmentId,
+        studentId: student.id,
+        submissionUrl,
+        attachmentUrl,
+        status: status || 'Submitted',
+        marks: marks !== undefined ? Number(marks) : null,
+        feedback: feedback || null,
+        gradedBy: marks !== undefined ? 'AutoGrader' : null,
+        gradedAt: marks !== undefined ? new Date() : null
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Classroom work submitted successfully',
+      data: submission
+    });
+  } catch (error) {
+    next(new AppError(error.message || 'Failed to submit classroom project work', 500));
   }
 });
 

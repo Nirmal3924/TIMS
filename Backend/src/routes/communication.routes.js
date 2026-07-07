@@ -8,6 +8,7 @@ const { authorize } = require('../middleware/auth.middleware');
 // Messages & Broadcasts
 router.post('/send', communicationController.sendMessage);
 router.post('/broadcast', authorize('ADMIN', 'HR'), communicationController.sendBroadcast);
+router.get('/announcements', communicationController.getAnnouncements);
 router.get('/stats', communicationController.getStats);
 
 // Chats

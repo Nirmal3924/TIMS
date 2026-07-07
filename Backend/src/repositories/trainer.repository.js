@@ -13,7 +13,7 @@ class TrainerRepository {
         course: true,
         _count: {
           select: {
-            students: true,
+            enrollments: true,
           },
         },
       },

@@ -22,6 +22,7 @@ class LeaveService {
   _getProfileId(user) {
     if (user.role === 'STUDENT') return user.studentProfileId || user.id;
     if (user.role === 'TRAINER') return user.trainerProfileId || user.id;
+    if (user.role === 'HR') return user.hrProfileId || user.id;
     return user.id;
   }
 
@@ -58,13 +59,21 @@ class LeaveService {
         if (trainer) {
           name = trainer.fullName;
         }
+      } else if (user.role === 'HR') {
+        const hrProfile = await prisma.hrProfile.findUnique({
+          where: { id: profileId },
+          select: { fullName: true },
+        });
+        if (hrProfile) {
+          name = hrProfile.fullName;
+        }
       }
 
       const attachmentUrl = file ? `/uploads/leaves/${file.filename}` : null;
 
       const leave = await leaveRepository.createRequest({
         name,
-        role: user.role === 'STUDENT' ? 'Student' : user.role === 'TRAINER' ? 'Trainer' : 'Staff',
+        role: user.role === 'STUDENT' ? 'Student' : user.role === 'TRAINER' ? 'Trainer' : user.role === 'HR' ? 'HR' : 'Staff',
         userId: profileId,
         batchId,
         departmentId: data.departmentId || null,
@@ -97,6 +106,18 @@ class LeaveService {
 
     if (leave.status === 'APPROVED' || leave.status === 'REJECTED') {
       throw new AppError(`Leave request is already ${leave.status}`, 400);
+    }
+
+    // Role and self-review validation
+    const reviewerProfileId = this._getProfileId(reviewerUser);
+    if (leave.userId === reviewerProfileId) {
+      throw new AppError('You cannot review your own leave request', 403);
+    }
+
+    if (reviewerUser.role === 'HR') {
+      if (leave.role !== 'Student' && leave.role !== 'Trainer') {
+        throw new AppError('HR is only authorized to review Student and Trainer leave requests', 403);
+      }
     }
 
     const updated = await leaveRepository.updateRequest(id, {
@@ -138,6 +159,28 @@ class LeaveService {
           }
         })
       );
+
+      // Notify Trainer of student leave approval
+      try {
+        const batch = await prisma.batch.findUnique({
+          where: { id: leave.batchId },
+          include: {
+            trainer: true,
+          },
+        });
+        if (batch && batch.trainer && batch.trainer.userId) {
+          const communicationRepository = require('../repositories/communication.repository');
+          await communicationRepository.createNotification({
+            userId: batch.trainer.userId,
+            title: 'Student Leave Approved',
+            message: `Leave request for ${leave.name} has been approved from ${new Date(leave.startDate).toLocaleDateString('en-IN')} to ${new Date(leave.endDate).toLocaleDateString('en-IN')}.`,
+            type: 'event_notification',
+            link: '/trainer/leaves',
+          });
+        }
+      } catch (err) {
+        console.error('Failed to notify trainer of student leave approval:', err);
+      }
     }
 
     return {
@@ -169,6 +212,20 @@ class LeaveService {
 
   async getLeaveRequests(filters, user) {
     const queryFilters = { ...filters };
+
+    // Map role filter casings from frontend
+    if (queryFilters.role) {
+      const upperRole = queryFilters.role.toUpperCase();
+      if (upperRole === 'STUDENT') {
+        queryFilters.role = 'Student';
+      } else if (upperRole === 'TRAINER') {
+        queryFilters.role = 'Trainer';
+      } else if (upperRole === 'HR') {
+        queryFilters.role = 'HR';
+      } else if (upperRole === 'STAFF') {
+        queryFilters.role = 'Staff';
+      }
+    }
 
     // Role restriction
     if (user.role === 'STUDENT' || user.role === 'TRAINER') {

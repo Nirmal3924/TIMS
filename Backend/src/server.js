@@ -13,6 +13,32 @@ const NODE_ENV = process.env.NODE_ENV || 'development';
 
 const server = http.createServer(app);
 
+// Initialize Socket.io
+const { Server } = require('socket.io');
+const io = new Server(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+  }
+});
+
+// Expose io instance to express app
+app.set('io', io);
+
+io.on('connection', (socket) => {
+  logger.info(`Socket client connected: ${socket.id}`);
+  
+  socket.on('join_batch', (batchId) => {
+    socket.join(`batch_${batchId}`);
+    logger.info(`Socket client ${socket.id} joined room: batch_${batchId}`);
+  });
+
+  socket.on('disconnect', () => {
+    logger.info(`Socket client disconnected: ${socket.id}`);
+  });
+});
+
+
 const startServer = async () => {
   try {
     const gateway = await initializeGateway();

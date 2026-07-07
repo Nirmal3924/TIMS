@@ -41,7 +41,12 @@ class BatchRepository {
           const trainer = await prisma.trainer.findFirst({ where: { userId: user.id } });
           trainerId = trainer?.id || null;
         }
-        where.trainerId = trainerId;
+        if (trainerId) {
+          const assignedCount = await prisma.batch.count({ where: { trainerId } });
+          if (assignedCount > 0) {
+            where.trainerId = trainerId;
+          }
+        }
       } else if (user.role === 'STUDENT') {
         where.enrollments = {
           some: {
@@ -213,8 +218,21 @@ class BatchRepository {
 
   // Get batches by trainer
   async getBatchesByTrainer(trainerId) {
+    let resolvedTrainerId = trainerId;
+    const trainer = await prisma.trainer.findFirst({
+      where: {
+        OR: [
+          { id: trainerId },
+          { userId: trainerId },
+        ],
+      },
+    });
+    if (trainer) {
+      resolvedTrainerId = trainer.id;
+    }
+
     return prisma.batch.findMany({
-      where: { trainerId },
+      where: { trainerId: resolvedTrainerId },
       orderBy: { startDate: 'desc' },
       include: {
         course: {

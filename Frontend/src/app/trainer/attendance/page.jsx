@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   Calendar,
   Users,
@@ -15,9 +15,13 @@ import {
   Search,
   X,
   Save,
-  TrendingUp
+  TrendingUp,
+  Play,
+  Check
 } from "lucide-react";
+import { io } from "socket.io-client";
 import attendanceService from "@/services/attendance.service";
+import sessionService from "@/services/session.service";
 import AnalyticsCard from "@/components/dashboard/AnalyticsCard";
 import useAuthStore from "@/store/authStore";
 import useBatchStore from "@/store/batchStore";
@@ -35,8 +39,10 @@ export default function TrainerAttendancePage() {
   const [batches, setBatches] = useState([]);
   const [students, setStudents] = useState([]);
   const [attendance, setAttendance] = useState({}); // Shape: { [studentId]: { [dateStr]: record } }
+  const [currentSession, setCurrentSession] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isStartingSession, setIsStartingSession] = useState(false);
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [stats, setStats] = useState({
     total: 0,
@@ -60,13 +66,74 @@ export default function TrainerAttendancePage() {
     }
   }, [user]);
 
-  // Fetch attendance and students when date or batch changes
+  // Fetch attendance/session and students when date or batch changes
   useEffect(() => {
     if (selectedBatch) {
-      fetchAttendance();
+      loadTodaySessionOrAttendance();
       fetchStudents();
     }
   }, [selectedDate, selectedBatch]);
+
+  // Real-time WebSocket connection
+  useEffect(() => {
+    if (!selectedBatch) return;
+
+    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+    const socketHost = apiBaseUrl.replace("/api/v1", "");
+    const socket = io(socketHost);
+
+    socket.emit('join_batch', selectedBatch.id);
+    
+    socket.on('attendance_updated', (data) => {
+      if (data.sessionId === currentSession?.id || data.type === 'SESSION_STARTED') {
+        const records = data.records || [];
+        const attendanceMap = { ...attendance };
+        
+        records.forEach((record) => {
+          const sId = record.studentId;
+          const dStr = formatDateForAPI(new Date(record.date));
+          if (!attendanceMap[sId]) {
+            attendanceMap[sId] = {};
+          }
+          attendanceMap[sId][dStr] = record;
+        });
+
+        setAttendance(attendanceMap);
+        calculateStats(records);
+      }
+    });
+
+    socket.on('student_attendance_changed', (data) => {
+      const record = data.record;
+      if (record && (record.sessionId === currentSession?.id || data.sessionId === currentSession?.id)) {
+        setAttendance((prev) => {
+          const studentMap = prev[record.studentId] ? { ...prev[record.studentId] } : {};
+          const dStr = formatDateForAPI(new Date(record.date));
+          studentMap[dStr] = record;
+          
+          const updated = {
+            ...prev,
+            [record.studentId]: studentMap,
+          };
+          
+          // Re-calculate statistics dynamically
+          const allRecords = [];
+          Object.values(updated).forEach(dateMap => {
+            Object.values(dateMap).forEach(rec => {
+              allRecords.push(rec);
+            });
+          });
+          calculateStats(allRecords);
+          
+          return updated;
+        });
+      }
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [selectedBatch, currentSession?.id]);
 
   // ============================================
   // HELPER FUNCTIONS
@@ -74,18 +141,18 @@ export default function TrainerAttendancePage() {
 
   // Format date for API: YYYY-MM-DD
   const formatDateForAPI = (date) => {
-    return date.toISOString().split("T")[0];
+    if (!date) return "";
+    return typeof date === "string" ? date.split("T")[0] : date.toISOString().split("T")[0];
   };
 
-  // Generate 7 days ending at selectedDate
-  const getDatesRange = (endDate) => {
-    const dates = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(endDate);
-      d.setDate(d.getDate() - i);
-      dates.push(d);
-    }
-    return dates;
+  // Check if selected date is today
+  const isDateToday = (date) => {
+    const today = new Date();
+    return (
+      date.getDate() === today.getDate() &&
+      date.getMonth() === today.getMonth() &&
+      date.getFullYear() === today.getFullYear()
+    );
   };
 
   // Format date for column headers: "Mon 06 Jul"
@@ -118,22 +185,6 @@ export default function TrainerAttendancePage() {
     setStats({ total, present, absent, late, excused: 0, percentage });
   };
 
-  // Get color for attendance select element
-  const getStatusSelectClass = (status) => {
-    switch (status) {
-      case "PRESENT":
-        return "bg-emerald-50 text-emerald-700 border-emerald-250 font-extrabold";
-      case "ABSENT":
-        return "bg-rose-50 text-rose-750 border-rose-250 font-extrabold";
-      case "LATE":
-        return "bg-amber-50 text-amber-750 border-amber-250 font-extrabold";
-      case "EXCUSED":
-        return "bg-blue-50 text-blue-750 border-blue-250 font-extrabold";
-      default:
-        return "bg-gray-50 text-gray-400 border-gray-200 font-semibold";
-    }
-  };
-
   // ============================================
   // API CALLS
   // ============================================
@@ -147,7 +198,6 @@ export default function TrainerAttendancePage() {
         list = await fetchBatchesByTrainer(trainerId);
       }
       
-      // Fallback to all batches if empty
       if (!list || list.length === 0) {
         const res = await batchService.getAllBatches(1, 50);
         list = res.data || [];
@@ -163,38 +213,71 @@ export default function TrainerAttendancePage() {
     }
   };
 
-  // Fetch attendance for the selected date
-  const fetchAttendance = async () => {
+  // Fetch today's session details or past attendance logs
+  const loadTodaySessionOrAttendance = async () => {
     if (!selectedBatch) return;
     setIsLoading(true);
     setError(null);
+    setAttendance({});
+    setCurrentSession(null);
 
     try {
       const dateStr = formatDateForAPI(selectedDate);
+      const isToday = isDateToday(selectedDate);
 
-      const response = await attendanceService.getAttendanceByBatch(
-        selectedBatch.id,
-        dateStr,
-        dateStr
-      );
-      
-      const records = response?.data || response || [];
+      if (isToday) {
+        // 1. Fetch today's session details
+        const sessionRes = await sessionService.getTodaySession(selectedBatch.id);
+        const session = sessionRes?.data || sessionRes;
 
-      // Build nested map: { [studentId]: { [dateStr]: record } }
-      const attendanceMap = {};
-      records.forEach((record) => {
-        const sId = record.studentId;
-        const dStr = formatDateForAPI(new Date(record.date));
-        if (!attendanceMap[sId]) {
-          attendanceMap[sId] = {};
+        if (session) {
+          setCurrentSession(session);
+          
+          // 2. Fetch attendance logs for the active session
+          const attendanceRes = await sessionService.getSessionAttendance(session.id);
+          const data = attendanceRes?.data || attendanceRes;
+          const records = data?.records || [];
+
+          const attendanceMap = {};
+          records.forEach((record) => {
+            const sId = record.studentId;
+            const dStr = formatDateForAPI(new Date(record.date));
+            if (!attendanceMap[sId]) {
+              attendanceMap[sId] = {};
+            }
+            attendanceMap[sId][dStr] = record;
+          });
+
+          setAttendance(attendanceMap);
+          calculateStats(records);
+        } else {
+          // No session today yet
+          setStats({ total: 0, present: 0, absent: 0, late: 0, excused: 0, percentage: 0 });
         }
-        attendanceMap[sId][dStr] = record;
-      });
+      } else {
+        // 3. Fallback: Fetch historic attendance for dates other than today
+        const response = await attendanceService.getAttendanceByBatch(
+          selectedBatch.id,
+          dateStr,
+          dateStr
+        );
+        
+        const records = response?.data || response || [];
+        const attendanceMap = {};
+        records.forEach((record) => {
+          const sId = record.studentId;
+          const dStr = formatDateForAPI(new Date(record.date));
+          if (!attendanceMap[sId]) {
+            attendanceMap[sId] = {};
+          }
+          attendanceMap[sId][dStr] = record;
+        });
 
-      setAttendance(attendanceMap);
-      calculateStats(records);
+        setAttendance(attendanceMap);
+        calculateStats(records);
+      }
     } catch (err) {
-      setError("Failed to fetch attendance records");
+      setError("Failed to fetch attendance details");
       console.error(err);
     } finally {
       setIsLoading(false);
@@ -223,6 +306,31 @@ export default function TrainerAttendancePage() {
     }
   };
 
+  // Start Session & Auto-Mark Attendance
+  const handleStartSession = async () => {
+    if (!selectedBatch) return;
+    setIsStartingSession(true);
+    setError(null);
+
+    try {
+      // 1. Create a session for the batch
+      const sessionRes = await sessionService.startSession(selectedBatch.id);
+      const session = sessionRes?.data || sessionRes;
+
+      // 2. Mark trainer check-in and auto-mark student attendance
+      const attendanceRes = await sessionService.markTrainerAttendance(session.id);
+      
+      setCurrentSession(session);
+      await loadTodaySessionOrAttendance(); // Reload
+      setShowSuccessPopup(true);
+    } catch (err) {
+      setError(err?.message || "Failed to start session and mark attendance");
+      console.error(err);
+    } finally {
+      setIsStartingSession(false);
+    }
+  };
+
   // ============================================
   // EVENT HANDLERS
   // ============================================
@@ -237,6 +345,7 @@ export default function TrainerAttendancePage() {
         date: dateStr,
         status,
         batchId: selectedBatch?.id,
+        sessionId: currentSession?.id || undefined,
       };
       return {
         ...prev,
@@ -244,15 +353,15 @@ export default function TrainerAttendancePage() {
       };
     });
   };
-  // Toggle status for a checkbox click (mutual exclusivity)
+
+  // Toggle status for a checkbox click
   const toggleStatus = (studentId, dateStr, statusName) => {
     const currentStatus = attendance[studentId]?.[dateStr]?.status || "";
     const newStatus = currentStatus === statusName ? "" : statusName;
     handleStatusChange(studentId, dateStr, newStatus);
   };
 
-
-  // Mark all students present for a specific date
+  // Mark all students present for a specific date (local override)
   const handleMarkDateAllPresent = (dateStr) => {
     setAttendance((prev) => {
       const updated = { ...prev };
@@ -265,6 +374,7 @@ export default function TrainerAttendancePage() {
           date: dateStr,
           status: "PRESENT",
           batchId: selectedBatch?.id,
+          sessionId: currentSession?.id || undefined,
         };
         updated[student.id] = studentMap;
       });
@@ -272,7 +382,7 @@ export default function TrainerAttendancePage() {
     });
   };
 
-  // Save the entire attendance matrix
+  // Save/Commit attendance records
   const handleSaveAttendance = async () => {
     setIsSaving(true);
     setError(null);
@@ -288,6 +398,7 @@ export default function TrainerAttendancePage() {
               id: record.id || undefined,
               studentId: record.studentId,
               batchId: record.batchId || selectedBatch?.id,
+              sessionId: record.sessionId || currentSession?.id || undefined,
               date: record.date,
               status: record.status,
               remarks: record.remarks || "",
@@ -305,7 +416,7 @@ export default function TrainerAttendancePage() {
 
       await attendanceService.bulkMarkAttendance(recordsToSave);
       setShowSuccessPopup(true);
-      fetchAttendance(); // Refresh
+      loadTodaySessionOrAttendance(); // Refresh
     } catch (err) {
       setError("Failed to save attendance records");
       console.error(err);
@@ -332,7 +443,7 @@ export default function TrainerAttendancePage() {
   };
 
   const handleRefresh = () => {
-    fetchAttendance();
+    loadTodaySessionOrAttendance();
   };
 
   const handleExport = async (format) => {
@@ -364,8 +475,6 @@ export default function TrainerAttendancePage() {
     );
   });
 
-  const activeDates = getDatesRange(selectedDate);
-
   // ============================================
   // RENDER
   // ============================================
@@ -383,14 +492,14 @@ export default function TrainerAttendancePage() {
               Daily Attendance Roster
             </h1>
             <p className="mt-2 text-xs md:text-sm font-semibold text-gray-655 leading-relaxed">
-              Mark and edit attendance for a single day using checkboxes, then save all changes at once.
+              Mark and override attendance for daily sessions. All student records sync dynamically.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2 w-full md:w-auto">
             <button
               onClick={handleRefresh}
-              className="px-4 py-2.5 text-xs font-bold rounded-2xl bg-white border border-gray-150 hover:bg-slate-55 transition flex items-center gap-1.5 shadow-sm text-gray-700 animate-fade-in"
+              className="px-4 py-2.5 text-xs font-bold rounded-2xl bg-white border border-gray-150 hover:bg-slate-55 transition flex items-center gap-1.5 shadow-sm text-gray-700"
               disabled={isLoading}
             >
               <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
@@ -545,13 +654,33 @@ export default function TrainerAttendancePage() {
         </div>
       </div>
 
-      {/* Grid attendance register table */}
+      {/* Main content display based on session state */}
       {selectedBatch ? (
         <div className="bg-white/80 border border-gray-150 rounded-3xl p-6 shadow-sm backdrop-blur-md">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20 space-y-4">
               <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-              <p className="text-xs font-bold text-gray-500">Loading daily attendance register...</p>
+              <p className="text-xs font-bold text-gray-500">Loading daily register...</p>
+            </div>
+          ) : isDateToday(selectedDate) && !currentSession ? (
+            /* START SESSION banner if no active session today */
+            <div className="text-center py-16 px-6 max-w-xl mx-auto space-y-6">
+              <div className="w-20 h-20 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto border border-indigo-100 shadow-sm">
+                <Play size={40} className="ml-1 text-indigo-550 fill-indigo-500" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-lg font-black text-gray-900">Start Today's Training Session</h3>
+                <p className="text-xs text-gray-500 font-semibold leading-relaxed">
+                  Trainer attendance is linked to student attendance. Starting the session checks you in and automatically marks all {students.length} enrolled students present in the roster.
+                </p>
+              </div>
+              <button
+                onClick={handleStartSession}
+                disabled={isStartingSession}
+                className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs font-bold rounded-2xl shadow-md active:scale-95 transition flex items-center gap-2 mx-auto disabled:opacity-50"
+              >
+                {isStartingSession ? "Initializing Session..." : "Start Session & Mark Attendance"}
+              </button>
             </div>
           ) : filteredStudents.length === 0 ? (
             <div className="text-center py-12 text-xs text-gray-400 font-semibold">
@@ -671,7 +800,7 @@ export default function TrainerAttendancePage() {
                   className="w-full sm:w-auto px-6 py-3 text-xs font-bold rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 shadow-md hover:shadow-indigo-600/20 transition flex items-center justify-center gap-1.5"
                 >
                   <Save size={14} />
-                  {isSaving ? "Saving..." : "Save Attendance"}
+                  {isSaving ? "Saving..." : "Save Overrides / Changes"}
                 </button>
               </div>
 
@@ -682,7 +811,7 @@ export default function TrainerAttendancePage() {
         <div className="bg-white/80 border border-gray-150 rounded-3xl p-12 text-center shadow-sm max-w-lg mx-auto">
           <Calendar size={40} className="mx-auto text-gray-300 mb-4" />
           <h3 className="text-sm font-extrabold text-gray-900">No Batch Selected</h3>
-          <p className="text-[11px] text-gray-500 mt-1.5 font-medium leading-relaxed">
+          <p className="text-[11px] text-gray-550 mt-1.5 font-medium leading-relaxed">
             Please choose one of your allocated batches from the dropdown menu to load the student attendance roster.
           </p>
         </div>
@@ -691,14 +820,14 @@ export default function TrainerAttendancePage() {
       {/* Success Popup Modal */}
       {showSuccessPopup && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 transition-all duration-300">
-          <div className="bg-white rounded-3xl p-8 max-w-sm w-full mx-4 shadow-2xl border border-gray-100 text-center space-y-5 animate-scale-in">
+          <div className="bg-white rounded-3xl p-8 max-w-sm w-full mx-4 shadow-2xl border border-gray-100 text-center space-y-5">
             <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto text-emerald-600 border border-emerald-250">
               <CheckCircle size={36} className="animate-bounce" />
             </div>
             <div className="space-y-2">
-              <h3 className="text-lg font-black text-gray-900">Data Saved Successfully</h3>
+              <h3 className="text-lg font-black text-gray-900">Roster Synchronized</h3>
               <p className="text-xs text-gray-500 font-semibold leading-relaxed">
-                All changes to the weekly attendance roster have been committed to the database.
+                Student attendance records have been successfully saved and synchronized in real-time.
               </p>
             </div>
             <button

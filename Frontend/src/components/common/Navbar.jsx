@@ -79,19 +79,8 @@ const Navbar = ({ hideToggle = false }) => {
     <header className="bg-white border-b border-gray-100 sticky top-0 z-30 px-4 md:px-6 py-3">
       <div className="max-w-7xl mx-auto flex items-center justify-between">
         
-        {/* Left section: Hamburger & Search Bar */}
+        {/* Left section: Search Bar */}
         <div className="flex items-center gap-4 flex-1">
-          {/* Hamburger Icon */}
-          {!hideToggle && (
-            <button
-              onClick={() => window.dispatchEvent(new CustomEvent("toggle-sidebar"))}
-              className="p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200"
-              aria-label="Toggle Navigation Sidebar"
-            >
-              <Menu size={20} className="text-gray-800" />
-            </button>
-          )}
-
           {/* Reusable Global Search Bar */}
           <GlobalSearch />
         </div>

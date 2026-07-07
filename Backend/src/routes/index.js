@@ -19,6 +19,7 @@ const batchRoutes = require('./batch.routes');
 const courseRoutes = require('./course.routes');
 const feeRoutes = require('./fee.routes');
 const attendanceRoutes = require('./attendance.routes');
+const sessionRoutes = require('./session.routes');
 const projectRoutes = require('./project.routes');
 const hrRoutes = require('./hr.routes');
 const assignmentRoutes = require('./assignment.routes');
@@ -34,6 +35,7 @@ const auditRoutes = require('./audit.routes');
 // const certificateRoutes = require('./certificate.routes'); // Not implemented yet
 // const reportRoutes = require('./report.routes'); // Not implemented yet
 const paymentRoutes = require('./payment.routes');
+const studyMaterialRoutes = require('./studyMaterial.routes');
 
 // ============================================
 // CENTRAL ROUTER CONFIGURATION
@@ -109,6 +111,12 @@ const centralRouteRegistry = [
     routes: attendanceRoutes,
   },
   {
+    path: '/sessions',
+    label: 'sessions',
+    module: 'Session Tracking',
+    routes: sessionRoutes,
+  },
+  {
     path: '/projects',
     label: 'projects',
     module: 'Project Management',
@@ -143,6 +151,12 @@ const centralRouteRegistry = [
     label: 'leaves',
     module: 'Leave Requests',
     routes: leaveRoutes,
+  },
+  {
+    path: '/study-materials',
+    label: 'study-materials',
+    module: 'Study Materials',
+    routes: studyMaterialRoutes,
   },
   // {
   //   path: '/certificates',

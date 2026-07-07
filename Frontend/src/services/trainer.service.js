@@ -53,6 +53,20 @@ class TrainerService {
     return response.data;
   }
 
+  async updateEnrollmentGrade(enrollmentId, data) {
+    const response = await api.patch(`/trainers/enrollments/${enrollmentId}/grade`, data);
+    return response.data;
+  }
+
+  async getTrainerBatches(trainerId) {
+    try {
+      const response = await api.get(`/trainers/batches/${trainerId}`);
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  }
+
   // Mock data generator for design preview
   getMockTrainers() {
     return [

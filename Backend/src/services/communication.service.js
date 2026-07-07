@@ -277,6 +277,49 @@ class CommunicationService {
       })
     );
   }
+
+  async getAnnouncements(filters) {
+    const { batchId, page, limit, user } = filters;
+    const searchFilters = {
+      type: 'announcement',
+      page,
+      limit
+    };
+
+    // If user is a trainer, show announcements they sent
+    if (user.role === 'TRAINER') {
+      searchFilters.senderId = user.id;
+    }
+    
+    // If user is a student, filter announcements for their batch
+    if (user.role === 'STUDENT') {
+      const prisma = require('../config/db').getPrisma();
+      const studentProfile = await prisma.student.findFirst({ where: { userId: user.id } });
+      if (studentProfile && studentProfile.batch) {
+        const studentBatch = await prisma.batch.findFirst({ where: { OR: [{ batchCode: studentProfile.batch }, { id: studentProfile.batch }] } });
+        if (studentBatch) {
+          searchFilters.batchId = studentBatch.id;
+        }
+      }
+    }
+
+    // Explicit batchId override (e.g. trainer filtering by batch)
+    if (batchId) {
+      searchFilters.batchId = batchId;
+    }
+
+    const result = await communicationRepository.findMessages(searchFilters);
+    return {
+      success: true,
+      data: result.messages,
+      pagination: {
+        total: result.total,
+        page: result.page,
+        limit: result.limit,
+        totalPages: result.totalPages
+      }
+    };
+  }
 }
 
 module.exports = new CommunicationService();
