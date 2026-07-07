@@ -14,6 +14,7 @@ router.get('/stats', communicationController.getStats);
 // Chats
 router.get('/conversations', communicationController.getConversations);
 router.get('/chat/:otherUserId', communicationController.getChatHistory);
+router.get('/search-users', communicationController.searchUsers);
 
 // Notifications
 router.get('/notifications', communicationController.getNotifications);

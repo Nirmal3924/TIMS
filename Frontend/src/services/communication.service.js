@@ -26,6 +26,11 @@ class CommunicationService {
     return response.data;
   }
 
+  async searchUsers(query) {
+    const response = await api.get(`/communication/search-users?q=${query}`);
+    return response.data;
+  }
+
   async getNotifications() {
     const response = await api.get("/communication/notifications");
     return response.data;

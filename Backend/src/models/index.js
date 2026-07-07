@@ -30,18 +30,24 @@ const sequelize = isSqlite
 const originalDefine = sequelize.define.bind(sequelize);
 sequelize.define = function (modelName, attributes, options) {
   const mergedAttributes = {
-    createdAt: {
+    ...attributes,
+  };
+  
+  if (!attributes.createdAt && (!options || options.createdAt !== false)) {
+    mergedAttributes.createdAt = {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
       field: 'created_at',
-    },
-    updatedAt: {
+    };
+  }
+  if (!attributes.updatedAt && (!options || options.updatedAt !== false)) {
+    mergedAttributes.updatedAt = {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
       field: 'updated_at',
-    },
-    ...attributes,
-  };
+    };
+  }
+  
   return originalDefine(modelName, mergedAttributes, options);
 };
 
@@ -359,13 +365,13 @@ const Notification = sequelize.define('Notification', {
   title: { type: DataTypes.STRING, allowNull: false },
   message: { type: DataTypes.TEXT, allowNull: false },
   type: { type: DataTypes.STRING, allowNull: false },
-  isRead: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_read' },
+  isRead: { type: DataTypes.BOOLEAN, defaultValue: false }, // PostgreSQL column is "isRead" (camelCase)
   link: { type: DataTypes.STRING },
   metadata: { type: DataTypes.TEXT },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
-  updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
+  createdAt: { type: DataTypes.DATE, field: 'created_at' }
 }, { 
   tableName: 'notifications',
+  updatedAt: false,
   indexes: [
     { fields: ['user_id'] }
   ]
@@ -637,7 +643,7 @@ VerificationHistory.belongsTo(Document, { foreignKey: 'documentId', as: 'documen
 
 const participantsType = isSqlite 
   ? DataTypes.TEXT 
-  : DataTypes.ARRAY(DataTypes.STRING);
+  : DataTypes.ARRAY(DataTypes.TEXT);
 
 const Conversation = sequelize.define('Conversation', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -665,9 +671,8 @@ const Conversation = sequelize.define('Conversation', {
     }
   },
   lastMessage: { type: DataTypes.TEXT, field: 'last_message' },
-  createdAt: { type: DataTypes.DATE, field: 'created_at' },
   updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
-}, { tableName: 'conversations' });
+}, { tableName: 'conversations', createdAt: false });
 
 const Message = sequelize.define('Message', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },

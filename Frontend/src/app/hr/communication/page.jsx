@@ -233,84 +233,56 @@ export default function HRCommunicationPage() {
               Broadcast announcements, reminders, and start real-time chats with Students & Trainers
             </p>
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setIsNewChatModalOpen(true)}
-              className="px-4 py-2 bg-gradient-to-r from-pink-600 to-indigo-600 text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition flex items-center gap-1.5"
-            >
-              <Plus size={16} /> New Chat
-            </button>
-            <button
-              onClick={refreshData}
-              className="p-2.5 rounded-xl bg-white border border-gray-200 hover:border-pink-300 hover:bg-pink-50 transition shadow-sm"
-              disabled={isLoading}
-            >
-              <RefreshCw size={16} className={isLoading ? "animate-spin text-pink-600" : "text-gray-600"} />
-            </button>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Tabs */}
+            <div className="bg-slate-100 p-1 rounded-xl flex gap-1 border border-gray-200">
+              <button
+                onClick={() => setActiveTab("chat")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                  activeTab === "chat"
+                    ? "bg-white text-pink-600 shadow-sm"
+                    : "text-gray-500 hover:text-gray-900"
+                }`}
+              >
+                <MessageSquare size={14} /> Chat Rooms
+                <span className="bg-pink-100 text-pink-700 text-[10px] px-1.5 py-0.5 rounded-full font-black">
+                  {conversations.length}
+                </span>
+              </button>
+              <button
+                onClick={() => setActiveTab("broadcast")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                  activeTab === "broadcast"
+                    ? "bg-white text-pink-600 shadow-sm"
+                    : "text-gray-500 hover:text-gray-900"
+                }`}
+              >
+                <Volume2 size={14} /> Send System Broadcast
+              </button>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2">
+              <button
+                onClick={() => setIsNewChatModalOpen(true)}
+                className="px-4 py-2 bg-gradient-to-r from-pink-600 to-indigo-600 text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition flex items-center gap-1.5"
+              >
+                <Plus size={16} /> New Chat
+              </button>
+              <button
+                onClick={refreshData}
+                className="p-2 rounded-xl bg-white border border-gray-200 hover:border-pink-300 hover:bg-pink-50 transition shadow-sm"
+                disabled={isLoading}
+              >
+                <RefreshCw size={16} className={isLoading ? "animate-spin text-pink-600" : "text-gray-600"} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl w-full mx-auto px-6 py-6 flex-1 flex flex-col md:flex-row gap-6 min-h-[calc(100vh-140px)]">
-        {/* Left Side: Stats and Navigation Tabs */}
-        <div className="w-full md:w-80 flex flex-col gap-6 flex-shrink-0">
-          {/* Quick Stats */}
-          <div className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm space-y-4">
-            <h3 className="text-sm font-extrabold text-gray-900 uppercase tracking-wider">Communication Stats</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-pink-50/50 p-3 rounded-2xl border border-pink-100/50">
-                <span className="text-[10px] font-bold text-pink-600 uppercase">Messages Sent</span>
-                <p className="text-xl font-black text-gray-950 mt-1">{stats.totalSent || 0}</p>
-              </div>
-              <div className="bg-indigo-50/50 p-3 rounded-2xl border border-indigo-100/50">
-                <span className="text-[10px] font-bold text-indigo-600 uppercase">Broadcasts</span>
-                <p className="text-xl font-black text-gray-950 mt-1">{stats.totalBroadcasts || 0}</p>
-              </div>
-              <div className="bg-emerald-50/50 p-3 rounded-2xl border border-emerald-100/50">
-                <span className="text-[10px] font-bold text-emerald-600 uppercase">Active Chats</span>
-                <p className="text-xl font-black text-gray-950 mt-1">{stats.activeChats || 0}</p>
-              </div>
-              <div className="bg-amber-50/50 p-3 rounded-2xl border border-amber-100/50">
-                <span className="text-[10px] font-bold text-amber-600 uppercase">Unread Alerts</span>
-                <p className="text-xl font-black text-gray-950 mt-1">{stats.unreadNotifications || 0}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Navigation Controls */}
-          <div className="bg-white p-2.5 rounded-2xl border border-gray-100 shadow-sm flex flex-col gap-1.5">
-            <button
-              onClick={() => setActiveTab("chat")}
-              className={`w-full flex items-center justify-between p-3 rounded-xl transition text-sm font-bold ${
-                activeTab === "chat"
-                  ? "bg-pink-50 text-pink-600"
-                  : "text-gray-500 hover:bg-slate-50 hover:text-gray-900"
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <MessageSquare size={18} /> Chat Rooms
-              </span>
-              <span className="bg-pink-100 text-pink-700 text-[10px] px-2 py-0.5 rounded-full font-black">
-                {conversations.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("broadcast")}
-              className={`w-full flex items-center justify-between p-3 rounded-xl transition text-sm font-bold ${
-                activeTab === "broadcast"
-                  ? "bg-pink-50 text-pink-600"
-                  : "text-gray-500 hover:bg-slate-50 hover:text-gray-900"
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <Volume2 size={18} /> Send System Broadcast
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Right Side: Chat View or Broadcast Panel */}
+      <div className="max-w-7xl w-full mx-auto px-6 py-6 flex-1 flex flex-col gap-6 min-h-[calc(100vh-140px)]">
+        {/* Chat View or Broadcast Panel */}
         <div className="flex-1 bg-white border border-gray-100 rounded-3xl shadow-sm overflow-hidden flex flex-col min-h-[500px]">
           {activeTab === "chat" ? (
             <div className="flex-1 flex flex-col md:flex-row divide-x divide-gray-100 overflow-hidden">

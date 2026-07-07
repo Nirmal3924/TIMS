@@ -320,6 +320,141 @@ class CommunicationService {
       }
     };
   }
+
+  async searchUsers(query, user) {
+    const prisma = require('../config/db').getPrisma();
+    const role = user.role;
+    const cleanQuery = String(query || '').trim().toLowerCase();
+
+    if (!cleanQuery) {
+      return { success: true, data: [] };
+    }
+
+    let users = [];
+
+    if (role === 'ADMIN' || role === 'HR') {
+      users = await prisma.user.findMany({
+        where: {
+          OR: [
+            { name: { contains: cleanQuery, mode: 'insensitive' } },
+            { email: { contains: cleanQuery, mode: 'insensitive' } },
+          ],
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          avatar: true,
+        },
+        take: 30,
+      });
+    } else if (role === 'TRAINER') {
+      const trainer = await prisma.trainer.findFirst({
+        where: { userId: user.id }
+      });
+      let studentUserIds = [];
+      if (trainer) {
+        const trainerBatches = await prisma.batch.findMany({
+          where: { trainerId: trainer.id }
+        });
+        const batchCodes = trainerBatches.map(b => b.batchCode);
+        const batchStudents = await prisma.student.findMany({
+          where: {
+            batch: { in: batchCodes }
+          }
+        });
+        studentUserIds = batchStudents.map(s => s.userId).filter(Boolean);
+      }
+
+      users = await prisma.user.findMany({
+        where: {
+          AND: [
+            {
+              OR: [
+                { name: { contains: cleanQuery, mode: 'insensitive' } },
+                { email: { contains: cleanQuery, mode: 'insensitive' } },
+              ]
+            },
+            {
+              OR: [
+                { role: { in: ['HR', 'ADMIN'] } },
+                { id: { in: studentUserIds } }
+              ]
+            }
+          ]
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          avatar: true,
+        },
+        take: 30,
+      });
+    } else if (role === 'STUDENT') {
+      const student = await prisma.student.findFirst({
+        where: { userId: user.id }
+      });
+      const batchCode = student ? student.batch : null;
+
+      let trainerUserIds = [];
+      if (batchCode) {
+        const batchRecord = await prisma.batch.findFirst({
+          where: { OR: [{ batchCode }, { name: batchCode }] }
+        });
+        if (batchRecord && batchRecord.trainerId) {
+          const trainerRecord = await prisma.trainer.findUnique({
+            where: { id: batchRecord.trainerId }
+          });
+          if (trainerRecord && trainerRecord.userId) {
+            trainerUserIds.push(trainerRecord.userId);
+          }
+        }
+      }
+
+      users = await prisma.user.findMany({
+        where: {
+          AND: [
+            {
+              OR: [
+                { name: { contains: cleanQuery, mode: 'insensitive' } },
+                { email: { contains: cleanQuery, mode: 'insensitive' } },
+              ]
+            },
+            {
+              OR: [
+                { role: { in: ['HR', 'ADMIN'] } },
+                { id: { in: trainerUserIds } }
+              ]
+            }
+          ]
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          avatar: true,
+        },
+        take: 30,
+      });
+    }
+
+    const formatted = users.map(u => ({
+      id: u.id,
+      fullName: u.name || u.email,
+      email: u.email,
+      role: u.role,
+      avatar: u.avatar
+    }));
+
+    return {
+      success: true,
+      data: formatted
+    };
+  }
 }
 
 module.exports = new CommunicationService();

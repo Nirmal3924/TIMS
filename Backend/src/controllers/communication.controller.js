@@ -113,6 +113,17 @@ class CommunicationController {
       next(error);
     }
   }
+
+  // GET /api/v1/communication/search-users
+  async searchUsers(req, res, next) {
+    try {
+      const { q = "" } = req.query;
+      const result = await communicationService.searchUsers(q, req.user);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new CommunicationController();
