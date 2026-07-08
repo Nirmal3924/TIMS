@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Search,
   Filter,
@@ -13,73 +13,42 @@ import {
   CheckCircle2,
   XCircle,
 } from "lucide-react";
-
-// Mock data for batches
-const mockBatches = [
-  {
-    id: 1,
-    batchCode: "FSWD-2024-B01",
-    course: "Full Stack Web Development",
-    totalStudents: 32,
-    presentToday: 28,
-    absentToday: 3,
-    lateToday: 1,
-    startDate: "2024-01-15",
-    endDate: "2024-07-15",
-    status: "Active",
-    instructor: "Rajesh Kumar",
-    schedule: "Mon, Wed, Fri - 10:00 AM to 12:00 PM",
-  },
-  {
-    id: 2,
-    batchCode: "DSA-2024-B02",
-    course: "Data Structures & Algorithms",
-    totalStudents: 25,
-    presentToday: 22,
-    absentToday: 2,
-    lateToday: 1,
-    startDate: "2024-02-01",
-    endDate: "2024-08-01",
-    status: "Active",
-    instructor: "Priya Sharma",
-    schedule: "Tue, Thu - 2:00 PM to 4:00 PM",
-  },
-  {
-    id: 3,
-    batchCode: "UIUX-2023-B03",
-    course: "UI/UX Design",
-    totalStudents: 18,
-    presentToday: 16,
-    absentToday: 2,
-    lateToday: 0,
-    startDate: "2023-11-10",
-    endDate: "2024-05-10",
-    status: "Completed",
-    instructor: "Anita Desai",
-    schedule: "Mon, Wed, Fri - 6:00 PM to 8:00 PM",
-  },
-  {
-    id: 4,
-    batchCode: "ML-2024-B04",
-    course: "Machine Learning",
-    totalStudents: 20,
-    presentToday: 19,
-    absentToday: 1,
-    lateToday: 0,
-    startDate: "2024-03-01",
-    endDate: "2024-09-01",
-    status: "Active",
-    instructor: "Vikram Singh",
-    schedule: "Mon, Tue, Wed - 11:00 AM to 1:00 PM",
-  },
-];
+import useAuthStore from "@/store/authStore";
+import useBatchStore from "@/store/batchStore";
 
 export default function TrainerBatchesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
-  const [batches, setBatches] = useState(mockBatches);
 
-  const filteredBatches = batches.filter((batch) => {
+  const { user } = useAuthStore();
+  const { batches: storeBatches, isLoading, fetchBatchesByTrainer, fetchBatches } = useBatchStore();
+
+  useEffect(() => {
+    const trainerId = user?.trainerProfileId || user?.id;
+    if (trainerId) {
+      fetchBatchesByTrainer(trainerId);
+    } else {
+      fetchBatches(1);
+    }
+  }, [user, fetchBatchesByTrainer, fetchBatches]);
+
+  // Map backend batch format to UI format
+  const mappedBatches = (storeBatches || []).map((b, idx) => ({
+    id: b.id || b.batchCode || `BATCH_${idx}`,
+    batchCode: b.batchCode || `Batch ${idx + 1}`,
+    course: b.course?.name || b.course || "Offline Classroom Training",
+    totalStudents: b.students?.length || b.studentCount || b._count?.enrollments || 0,
+    presentToday: b.presentToday || 0,
+    absentToday: b.absentToday || 0,
+    lateToday: b.lateToday || 0,
+    startDate: b.startDate || new Date().toISOString(),
+    endDate: b.endDate || new Date().toISOString(),
+    status: b.status || "Active",
+    instructor: b.trainer?.user?.name || b.trainer?.fullName || user?.name || "Trainer",
+    schedule: b.schedule || b.timing || "Mon, Wed, Fri - 10:00 AM to 12:00 PM",
+  }));
+
+  const filteredBatches = mappedBatches.filter((batch) => {
     const matchesSearch =
       batch.course.toLowerCase().includes(searchQuery.toLowerCase()) ||
       batch.batchCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -108,6 +77,14 @@ export default function TrainerBatchesPage() {
         return "bg-gray-100 text-gray-800 border-gray-300";
     }
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-600"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

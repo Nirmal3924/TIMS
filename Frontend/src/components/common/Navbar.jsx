@@ -21,9 +21,16 @@ import Button from "./Button";
 import useAuthStore from "@/store/authStore";
 
 const getAvatarUrl = (avatar) => {
-  if (!avatar) return "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80";
+  if (!avatar) return null;
   if (avatar.startsWith("http://") || avatar.startsWith("https://")) return avatar;
   return `http://localhost:5000${avatar}`;
+};
+
+const getInitials = (name) => {
+  if (!name) return "U";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 };
 
 const Navbar = ({ hideToggle = false }) => {
@@ -121,11 +128,17 @@ const Navbar = ({ hideToggle = false }) => {
                 className="flex items-center gap-3 p-1.5 hover:bg-gray-50 rounded-xl transition-all duration-200"
               >
                 {/* User Avatar */}
-                <img
-                  src={getAvatarUrl(user.avatar)}
-                  alt={user.fullName || user.name || "User"}
-                  className="w-9 h-9 rounded-full object-cover border border-gray-100"
-                />
+                {getAvatarUrl(user.avatar) ? (
+                  <img
+                    src={getAvatarUrl(user.avatar)}
+                    alt={user.fullName || user.name || "User"}
+                    className="w-9 h-9 rounded-full object-cover border border-gray-100"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-indigo-50 flex items-center justify-center border border-indigo-100 text-indigo-700 text-xs font-black">
+                    {getInitials(user.fullName || user.name || "User")}
+                  </div>
+                )}
 
                 {/* User Text Details */}
                 <div className="hidden sm:flex flex-col items-start text-left leading-tight">

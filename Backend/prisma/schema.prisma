@@ -196,6 +196,7 @@ model Trainer {
   enrollments  Enrollment[]
   assignments  Assignment[]
   feedbacks    Feedback[]
+  sessions     Session[]
   
   @@map("trainers")
 }
@@ -261,6 +262,7 @@ model Batch {
   enrollments Enrollment[]
   assignments Assignment[]
   studentFees StudentFee[]
+  sessions    Session[]
   
   @@map("batches")
 }

@@ -27,7 +27,8 @@ import {
   Bookmark,
   Share2,
   Send,
-  UserCheck
+  UserCheck,
+  MapPin
 } from "lucide-react";
 
 // Mock Github icon svg component
@@ -49,8 +50,11 @@ import useAuthStore from "@/store/authStore";
 import useBatchStore from "@/store/batchStore";
 import useProjectStore from "@/store/projectStore";
 import batchService from "@/services/batch.service";
+import assignmentsService from "@/services/assignments.service";
+import { useRouter } from "next/navigation";
 
 export default function TrainerDashboard() {
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState("");
@@ -83,48 +87,43 @@ export default function TrainerDashboard() {
   const [newMaterial, setNewMaterial] = useState({ title: "", type: "PDF", link: "" });
 
   // Mock Data definitions
-  const [batches, setBatches] = useState([
-    {
-      id: "MERN_FS_06",
-      name: "MERN Alpha 6",
-      course: "Full Stack MERN Developer",
-      students: 34,
-      attendance: 88,
-      progress: 72,
-      pendingAssignments: 6,
-      color: "from-rose-100/50 to-rose-200/40 border-rose-200 text-rose-700"
-    },
-    {
-      id: "DS_ML_03",
-      name: "Data Science Masters 3",
-      course: "Data Science & Machine Learning",
-      students: 42,
-      attendance: 92,
-      progress: 45,
-      pendingAssignments: 8,
-      color: "from-emerald-100/50 to-emerald-200/40 border-emerald-200 text-emerald-700"
-    },
-    {
-      id: "UI_UX_09",
-      name: "UI/UX Design Studio 9",
-      course: "UI/UX Masterclass",
-      students: 28,
-      attendance: 84,
-      progress: 90,
-      pendingAssignments: 4,
-      color: "from-purple-100/50 to-purple-200/40 border-purple-200 text-purple-700"
-    },
-    {
-      id: "CYBER_02",
-      name: "Cybersecurity Pro 2",
-      course: "Cybersecurity Essentials",
-      students: 24,
-      attendance: 78,
-      progress: 60,
-      pendingAssignments: 3,
-      color: "from-amber-100/50 to-amber-200/40 border-amber-200 text-amber-700"
+  const [batches, setBatches] = useState([]);
+  const [loadingAssignments, setLoadingAssignments] = useState(false);
+
+  const loadAssignmentsAndSubmissions = async () => {
+    if (!storeBatches || storeBatches.length === 0) return;
+    try {
+      setLoadingAssignments(true);
+      const allAssignments = await assignmentsService.getAll();
+      
+      const trainerBatchIds = new Set(storeBatches.map(b => b.id));
+      const trainerAssignments = (allAssignments || []).filter(a => trainerBatchIds.has(a.batchId));
+      
+      const allSubmissions = [];
+      for (const ass of trainerAssignments) {
+        try {
+          const subs = await assignmentsService.getSubmissions(ass.id);
+          const pending = (subs || []).filter(s => s.status !== "Graded");
+          pending.forEach(s => {
+            allSubmissions.push({
+              id: s.id,
+              studentName: s.student?.fullName || s.student?.user?.name || "Unknown Student",
+              assignment: ass.title,
+              submittedOn: s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : "Pending",
+              batch: storeBatches.find(b => b.id === ass.batchId)?.name || ass.batchId
+            });
+          });
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      setPendingAssignments(allSubmissions);
+    } catch (err) {
+      console.warn("Failed to load assignments", err);
+    } finally {
+      setLoadingAssignments(false);
     }
-  ]);
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -147,13 +146,14 @@ export default function TrainerDashboard() {
 
   // Sync store data to view if available
   useEffect(() => {
+    const colors = [
+      "from-rose-100/50 to-rose-200/40 border-rose-200 text-rose-700",
+      "from-emerald-100/50 to-emerald-200/40 border-emerald-200 text-emerald-700",
+      "from-purple-100/50 to-purple-200/40 border-purple-200 text-purple-700",
+      "from-amber-100/50 to-amber-200/40 border-amber-200 text-amber-700"
+    ];
+
     if (storeBatches && storeBatches.length > 0) {
-      const colors = [
-        "from-rose-100/50 to-rose-200/40 border-rose-200 text-rose-700",
-        "from-emerald-100/50 to-emerald-200/40 border-emerald-200 text-emerald-700",
-        "from-purple-100/50 to-purple-200/40 border-purple-200 text-purple-700",
-        "from-amber-100/50 to-amber-200/40 border-amber-200 text-amber-700"
-      ];
       const mappedBatches = storeBatches.map((b, idx) => ({
         id: b.id || b.batchCode || `BATCH_${idx}`,
         name: b.name || `Batch ${b.batchCode || idx}`,
@@ -169,8 +169,146 @@ export default function TrainerDashboard() {
         setAttendanceBatch(mappedBatches[0].id);
         setNewAssignment(prev => ({ ...prev, batch: mappedBatches[0].id }));
       }
+
+      // Map today's teaching schedule classes dynamically from active batches
+      const todayDay = new Date().toLocaleDateString("en-US", { weekday: "long" });
+      const runsOnDay = (batchOrClass, dayName) => {
+        const days = (batchOrClass.daysOfWeek || "").split(",").map((d) => d.trim()).filter(Boolean);
+        return days.some(
+          (d) =>
+            d.toLowerCase() === dayName.toLowerCase() ||
+            d.toLowerCase().substring(0, 3) === dayName.toLowerCase().substring(0, 3)
+        );
+      };
+
+      const mappedClasses = storeBatches
+        .filter(b => runsOnDay(b, todayDay))
+        .map((b, idx) => ({
+          id: b.id || `CLASS_${idx}`,
+          courseName: b.course?.name || "Offline Classroom Lecture",
+          batch: b.name || `Batch ${b.batchCode || idx}`,
+          batchId: b.id,
+          room: b.roomNumber ? `Lab Room ${b.roomNumber}` : `Lab Room ${idx + 3} - Floor ${idx % 2 === 0 ? '2' : '3'}`,
+          time: b.timing || "10:00 AM - 12:30 PM",
+          status: "Upcoming"
+        }));
+      setClassesToday(mappedClasses);
+
+      loadAssignmentsAndSubmissions();
+    } else {
+      // Premium offline fallback when database batches are empty/not seeded yet for current trainer
+      const defaultBatches = [
+        {
+          id: "MERN_FS_06",
+          name: "MERN Alpha 6",
+          course: "Full Stack MERN Developer",
+          students: 34,
+          attendance: 88,
+          progress: 72,
+          pendingAssignments: 6,
+          color: colors[0],
+          daysOfWeek: "Mon,Wed,Fri"
+        },
+        {
+          id: "DS_ML_03",
+          name: "Data Science Masters 3",
+          course: "Data Science & Machine Learning",
+          students: 42,
+          attendance: 92,
+          progress: 45,
+          pendingAssignments: 8,
+          color: colors[1],
+          daysOfWeek: "Tue,Thu"
+        },
+        {
+          id: "UI_UX_09",
+          name: "UI/UX Design Studio 9",
+          course: "UI/UX Masterclass",
+          students: 28,
+          attendance: 84,
+          progress: 90,
+          pendingAssignments: 4,
+          color: colors[2],
+          daysOfWeek: "Mon,Wed,Fri"
+        },
+        {
+          id: "CYBER_02",
+          name: "Cybersecurity Pro 2",
+          course: "Cybersecurity Essentials",
+          students: 24,
+          attendance: 78,
+          progress: 60,
+          pendingAssignments: 3,
+          color: colors[3],
+          daysOfWeek: "Mon,Fri"
+        }
+      ];
+      setBatches(defaultBatches);
+      setAttendanceBatch(defaultBatches[0].id);
+      setNewAssignment(prev => ({ ...prev, batch: defaultBatches[0].id }));
+
+      const defaultClasses = [
+        {
+          id: 1,
+          courseName: "React State Management (Redux Toolkit)",
+          batch: "MERN Alpha 6",
+          batchId: "MERN_FS_06",
+          room: "Lab Room 3 - Second Floor",
+          time: "10:00 AM - 12:30 PM",
+          status: "Upcoming",
+          daysOfWeek: "Mon,Wed,Fri"
+        },
+        {
+          id: 2,
+          courseName: "Machine Learning Regression Models",
+          batch: "Data Science Masters 3",
+          batchId: "DS_ML_03",
+          room: "Lab Room 5 - Third Floor",
+          time: "02:00 PM - 04:30 PM",
+          status: "Upcoming",
+          daysOfWeek: "Tue,Thu"
+        },
+        {
+          id: 3,
+          courseName: "Figma Prototyping & Micro-interactions",
+          batch: "UI/UX Design Studio 9",
+          batchId: "UI_UX_09",
+          room: "Design Studio Room A",
+          time: "05:00 PM - 06:30 PM",
+          status: "Upcoming",
+          daysOfWeek: "Mon,Wed,Fri"
+        }
+      ];
+
+      const todayDay = new Date().toLocaleDateString("en-US", { weekday: "long" });
+      const runsOnDay = (cls, dayName) => {
+        const days = (cls.daysOfWeek || "").split(",").map((d) => d.trim()).filter(Boolean);
+        return days.some(
+          (d) =>
+            d.toLowerCase() === dayName.toLowerCase() ||
+            d.toLowerCase().substring(0, 3) === dayName.toLowerCase().substring(0, 3)
+        );
+      };
+
+      setClassesToday(defaultClasses.filter(c => runsOnDay(c, todayDay)));
     }
   }, [storeBatches]);
+
+  // Sync store projects if available
+  useEffect(() => {
+    if (storeProjects && storeProjects.length > 0) {
+      const pending = storeProjects.filter(p => p.status === "Submitted" || !p.marks);
+      const mapped = pending.map(p => ({
+        id: p.id,
+        student: p.student?.fullName || p.student?.user?.name || "Unknown Student",
+        projectName: p.title || p.projectName || "Untitled Project",
+        github: p.githubUrl || p.github || "#",
+        deadline: p.dueDate ? new Date(p.dueDate).toLocaleDateString() : "N/A",
+        batch: p.batch?.name || p.batch?.batchCode || p.batchId || "General"
+      }));
+      setPendingProjects(mapped);
+    }
+  }, [storeProjects]);
 
   const triggerToast = (msg) => {
     setToastMessage(msg);
@@ -183,8 +321,7 @@ export default function TrainerDashboard() {
       courseName: "React State Management (Redux Toolkit)",
       batch: "MERN Alpha 6",
       batchId: "MERN_FS_06",
-      room: "Lab 3 / Online Zoom",
-      link: "https://zoom.us/j/987654321",
+      room: "Lab Room 3 - Second Floor",
       time: "10:00 AM - 12:30 PM",
       status: "Upcoming"
     },
@@ -193,8 +330,7 @@ export default function TrainerDashboard() {
       courseName: "Machine Learning Regression Models",
       batch: "Data Science Masters 3",
       batchId: "DS_ML_03",
-      room: "Lab 5 / Hybrid Class",
-      link: "https://zoom.us/j/123456789",
+      room: "Lab Room 5 - Third Floor",
       time: "02:00 PM - 04:30 PM",
       status: "Upcoming"
     },
@@ -203,8 +339,7 @@ export default function TrainerDashboard() {
       courseName: "Figma Prototyping & Micro-interactions",
       batch: "UI/UX Design Studio 9",
       batchId: "UI_UX_09",
-      room: "Design Studio A",
-      link: "https://figma.com",
+      room: "Design Studio Room A",
       time: "05:00 PM - 06:30 PM",
       status: "Upcoming"
     }
@@ -380,43 +515,71 @@ export default function TrainerDashboard() {
     setShowAttendanceModal(false);
   };
 
-  const submitReview = (e) => {
+  const submitReview = async (e) => {
     e.preventDefault();
-    setPendingAssignments(pendingAssignments.filter(p => p.id !== selectedItem.id));
-    
-    // Add to recent activities
-    const activityText = `Reviewed & graded ${selectedItem.studentName}'s assignment (${evaluationScore}/100, Grade ${evaluationGrade})`;
-    setRecentActivities([
-      { id: Date.now(), text: activityText, type: "assignment", time: "Just Now" },
-      ...recentActivities
-    ]);
+    try {
+      if (selectedItem.id && String(selectedItem.id).startsWith("BATCH_") === false) {
+        await assignmentsService.gradeSubmission(selectedItem.id, evaluationScore, "Graded", evaluationFeedback);
+      }
+      setPendingAssignments(prev => prev.filter(p => p.id !== selectedItem.id));
+      
+      const activityText = `Reviewed & graded ${selectedItem.studentName}'s assignment (${evaluationScore}/100, Grade ${evaluationGrade})`;
+      setRecentActivities([
+        { id: Date.now(), text: activityText, type: "assignment", time: "Just Now" },
+        ...recentActivities
+      ]);
 
-    triggerToast(`Successfully graded ${selectedItem.studentName}'s submission!`);
-    setShowReviewModal(false);
+      triggerToast(`Successfully graded ${selectedItem.studentName}'s submission!`);
+      setShowReviewModal(false);
+    } catch (err) {
+      console.error(err);
+      triggerToast("Failed to submit assignment review.");
+    }
   };
 
-  const submitEvaluate = (e) => {
+  const submitEvaluate = async (e) => {
     e.preventDefault();
-    setPendingProjects(pendingProjects.filter(p => p.id !== selectedItem.id));
-    
-    const activityText = `Evaluated project "${selectedItem.projectName}" by ${selectedItem.student} (${evaluationScore}/100)`;
-    setRecentActivities([
-      { id: Date.now(), text: activityText, type: "project", time: "Just Now" },
-      ...recentActivities
-    ]);
+    try {
+      if (selectedItem.id && String(selectedItem.id).startsWith("BATCH_") === false) {
+        await evaluateProject(selectedItem.id, Number(evaluationScore), evaluationFeedback, user?.fullName || user?.name || "Trainer");
+      }
+      setPendingProjects(prev => prev.filter(p => p.id !== selectedItem.id));
+      
+      const activityText = `Evaluated project "${selectedItem.projectName}" by ${selectedItem.student} (${evaluationScore}/100)`;
+      setRecentActivities([
+        { id: Date.now(), text: activityText, type: "project", time: "Just Now" },
+        ...recentActivities
+      ]);
 
-    triggerToast(`Successfully evaluated project: "${selectedItem.projectName}"!`);
-    setShowEvaluateModal(false);
+      triggerToast(`Successfully evaluated project: "${selectedItem.projectName}"!`);
+      setShowEvaluateModal(false);
+    } catch (err) {
+      console.error(err);
+      triggerToast("Failed to publish project evaluation.");
+    }
   };
 
-  const handleCreateAssignment = (e) => {
+  const handleCreateAssignment = async (e) => {
     e.preventDefault();
     if (!newAssignment.title) return;
     
-    // Increment assignment review pending or simulate success
-    triggerToast(`New assignment "${newAssignment.title}" published for batch ${newAssignment.batch}!`);
-    setShowCreateAssignmentModal(false);
-    setNewAssignment({ title: "", batch: batches && batches.length > 0 ? batches[0].id : "", deadline: "" });
+    try {
+      await assignmentsService.create({
+        title: newAssignment.title,
+        batchId: newAssignment.batch,
+        dueDate: newAssignment.deadline || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        description: "Trainer Dashboard Created Assignment"
+      });
+      
+      triggerToast(`New assignment "${newAssignment.title}" published for batch ${newAssignment.batch}!`);
+      setShowCreateAssignmentModal(false);
+      setNewAssignment({ title: "", batch: batches && batches.length > 0 ? batches[0].id : "", deadline: "" });
+      
+      loadAssignmentsAndSubmissions();
+    } catch (err) {
+      console.error(err);
+      triggerToast("Failed to create new assignment.");
+    }
   };
 
   const handleUploadMaterial = (e) => {
@@ -923,7 +1086,9 @@ export default function TrainerDashboard() {
             </div>
           </div>
           <div className="relative z-10">
-            <h3 className="text-2xl font-black text-gray-900 leading-none">128</h3>
+            <h3 className="text-2xl font-black text-gray-900 leading-none">
+              {batches.reduce((acc, curr) => acc + (curr.students || 0), 0) || 128}
+            </h3>
             <p className="text-[9px] text-gray-500 font-bold mt-2">Across all allocated modules</p>
           </div>
         </div>
@@ -989,7 +1154,7 @@ export default function TrainerDashboard() {
             <div className="flex justify-between items-center mb-6">
               <div>
                 <h3 className="text-sm font-extrabold text-gray-900">Today's Teaching Schedule</h3>
-                <p className="text-[10px] text-gray-400 font-semibold mt-1">Review scheduled classrooms, online links and time slots.</p>
+                <p className="text-[10px] text-gray-400 font-semibold mt-1">Review scheduled classrooms, physical lab spaces, and time slots.</p>
               </div>
               <span className="px-3 py-1 rounded-full bg-pink-50 text-[10px] font-black text-pink-600 border border-pink-100 uppercase tracking-wide">
                 Live Timeline
@@ -1015,16 +1180,12 @@ export default function TrainerDashboard() {
                       </div>
                       <h4 className="text-xs font-black text-gray-950">{cls.courseName}</h4>
                       <p className="text-[10px] text-gray-500 font-semibold flex items-center gap-1">
-                        <Video size={10} className="text-indigo-400" />
+                        <MapPin size={10} className="text-indigo-400" />
                         {cls.room}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <a href={cls.link} target="_blank" rel="noreferrer" className="px-3 py-1.5 bg-white border border-gray-200 hover:border-pink-300 text-gray-700 font-extrabold text-[10px] rounded-lg shadow-sm transition flex items-center gap-1.5">
-                        <LinkIcon size={10} />
-                        Join Link
-                      </a>
                       <button 
                         onClick={() => {
                           setAttendanceBatch(cls.batchId);
@@ -1356,7 +1517,7 @@ export default function TrainerDashboard() {
             <div className="grid grid-cols-2 gap-3.5">
               {/* Mark Attendance */}
               <button 
-                onClick={handleOpenAttendance}
+                onClick={() => router.push("/trainer/attendance")}
                 className="flex flex-col items-start p-3 bg-emerald-50/40 hover:bg-emerald-50 border border-emerald-100/30 rounded-2xl transition duration-200 text-left group"
               >
                 <div className="p-2 bg-white rounded-xl text-emerald-500 shadow-sm mb-3">
@@ -1369,7 +1530,7 @@ export default function TrainerDashboard() {
 
               {/* Create Assignment */}
               <button 
-                onClick={() => setShowCreateAssignmentModal(true)}
+                onClick={() => router.push("/trainer/assignments")}
                 className="flex flex-col items-start p-3 bg-pink-50/40 hover:bg-pink-50 border border-pink-100/30 rounded-2xl transition duration-200 text-left group"
               >
                 <div className="p-2 bg-white rounded-xl text-pink-500 shadow-sm mb-3">
@@ -1382,7 +1543,7 @@ export default function TrainerDashboard() {
 
               {/* Upload Study Material */}
               <button 
-                onClick={() => setShowUploadMaterialModal(true)}
+                onClick={() => router.push("/trainer/study-material")}
                 className="flex flex-col items-start p-3 bg-amber-50/40 hover:bg-amber-50 border border-amber-100/30 rounded-2xl transition duration-200 text-left group"
               >
                 <div className="p-2 bg-white rounded-xl text-amber-500 shadow-sm mb-3">
@@ -1395,13 +1556,7 @@ export default function TrainerDashboard() {
 
               {/* Evaluate Project */}
               <button 
-                onClick={() => {
-                  if (pendingProjects.length > 0) {
-                    handleOpenEvaluate(pendingProjects[0]);
-                  } else {
-                    triggerToast("No pending projects to evaluate!");
-                  }
-                }}
+                onClick={() => router.push("/trainer/projects")}
                 className="flex flex-col items-start p-3 bg-purple-50/40 hover:bg-purple-50 border border-purple-100/30 rounded-2xl transition duration-200 text-left group"
               >
                 <div className="p-2 bg-white rounded-xl text-purple-500 shadow-sm mb-3">
@@ -1414,7 +1569,7 @@ export default function TrainerDashboard() {
 
               {/* Publish Marks */}
               <button 
-                onClick={() => triggerToast("Directing to student Gradesheet publisher... 📊")}
+                onClick={() => router.push("/trainer/grades")}
                 className="flex flex-col items-start p-3 bg-indigo-50/40 hover:bg-indigo-50 border border-indigo-100/30 rounded-2xl transition duration-200 text-left group"
               >
                 <div className="p-2 bg-white rounded-xl text-indigo-500 shadow-sm mb-3">
@@ -1427,7 +1582,7 @@ export default function TrainerDashboard() {
 
               {/* Schedule Assessment */}
               <button 
-                onClick={() => triggerToast("Opening Test & Assessment planner... 📝")}
+                onClick={() => router.push("/trainer/schedule")}
                 className="flex flex-col items-start p-3 bg-rose-50/40 hover:bg-rose-50 border border-rose-100/30 rounded-2xl transition duration-200 text-left group"
               >
                 <div className="p-2 bg-white rounded-xl text-rose-500 shadow-sm mb-3">

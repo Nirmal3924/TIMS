@@ -299,9 +299,16 @@ const navigationConfig = {
 };
 
 const getAvatarUrl = (avatar) => {
-  if (!avatar) return "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80";
+  if (!avatar) return null;
   if (avatar.startsWith("http://") || avatar.startsWith("https://")) return avatar;
   return `http://localhost:5000${avatar}`;
+};
+
+const getInitials = (name) => {
+  if (!name) return "U";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 };
 
 const Sidebar = () => {
@@ -645,11 +652,17 @@ const Sidebar = () => {
                   className="flex items-center justify-between p-2.5 bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md transition duration-200 cursor-pointer relative"
                 >
                   <div className="flex items-center gap-3">
-                    <img
-                      src={getAvatarUrl(user?.avatar)}
-                      alt={user?.fullName || "User"}
-                      className="w-10 h-10 rounded-full object-cover border border-gray-50 shadow-sm"
-                    />
+                    {getAvatarUrl(user?.avatar) ? (
+                      <img
+                        src={getAvatarUrl(user?.avatar)}
+                        alt={user?.fullName || "User"}
+                        className="w-10 h-10 rounded-full object-cover border border-gray-50 shadow-sm"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center border border-indigo-100 text-indigo-700 text-xs font-black">
+                        {getInitials(user?.fullName || user?.name || "User")}
+                      </div>
+                    )}
                     <div className="flex flex-col items-start leading-tight">
                       <span className="text-xs font-black text-gray-900 truncate max-w-[120px]">
                         {user?.fullName || user?.name || "Nirmal Kumar"}
@@ -716,12 +729,21 @@ const Sidebar = () => {
                   className="flex justify-center relative cursor-pointer"
                   onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
                 >
-                  <img
-                    src={getAvatarUrl(user?.avatar)}
-                    alt={user?.fullName || "User"}
-                    className="w-9 h-9 rounded-full object-cover border border-gray-50 shadow-sm"
-                    title={user?.fullName || "User"}
-                  />
+                  {getAvatarUrl(user?.avatar) ? (
+                    <img
+                      src={getAvatarUrl(user?.avatar)}
+                      alt={user?.fullName || "User"}
+                      className="w-9 h-9 rounded-full object-cover border border-gray-50 shadow-sm"
+                      title={user?.fullName || "User"}
+                    />
+                  ) : (
+                    <div 
+                      className="w-9 h-9 rounded-full bg-indigo-50 flex items-center justify-center border border-indigo-100 text-indigo-700 text-xs font-black"
+                      title={user?.fullName || user?.name || "User"}
+                    >
+                      {getInitials(user?.fullName || user?.name || "User")}
+                    </div>
+                  )}
 
                   {isProfileDropdownOpen && (
                     <div 
