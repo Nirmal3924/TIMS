@@ -161,17 +161,6 @@ const navigationConfig = {
       href: "/trainer/schedule",
       icon: Calendar,
     },
-    {
-      name: "Settings",
-      href: "/trainer/settings",
-      icon: Settings,
-    },
-    {
-      name: "Logout",
-      href: "#",
-      icon: LogOut,
-      isLogout: true,
-    },
   ],
   STUDENT: [
     {
@@ -249,17 +238,6 @@ const navigationConfig = {
       href: "/student/schedule",
       icon: Calendar,
     },
-    {
-      name: "Settings",
-      href: "/student/settings",
-      icon: Settings,
-    },
-    {
-      name: "Logout",
-      href: "#",
-      icon: LogOut,
-      isLogout: true,
-    },
   ],
   HR: [
     {
@@ -316,17 +294,6 @@ const navigationConfig = {
       name: "Reports",
       href: "/hr/reports",
       icon: FileBarChart,
-    },
-    {
-      name: "Settings",
-      href: "/hr/settings",
-      icon: Settings,
-    },
-    {
-      name: "Logout",
-      href: "#",
-      icon: LogOut,
-      isLogout: true,
     },
   ],
 };
@@ -496,17 +463,6 @@ const Sidebar = () => {
           name: "Reports & Analytics",
           href: role === "ADMIN" ? "/admin/reports" : "/hr/reports",
           icon: FileBarChart,
-        },
-        {
-          name: "Settings",
-          href: role === "ADMIN" ? "/admin/settings" : "/hr/settings",
-          icon: Settings,
-        },
-        {
-          name: "Logout",
-          href: "#",
-          icon: LogOut,
-          isLogout: true,
         },
       ]
     : ((role && navigationConfig[role]) || []);

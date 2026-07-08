@@ -228,9 +228,9 @@ export default function TrainerAttendancePage() {
       if (isToday) {
         // 1. Fetch today's session details
         const sessionRes = await sessionService.getTodaySession(selectedBatch.id);
-        const session = sessionRes?.data || sessionRes;
+        const session = sessionRes?.data || null;
 
-        if (session) {
+        if (session && session.id) {
           setCurrentSession(session);
           
           // 2. Fetch attendance logs for the active session
