@@ -1,8 +1,8 @@
 const feeRepository = require('../repositories/fee.repository');
 const AppError = require('../utils/AppError');
 const PDFDocument = require('pdfkit');
-const { getPrisma } = require('../config/db');
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { sequelize, Enrollment, StudentFee, Payment, Student, Course, Batch, RefundRequest } = require('../models');
 
 class FeeService {
   // ============================================
@@ -91,9 +91,12 @@ class FeeService {
     const result = await feeRepository.getStudentFees(filters);
     
     if (filters.studentId && result.studentFees && result.studentFees.length === 0) {
-      const enrollments = await prisma.enrollment.findMany({
+      const enrollments = await Enrollment.findAll({
         where: { studentId: filters.studentId },
-        include: { course: true, batch: true }
+        include: [
+          { model: Course, as: 'course' },
+          { model: Batch, as: 'batch' }
+        ]
       });
       
       if (enrollments && enrollments.length > 0) {
@@ -151,20 +154,23 @@ class FeeService {
     const receiptNumber = `REC-${dateStr}-${randStr}`;
 
     // Execute updates inside a transaction
-    return prisma.$transaction(async (tx) => {
+    return sequelize.transaction(async (t) => {
       // 1. Update StudentFee record
-      await tx.studentFee.update({
-        where: { id: feeRecordId },
-        data: {
+      await StudentFee.update(
+        {
           paidAmount: newPaidAmount,
           pendingAmount: newPendingAmount,
           status,
         },
-      });
+        {
+          where: { id: feeRecordId },
+          transaction: t
+        }
+      );
 
       // 2. Create Payment log
-      return tx.payment.create({
-        data: {
+      const payment = await Payment.create(
+        {
           receiptNumber,
           studentId,
           feeRecordId,
@@ -175,13 +181,22 @@ class FeeService {
           collectedBy: currentUser.name || currentUser.email || 'System',
           status: 'SUCCESS',
         },
-        include: {
-          student: true,
-          feeRecord: {
-            include: { course: true },
-          },
-        },
+        { transaction: t }
+      );
+
+      const refreshed = await Payment.findByPk(payment.id, {
+        include: [
+          { model: Student, as: 'student' },
+          {
+            model: StudentFee,
+            as: 'feeRecord',
+            include: [{ model: Course, as: 'course' }]
+          }
+        ],
+        transaction: t
       });
+
+      return refreshed ? refreshed.get({ plain: true }) : null;
     });
   }
 
@@ -223,21 +238,22 @@ class FeeService {
       throw new AppError(`Refund request is already ${request.status}`, 400);
     }
 
-    return prisma.$transaction(async (tx) => {
+    return sequelize.transaction(async (t) => {
       // Update RefundRequest details
-      const updatedRequest = await tx.refundRequest.update({
-        where: { id },
-        data: {
+      await RefundRequest.update(
+        {
           status: 'APPROVED',
           approvedBy: adminUser.name || adminUser.email || 'Admin',
           approvedAt: new Date(),
         },
-      });
+        {
+          where: { id },
+          transaction: t
+        }
+      );
 
       // Update student fee amounts
-      const feeRecord = await tx.studentFee.findUnique({
-        where: { id: request.payment.feeRecordId },
-      });
+      const feeRecord = await StudentFee.findByPk(request.payment.feeRecordId, { transaction: t });
 
       if (feeRecord) {
         const newPaidAmount = Math.max(0, feeRecord.paidAmount - request.refundAmount);
@@ -252,23 +268,27 @@ class FeeService {
           newStatus = 'PAID';
         }
 
-        await tx.studentFee.update({
-          where: { id: feeRecord.id },
-          data: {
+        await feeRecord.update(
+          {
             paidAmount: newPaidAmount,
             pendingAmount: newPendingAmount,
             status: newStatus,
           },
-        });
+          { transaction: t }
+        );
       }
 
       // Mark payment status as REFUNDED
-      await tx.payment.update({
-        where: { id: request.paymentId },
-        data: { status: 'REFUNDED' },
-      });
+      await Payment.update(
+        { status: 'REFUNDED' },
+        {
+          where: { id: request.paymentId },
+          transaction: t
+        }
+      );
 
-      return updatedRequest;
+      const refreshed = await RefundRequest.findByPk(id, { transaction: t });
+      return refreshed ? refreshed.get({ plain: true }) : null;
     });
   }
 
@@ -475,22 +495,43 @@ class FeeService {
     if (reportType === 'daily') {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      queryData = await prisma.payment.findMany({
-        where: { paymentDate: { gte: today } },
-        include: { student: true, feeRecord: { include: { course: true } } },
+      queryData = await Payment.findAll({
+        where: { paymentDate: { [Op.gte]: today } },
+        include: [
+          { model: Student, as: 'student' },
+          {
+            model: StudentFee,
+            as: 'feeRecord',
+            include: [{ model: Course, as: 'course' }]
+          }
+        ],
       });
     } else if (reportType === 'monthly') {
       const firstDay = new Date();
       firstDay.setDate(1);
       firstDay.setHours(0, 0, 0, 0);
-      queryData = await prisma.payment.findMany({
-        where: { paymentDate: { gte: firstDay } },
-        include: { student: true, feeRecord: { include: { course: true } } },
+      queryData = await Payment.findAll({
+        where: { paymentDate: { [Op.gte]: firstDay } },
+        include: [
+          { model: Student, as: 'student' },
+          {
+            model: StudentFee,
+            as: 'feeRecord',
+            include: [{ model: Course, as: 'course' }]
+          }
+        ],
       });
     } else {
       // Default: All Payments
-      queryData = await prisma.payment.findMany({
-        include: { student: true, feeRecord: { include: { course: true } } },
+      queryData = await Payment.findAll({
+        include: [
+          { model: Student, as: 'student' },
+          {
+            model: StudentFee,
+            as: 'feeRecord',
+            include: [{ model: Course, as: 'course' }]
+          }
+        ],
       });
     }
 
@@ -512,7 +553,6 @@ class FeeService {
       return Buffer.from(csvContent, 'utf-8');
     }
 
-    // Default returns plain summary text if other formats are requested but unsupported
     return Buffer.from(JSON.stringify(queryData, null, 2), 'utf-8');
   }
 }

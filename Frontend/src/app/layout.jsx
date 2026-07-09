@@ -1,5 +1,5 @@
 import "@/styles/globals.css";
-import AuthInitializer from "@/components/common/AuthInitializer";
+import AuthInitializer from "@/shared/layouts/AuthInitializer";
 
 export const metadata = {
   title: "TIMS - Training & Internship Management System",

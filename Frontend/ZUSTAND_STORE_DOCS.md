@@ -1,7 +1,7 @@
 # 🏪 Zustand Student Store Documentation
 
 ## 📦 **Store Location:**
-`frontend/src/store/studentStore.js`
+`frontend/src/store/student.store.js`
 
 ---
 
@@ -73,7 +73,7 @@ This is a comprehensive Zustand store for managing student data with **pure asyn
 
 #### **fetchStats()**
 ```javascript
-import useStudentStore from '@/store/studentStore';
+import useStudentStore from '@/store/student.store';
 
 const { fetchStats, stats } = useStudentStore();
 
@@ -513,7 +513,7 @@ await refreshData();
 ### **Example 1: Student List Component**
 ```javascript
 import { useEffect } from 'react';
-import useStudentStore from '@/store/studentStore';
+import useStudentStore from '@/store/student.store';
 
 function StudentList() {
   const {
@@ -575,7 +575,7 @@ function StudentList() {
 ### **Example 2: Add Student Modal**
 ```javascript
 import { useState } from 'react';
-import useStudentStore from '@/store/studentStore';
+import useStudentStore from '@/store/student.store';
 
 function AddStudentModal() {
   const [formData, setFormData] = useState({

@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const authService = require('../services/auth.service');
 const userRepository = require('../repositories/user.repository');
+const { Student, Trainer } = require('../models');
 
 // Register a new user
 exports.register = async (req, res) => {
@@ -57,18 +58,14 @@ exports.getCurrentUser = async (req, res) => {
 
     let avatar = user.avatar;
     if (user.role === 'STUDENT') {
-      const { getPrisma } = require('../config/db');
-      const prisma = getPrisma();
-      const student = await prisma.student.findUnique({
+      const student = await Student.findOne({
         where: { userId: user.id }
       });
       if (student) {
         avatar = student.photo;
       }
     } else if (user.role === 'TRAINER') {
-      const { getPrisma } = require('../config/db');
-      const prisma = getPrisma();
-      const trainer = await prisma.trainer.findUnique({
+      const trainer = await Trainer.findOne({
         where: { userId: user.id }
       });
       if (trainer) {
@@ -154,6 +151,7 @@ exports.forgotPassword = async (req, res) => {
   });
 };
 
+// exports.resetPassword placeholder
 exports.resetPassword = async (req, res) => {
   res.status(501).json({
     success: false,
@@ -162,6 +160,7 @@ exports.resetPassword = async (req, res) => {
   });
 };
 
+// exports.refreshToken placeholder
 exports.refreshToken = async (req, res) => {
   res.status(501).json({
     success: false,
@@ -170,11 +169,12 @@ exports.refreshToken = async (req, res) => {
   });
 };
 
+// Change password
 exports.changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
     
-    // Fetch user with password field
+    // Fetch user
     const user = await userRepository.findById(req.user.id);
     if (!user) {
       return res.status(404).json({

@@ -1,7 +1,7 @@
 # 📚 Student API Service Documentation
 
 ## 📦 **Service Location:**
-`frontend/src/services/student.service.js`
+`frontend/src/services/student.js`
 
 ---
 
@@ -15,7 +15,7 @@ This service provides a complete interface to interact with the Student Manageme
 
 ### **Get Overall Statistics:**
 ```javascript
-import studentService from '@/services/student.service';
+import studentService from '@/services/student';
 
 const stats = await studentService.getStudentStats();
 // Returns: { total: 1234, active: 1000, inactive: 100, completed: 134 }
@@ -326,7 +326,7 @@ studentService.downloadFile(pdfBlob, 'students.pdf');
 ### **Example 1: Fetch and Display Students:**
 ```javascript
 import { useState, useEffect } from 'react';
-import studentService from '@/services/student.service';
+import studentService from '@/services/student';
 
 function StudentList() {
   const [students, setStudents] = useState([]);
@@ -598,7 +598,7 @@ async function fetchData() {
 
 ### **3. Use with Zustand Store:**
 ```javascript
-import useStudentStore from '@/store/studentStore';
+import useStudentStore from '@/store/student.store';
 
 function StudentComponent() {
   const { students, fetchStudents } = useStudentStore();

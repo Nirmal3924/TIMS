@@ -10,7 +10,14 @@
     "resolveJsonModule": true,
     "checkJs": false,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@/components/*": ["./src/shared/components/*"],
+      "@/store/*": ["./src/shared/store/*"],
+      "@/services/*": ["./src/shared/services/*"],
+      "@/hooks/*": ["./src/shared/hooks/*"],
+      "@/layouts/*": ["./src/shared/layouts/*"],
+      "@/utils/*": ["./src/shared/utils/*"],
+      "@/types/*": ["./src/shared/types/*"]
     }
   },
   "exclude": ["node_modules", ".next"]

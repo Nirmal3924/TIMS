@@ -1,17 +1,15 @@
-const { getPrisma } = require('../config/db');
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { LeaveRequest } = require('../models');
 
 class LeaveRepository {
   async createRequest(data) {
-    return prisma.leaveRequest.create({
-      data,
-    });
+    const request = await LeaveRequest.create(data);
+    return request.get({ plain: true });
   }
 
   async findRequestById(id) {
-    return prisma.leaveRequest.findUnique({
-      where: { id },
-    });
+    const request = await LeaveRequest.findByPk(id);
+    return request ? request.get({ plain: true }) : null;
   }
 
   async findRequests({
@@ -26,7 +24,7 @@ class LeaveRepository {
     startDate = '',
     endDate = '',
   }) {
-    const skip = (page - 1) * limit;
+    const offset = (page - 1) * limit;
     const where = {};
 
     if (userId) {
@@ -46,31 +44,28 @@ class LeaveRepository {
     }
 
     if (search) {
-      where.name = { contains: search, mode: 'insensitive' };
+      where.name = { [Op.iLike]: `%${search}%` };
     }
 
     if (startDate || endDate) {
       where.startDate = {};
       if (startDate) {
-        where.startDate.gte = new Date(startDate);
+        where.startDate[Op.gte] = new Date(startDate);
       }
       if (endDate) {
-        where.startDate.lte = new Date(endDate);
+        where.startDate[Op.lte] = new Date(endDate);
       }
     }
 
-    const [leaves, total] = await Promise.all([
-      prisma.leaveRequest.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { appliedAt: 'desc' },
-      }),
-      prisma.leaveRequest.count({ where }),
-    ]);
+    const { rows: leaves, count: total } = await LeaveRequest.findAndCountAll({
+      where,
+      limit,
+      offset,
+      order: [['appliedAt', 'DESC']],
+    });
 
     return {
-      leaves,
+      leaves: leaves.map(l => l.get({ plain: true })),
       total,
       page,
       limit,
@@ -79,16 +74,18 @@ class LeaveRepository {
   }
 
   async updateRequest(id, data) {
-    return prisma.leaveRequest.update({
-      where: { id },
-      data,
-    });
+    const request = await LeaveRequest.findByPk(id);
+    if (!request) return null;
+    const updated = await request.update(data);
+    return updated.get({ plain: true });
   }
 
   async deleteRequest(id) {
-    return prisma.leaveRequest.delete({
-      where: { id },
-    });
+    const request = await LeaveRequest.findByPk(id);
+    if (!request) return null;
+    const data = request.get({ plain: true });
+    await request.destroy();
+    return data;
   }
 
   async getStats(userId = '') {
@@ -101,16 +98,16 @@ class LeaveRepository {
     today.setHours(0, 0, 0, 0);
 
     const [total, pending, underReview, approved, rejected, todayLeaves] = await Promise.all([
-      prisma.leaveRequest.count({ where }),
-      prisma.leaveRequest.count({ where: { ...where, status: 'PENDING' } }),
-      prisma.leaveRequest.count({ where: { ...where, status: 'UNDER_REVIEW' } }),
-      prisma.leaveRequest.count({ where: { ...where, status: 'APPROVED' } }),
-      prisma.leaveRequest.count({ where: { ...where, status: 'REJECTED' } }),
-      prisma.leaveRequest.count({
+      LeaveRequest.count({ where }),
+      LeaveRequest.count({ where: { ...where, status: 'PENDING' } }),
+      LeaveRequest.count({ where: { ...where, status: 'UNDER_REVIEW' } }),
+      LeaveRequest.count({ where: { ...where, status: 'APPROVED' } }),
+      LeaveRequest.count({ where: { ...where, status: 'REJECTED' } }),
+      LeaveRequest.count({
         where: {
           ...where,
-          startDate: { lte: today },
-          endDate: { gte: today },
+          startDate: { [Op.lte]: today },
+          endDate: { [Op.gte]: today },
           status: 'APPROVED',
         },
       }),

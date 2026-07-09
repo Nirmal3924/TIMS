@@ -2,6 +2,7 @@ const leaveRepository = require('../repositories/leave.repository');
 const AppError = require('../utils/AppError');
 const fs = require('fs');
 const path = require('path');
+const { Student, Trainer, HrProfile, Batch, Attendance } = require('../models');
 
 const getDatesInRange = (startDate, endDate) => {
   const dates = [];
@@ -29,41 +30,30 @@ class LeaveService {
   async applyLeave(data, file, user) {
     try {
       const profileId = this._getProfileId(user);
-      const prisma = require('../config/db').getPrisma();
       
       let name = user.name || user.email;
       let batchId = data.batchId || null;
 
       // Look up detailed profile name
       if (user.role === 'STUDENT') {
-        const student = await prisma.student.findUnique({
-          where: { id: profileId },
-          select: { fullName: true, batch: true }, // batch holds batch code, but we need batch ID. Let's lookup batch ID
-        });
+        const student = await Student.findByPk(profileId);
         if (student) {
           name = student.fullName;
           // Find batch ID by matching batch code
-          const batchRecord = await prisma.batch.findFirst({
-            where: { batchCode: student.batch },
-            select: { id: true },
+          const batchRecord = await Batch.findOne({
+            where: { batchCode: student.batch }
           });
           if (batchRecord) {
             batchId = batchRecord.id;
           }
         }
       } else if (user.role === 'TRAINER') {
-        const trainer = await prisma.trainer.findUnique({
-          where: { id: profileId },
-          select: { fullName: true },
-        });
+        const trainer = await Trainer.findByPk(profileId);
         if (trainer) {
           name = trainer.fullName;
         }
       } else if (user.role === 'HR') {
-        const hrProfile = await prisma.hrProfile.findUnique({
-          where: { id: profileId },
-          select: { fullName: true },
-        });
+        const hrProfile = await HrProfile.findByPk(profileId);
         if (hrProfile) {
           name = hrProfile.fullName;
         }
@@ -130,30 +120,27 @@ class LeaveService {
     // Auto mark attendance if approved for Student
     if (reviewData.status === 'APPROVED' && leave.role === 'Student' && leave.batchId) {
       const dates = getDatesInRange(leave.startDate, leave.endDate);
-      const prisma = require('../config/db').getPrisma();
 
       await Promise.all(
         dates.map(async (date) => {
           try {
-            await prisma.attendance.upsert({
+            const [attRecord, created] = await Attendance.findOrCreate({
               where: {
-                studentId_date: {
-                  studentId: leave.userId,
-                  date: date,
-                },
-              },
-              update: {
-                status: 'EXCUSED',
-                remarks: 'Approved Leave: ' + (reviewData.remarks || leave.reason),
-              },
-              create: {
                 studentId: leave.userId,
+                date: date
+              },
+              defaults: {
                 batchId: leave.batchId,
-                date: date,
                 status: 'EXCUSED',
                 remarks: 'Approved Leave: ' + (reviewData.remarks || leave.reason),
-              },
+              }
             });
+            if (!created) {
+              await attRecord.update({
+                status: 'EXCUSED',
+                remarks: 'Approved Leave: ' + (reviewData.remarks || leave.reason),
+              });
+            }
           } catch (err) {
             console.error(`Failed to upsert attendance for date ${date}:`, err);
           }
@@ -162,11 +149,8 @@ class LeaveService {
 
       // Notify Trainer of student leave approval
       try {
-        const batch = await prisma.batch.findUnique({
-          where: { id: leave.batchId },
-          include: {
-            trainer: true,
-          },
+        const batch = await Batch.findByPk(leave.batchId, {
+          include: [{ model: Trainer, as: 'trainer' }]
         });
         if (batch && batch.trainer && batch.trainer.userId) {
           const communicationRepository = require('../repositories/communication.repository');

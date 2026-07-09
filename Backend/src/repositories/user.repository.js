@@ -1,68 +1,69 @@
-const { getPrisma } = require('../config/db');
-const prisma = getPrisma();
+const { User, Student, Trainer, HrProfile } = require('../models');
 
 class UserRepository {
   async create(data) {
-    return await prisma.user.create({
-      data,
-    });
+    return await User.create(data);
   }
 
   async findByEmail(email) {
-    return await prisma.user.findUnique({
+    const user = await User.findOne({
       where: { email },
-      include: {
-        student: true,
-        trainer: true,
-        hrProfile: true,
-      },
+      include: [
+        { model: Student, as: 'student' },
+        { model: Trainer, as: 'trainer' },
+        { model: HrProfile, as: 'hrProfile' }
+      ]
     });
+    return user ? user.get({ plain: true }) : null;
   }
 
   async findById(id) {
-    return await prisma.user.findUnique({
+    const user = await User.findOne({
       where: { id },
-      include: {
-        student: true,
-        trainer: true,
-        hrProfile: true,
-      },
+      include: [
+        { model: Student, as: 'student' },
+        { model: Trainer, as: 'trainer' },
+        { model: HrProfile, as: 'hrProfile' }
+      ]
     });
+    return user ? user.get({ plain: true }) : null;
   }
 
   async update(id, data) {
-    return await prisma.user.update({
-      where: { id },
-      data,
-    });
+    const user = await User.findByPk(id);
+    if (!user) return null;
+    const updated = await user.update(data);
+    return updated.get({ plain: true });
   }
 
   async updateLastLogin(id) {
-    return await prisma.user.update({
-      where: { id },
-      data: { lastLogin: new Date() },
-    });
+    const user = await User.findByPk(id);
+    if (!user) return null;
+    const updated = await user.update({ lastLogin: new Date() });
+    return updated.get({ plain: true });
   }
 
   // Admin methods
   async findByStatus(status) {
-    return await prisma.user.findMany({
+    const users = await User.findAll({
       where: { status },
-      orderBy: { createdAt: 'desc' },
+      order: [['createdAt', 'DESC']]
     });
+    return users.map(u => u.get({ plain: true }));
   }
 
   async findAll() {
-    return await prisma.user.findMany({
-      orderBy: { createdAt: 'desc' },
+    const users = await User.findAll({
+      order: [['createdAt', 'DESC']]
     });
+    return users.map(u => u.get({ plain: true }));
   }
 
   async countByStatus() {
     const [pending, approved, rejected] = await Promise.all([
-      prisma.user.count({ where: { status: 'PENDING' } }),
-      prisma.user.count({ where: { status: 'APPROVED' } }),
-      prisma.user.count({ where: { status: 'REJECTED' } }),
+      User.count({ where: { status: 'PENDING' } }),
+      User.count({ where: { status: 'APPROVED' } }),
+      User.count({ where: { status: 'REJECTED' } }),
     ]);
     return { pending, approved, rejected };
   }

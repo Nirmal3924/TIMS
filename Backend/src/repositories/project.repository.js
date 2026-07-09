@@ -1,6 +1,5 @@
-const { getPrisma } = require('../config/db');
-
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { Project, Student, Course, Evaluation, Trainer } = require('../models');
 
 class ProjectRepository {
   // ============================================
@@ -9,79 +8,64 @@ class ProjectRepository {
 
   // Get all projects with pagination and filters
   async getAllProjects(page = 1, limit = 10, search = '', status = '', courseId = '', studentId = '') {
-    const skip = (page - 1) * limit;
-    
+    const offset = (page - 1) * limit;
     const where = {};
-    
-    // Search across multiple fields
+    const include = [
+      {
+        model: Student,
+        as: 'student',
+        attributes: ['id', 'studentId', 'fullName', 'email', 'phone', 'photo']
+      },
+      {
+        model: Course,
+        as: 'course',
+        attributes: ['id', 'name', 'code']
+      },
+      {
+        model: Evaluation,
+        as: 'evaluations',
+        include: [
+          {
+            model: Trainer,
+            as: 'trainer',
+            attributes: ['id', 'fullName', 'specialization']
+          }
+        ]
+      }
+    ];
+
     if (search) {
-      where.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-        { technology: { contains: search, mode: 'insensitive' } },
-        { student: {
-          fullName: { contains: search, mode: 'insensitive' }
-        }},
+      const searchLike = `%${search}%`;
+      where[Op.or] = [
+        { title: { [Op.iLike]: searchLike } },
+        { description: { [Op.iLike]: searchLike } },
+        { technology: { [Op.iLike]: searchLike } }
       ];
     }
-    
-    // Filter by status
+
     if (status && status !== 'All') {
       where.status = status;
     }
 
-    // Filter by course
     if (courseId) {
       where.courseId = courseId;
     }
 
-    // Filter by student
     if (studentId) {
       where.studentId = studentId;
     }
-    
-    const [projects, total] = await Promise.all([
-      prisma.project.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { submissionDate: 'desc' },
-        include: {
-          student: {
-            select: {
-              id: true,
-              studentId: true,
-              fullName: true,
-              email: true,
-              phone: true,
-              photo: true,
-            },
-          },
-          course: {
-            select: {
-              id: true,
-              name: true,
-              code: true,
-            },
-          },
-          evaluations: {
-            include: {
-              trainer: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  specialization: true,
-                },
-              },
-            },
-          },
-        },
-      }),
-      prisma.project.count({ where }),
-    ]);
-    
+
+    const { rows: projects, count: total } = await Project.findAndCountAll({
+      where,
+      limit,
+      offset,
+      order: [['submissionDate', 'DESC']],
+      include,
+      distinct: true
+    });
+
     return {
-      projects,
+      projects: projects.map(p => p.get({ plain: true })),
       total,
       page,
       limit,
@@ -91,168 +75,158 @@ class ProjectRepository {
 
   // Get project by ID with full details
   async getProjectById(id) {
-    return prisma.project.findUnique({
-      where: { id },
-      include: {
-        student: {
-          select: {
-            id: true,
-            studentId: true,
-            fullName: true,
-            email: true,
-            phone: true,
-            photo: true,
-            college: true,
-            course: true,
-            batch: true,
-          },
+    const project = await Project.findByPk(id, {
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['id', 'studentId', 'fullName', 'email', 'phone', 'photo', 'college', 'course', 'batch']
         },
-        course: true,
-        evaluations: {
-          include: {
-            trainer: {
-              select: {
-                id: true,
-                fullName: true,
-                specialization: true,
-                photo: true,
-              },
-            },
-          },
-          orderBy: { evaluatedAt: 'desc' },
-        },
-      },
+        { model: Course, as: 'course' },
+        {
+          model: Evaluation,
+          as: 'evaluations',
+          include: [
+            {
+              model: Trainer,
+              as: 'trainer',
+              attributes: ['id', 'fullName', 'specialization', 'photo']
+            }
+          ]
+        }
+      ],
+      order: [[{ model: Evaluation, as: 'evaluations' }, 'evaluatedAt', 'DESC']]
     });
+    return project ? project.get({ plain: true }) : null;
   }
 
   // Get projects by student
   async getProjectsByStudent(studentId) {
-    return prisma.project.findMany({
+    const projects = await Project.findAll({
       where: { studentId },
-      orderBy: { submissionDate: 'desc' },
-      include: {
-        course: {
-          select: {
-            name: true,
-            code: true,
-          },
+      order: [['submissionDate', 'DESC']],
+      include: [
+        {
+          model: Course,
+          as: 'course',
+          attributes: ['name', 'code']
         },
-        evaluations: {
-          include: {
-            trainer: {
-              select: {
-                fullName: true,
-              },
-            },
-          },
-        },
-      },
+        {
+          model: Evaluation,
+          as: 'evaluations',
+          include: [
+            {
+              model: Trainer,
+              as: 'trainer',
+              attributes: ['fullName']
+            }
+          ]
+        }
+      ]
     });
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // Get projects by course
   async getProjectsByCourse(courseId) {
-    return prisma.project.findMany({
+    const projects = await Project.findAll({
       where: { courseId },
-      orderBy: { submissionDate: 'desc' },
-      include: {
-        student: {
-          select: {
-            fullName: true,
-            studentId: true,
-            photo: true,
-          },
+      order: [['submissionDate', 'DESC']],
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['fullName', 'studentId', 'photo']
         },
-        evaluations: true,
-      },
+        { model: Evaluation, as: 'evaluations' }
+      ]
     });
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // Get projects by status
   async getProjectsByStatus(status) {
-    return prisma.project.findMany({
+    const projects = await Project.findAll({
       where: { status },
-      orderBy: { submissionDate: 'desc' },
-      include: {
-        student: {
-          select: {
-            fullName: true,
-            studentId: true,
-          },
+      order: [['submissionDate', 'DESC']],
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['fullName', 'studentId']
         },
-        course: {
-          select: {
-            name: true,
-            code: true,
-          },
-        },
-      },
+        {
+          model: Course,
+          as: 'course',
+          attributes: ['name', 'code']
+        }
+      ]
     });
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // Get pending projects (awaiting evaluation)
   async getPendingProjects() {
-    return prisma.project.findMany({
+    const projects = await Project.findAll({
       where: {
-        OR: [
-          { status: 'PENDING' },
-          { status: 'IN_PROGRESS' },
-        ],
+        status: { [Op.in]: ['PENDING', 'IN_PROGRESS'] }
       },
-      orderBy: { submissionDate: 'asc' },
-      include: {
-        student: {
-          select: {
-            fullName: true,
-            studentId: true,
-            email: true,
-          },
+      order: [['submissionDate', 'ASC']],
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['fullName', 'studentId', 'email']
         },
-        course: true,
-      },
+        { model: Course, as: 'course' }
+      ]
     });
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // Get evaluated projects
   async getEvaluatedProjects() {
-    return prisma.project.findMany({
+    const projects = await Project.findAll({
       where: { status: 'EVALUATED' },
-      orderBy: { evaluatedAt: 'desc' },
-      include: {
-        student: {
-          select: {
-            fullName: true,
-            studentId: true,
-          },
+      order: [['evaluatedAt', 'DESC']],
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['fullName', 'studentId']
         },
-        evaluations: {
-          include: {
-            trainer: {
-              select: {
-                fullName: true,
-              },
-            },
-          },
-        },
-      },
+        {
+          model: Evaluation,
+          as: 'evaluations',
+          include: [
+            {
+              model: Trainer,
+              as: 'trainer',
+              attributes: ['fullName']
+            }
+          ]
+        }
+      ]
     });
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // Get projects by date range
   async getProjectsByDateRange(startDate, endDate) {
-    return prisma.project.findMany({
+    const projects = await Project.findAll({
       where: {
         submissionDate: {
-          gte: new Date(startDate),
-          lte: new Date(endDate),
-        },
+          [Op.gte]: new Date(startDate),
+          [Op.lte]: new Date(endDate)
+        }
       },
-      orderBy: { submissionDate: 'desc' },
-      include: {
-        student: true,
-        course: true,
-      },
+      order: [['submissionDate', 'DESC']],
+      include: [
+        { model: Student, as: 'student' },
+        { model: Course, as: 'course' }
+      ]
     });
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // ============================================
@@ -261,25 +235,22 @@ class ProjectRepository {
 
   // Create new project
   async createProject(data) {
-    return prisma.project.create({
-      data: {
-        ...data,
-        submissionDate: data.submissionDate || new Date(),
-        status: data.status || 'PENDING',
-      },
+    const project = await Project.create({
+      ...data,
+      submissionDate: data.submissionDate || new Date(),
+      status: data.status || 'PENDING',
     });
+    return project.get({ plain: true });
   }
 
   // Bulk create projects
   async bulkCreateProjects(projectsData) {
-    return prisma.project.createMany({
-      data: projectsData.map(project => ({
-        ...project,
-        submissionDate: project.submissionDate || new Date(),
-        status: project.status || 'PENDING',
-      })),
-      skipDuplicates: true,
-    });
+    const data = projectsData.map(project => ({
+      ...project,
+      submissionDate: project.submissionDate || new Date(),
+      status: project.status || 'PENDING',
+    }));
+    return await Project.bulkCreate(data, { ignoreDuplicates: true });
   }
 
   // ============================================
@@ -288,53 +259,49 @@ class ProjectRepository {
 
   // Update project
   async updateProject(id, data) {
-    return prisma.project.update({
-      where: { id },
-      data,
-    });
+    const project = await Project.findByPk(id);
+    if (!project) return null;
+    const updated = await project.update(data);
+    return updated.get({ plain: true });
   }
 
   // Update project status
   async updateProjectStatus(id, status) {
-    return prisma.project.update({
-      where: { id },
-      data: { status },
-    });
+    const project = await Project.findByPk(id);
+    if (!project) return null;
+    const updated = await project.update({ status });
+    return updated.get({ plain: true });
   }
 
   // Evaluate project (update marks and feedback)
   async evaluateProject(id, marks, feedback, evaluatedBy) {
-    return prisma.project.update({
-      where: { id },
-      data: {
-        marks,
-        feedback,
-        evaluatedBy,
-        evaluatedAt: new Date(),
-        status: 'EVALUATED',
-      },
+    const project = await Project.findByPk(id);
+    if (!project) return null;
+    const updated = await project.update({
+      marks,
+      feedback,
+      evaluatedBy,
+      evaluatedAt: new Date(),
+      status: 'EVALUATED',
     });
+    return updated.get({ plain: true });
   }
 
   // Update project URLs (GitHub, Live)
   async updateProjectUrls(id, githubUrl, liveUrl) {
-    return prisma.project.update({
-      where: { id },
-      data: {
-        githubUrl,
-        liveUrl,
-      },
-    });
+    const project = await Project.findByPk(id);
+    if (!project) return null;
+    const updated = await project.update({ githubUrl, liveUrl });
+    return updated.get({ plain: true });
   }
 
   // Bulk update project status
   async bulkUpdateStatus(ids, status) {
-    return prisma.project.updateMany({
-      where: {
-        id: { in: ids },
-      },
-      data: { status },
-    });
+    const [count] = await Project.update(
+      { status },
+      { where: { id: { [Op.in]: ids } } }
+    );
+    return { count };
   }
 
   // ============================================
@@ -343,18 +310,19 @@ class ProjectRepository {
 
   // Delete project
   async deleteProject(id) {
-    return prisma.project.delete({
-      where: { id },
-    });
+    const project = await Project.findByPk(id);
+    if (!project) return null;
+    const data = project.get({ plain: true });
+    await project.destroy();
+    return data;
   }
 
   // Bulk delete projects
   async bulkDeleteProjects(ids) {
-    return prisma.project.deleteMany({
-      where: {
-        id: { in: ids },
-      },
+    const count = await Project.destroy({
+      where: { id: { [Op.in]: ids } }
     });
+    return { count };
   }
 
   // ============================================
@@ -364,20 +332,15 @@ class ProjectRepository {
   // Get project statistics
   async getProjectStats() {
     const [total, pending, inProgress, completed, evaluated] = await Promise.all([
-      prisma.project.count(),
-      prisma.project.count({ where: { status: 'PENDING' } }),
-      prisma.project.count({ where: { status: 'IN_PROGRESS' } }),
-      prisma.project.count({ where: { status: 'COMPLETED' } }),
-      prisma.project.count({ where: { status: 'EVALUATED' } }),
+      Project.count(),
+      Project.count({ where: { status: 'PENDING' } }),
+      Project.count({ where: { status: 'IN_PROGRESS' } }),
+      Project.count({ where: { status: 'COMPLETED' } }),
+      Project.count({ where: { status: 'EVALUATED' } }),
     ]);
 
-    const averageMarks = await prisma.project.aggregate({
-      _avg: {
-        marks: true,
-      },
-      where: {
-        status: 'EVALUATED',
-      },
+    const averageMarks = await Project.avg('marks', {
+      where: { status: 'EVALUATED', marks: { [Op.ne]: null } }
     });
 
     return {
@@ -386,40 +349,38 @@ class ProjectRepository {
       inProgress,
       completed,
       evaluated,
-      averageMarks: averageMarks._avg.marks || 0,
+      averageMarks: averageMarks || 0,
     };
   }
 
   // Get projects count by course
   async getProjectsByCourseStats() {
-    const projects = await prisma.project.groupBy({
-      by: ['courseId'],
-      _count: {
-        id: true,
-      },
-      _avg: {
-        marks: true,
-      },
+    const stats = await Project.findAll({
+      attributes: [
+        'courseId',
+        [sequelize.fn('COUNT', sequelize.col('id')), 'projectCount'],
+        [sequelize.fn('AVG', sequelize.col('marks')), 'averageMarks'],
+      ],
       where: {
-        courseId: { not: null },
+        courseId: { [Op.ne]: null }
       },
+      group: ['courseId']
     });
 
-    // Fetch course names
-    const courseIds = projects.filter(p => p.courseId).map(p => p.courseId);
-    const courses = await prisma.course.findMany({
-      where: { id: { in: courseIds } },
-      select: { id: true, name: true, code: true },
+    const courseIds = stats.map(s => s.courseId);
+    const courses = await Course.findAll({
+      where: { id: { [Op.in]: courseIds } },
+      attributes: ['id', 'name', 'code']
     });
 
-    return projects.map(project => {
-      const course = courses.find(c => c.id === project.courseId);
+    return stats.map(stat => {
+      const course = courses.find(c => c.id === stat.courseId);
       return {
-        courseId: project.courseId,
+        courseId: stat.courseId,
         courseName: course?.name || 'N/A',
         courseCode: course?.code || 'N/A',
-        projectCount: project._count.id,
-        averageMarks: project._avg.marks || 0,
+        projectCount: parseInt(stat.getDataValue('projectCount') || 0, 10),
+        averageMarks: parseFloat(stat.getDataValue('averageMarks') || 0)
       };
     });
   }
@@ -429,22 +390,14 @@ class ProjectRepository {
     const startDate = new Date();
     startDate.setMonth(startDate.getMonth() - months);
 
-    const projects = await prisma.project.findMany({
+    const projects = await Project.findAll({
       where: {
-        submissionDate: {
-          gte: startDate,
-        },
+        submissionDate: { [Op.gte]: startDate }
       },
-      select: {
-        submissionDate: true,
-        status: true,
-      },
-      orderBy: {
-        submissionDate: 'asc',
-      },
+      attributes: ['submissionDate', 'status'],
+      order: [['submissionDate', 'ASC']]
     });
 
-    // Group by month
     const trend = {};
     projects.forEach(project => {
       const date = new Date(project.submissionDate);
@@ -466,47 +419,44 @@ class ProjectRepository {
 
   // Get average project marks by course
   async getAverageMarksByCourse() {
-    const projects = await prisma.project.groupBy({
-      by: ['courseId'],
-      _avg: {
-        marks: true,
-      },
-      _count: {
-        marks: true,
-      },
+    const stats = await Project.findAll({
+      attributes: [
+        'courseId',
+        [sequelize.fn('AVG', sequelize.col('marks')), 'averageMarks'],
+        [sequelize.fn('COUNT', sequelize.col('marks')), 'evaluatedCount']
+      ],
       where: {
         status: 'EVALUATED',
-        marks: { not: null },
+        marks: { [Op.ne]: null }
       },
+      group: ['courseId']
     });
 
-    const courseIds = projects.filter(p => p.courseId).map(p => p.courseId);
-    const courses = await prisma.course.findMany({
-      where: { id: { in: courseIds } },
-      select: { id: true, name: true, code: true },
+    const courseIds = stats.map(s => s.courseId);
+    const courses = await Course.findAll({
+      where: { id: { [Op.in]: courseIds } },
+      attributes: ['id', 'name', 'code']
     });
 
-    return projects.map(project => {
-      const course = courses.find(c => c.id === project.courseId);
+    return stats.map(stat => {
+      const course = courses.find(c => c.id === stat.courseId);
       return {
-        courseId: project.courseId,
+        courseId: stat.courseId,
         courseName: course?.name || 'N/A',
-        averageMarks: project._avg.marks || 0,
-        evaluatedCount: project._count.marks,
+        averageMarks: parseFloat(stat.getDataValue('averageMarks') || 0),
+        evaluatedCount: parseInt(stat.getDataValue('evaluatedCount') || 0, 10),
       };
     });
   }
 
   // Get total projects count
   async getTotalCount() {
-    return prisma.project.count();
+    return await Project.count();
   }
 
   // Get count by status
   async getCountByStatus(status) {
-    return prisma.project.count({
-      where: { status },
-    });
+    return await Project.count({ where: { status } });
   }
 
   // ============================================
@@ -520,10 +470,11 @@ class ProjectRepository {
 
     // Text search
     if (search) {
-      where.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-        { technology: { contains: search, mode: 'insensitive' } },
+      const searchLike = `%${search}%`;
+      where[Op.or] = [
+        { title: { [Op.iLike]: searchLike } },
+        { description: { [Op.iLike]: searchLike } },
+        { technology: { [Op.iLike]: searchLike } }
       ];
     }
 
@@ -532,74 +483,65 @@ class ProjectRepository {
     if (courseId) where.courseId = courseId;
     if (studentId) where.studentId = studentId;
     if (technology) {
-      where.technology = { contains: technology, mode: 'insensitive' };
+      where.technology = { [Op.iLike]: `%${technology}%` };
     }
 
     // Date range
     if (dateFrom || dateTo) {
       where.submissionDate = {};
-      if (dateFrom) where.submissionDate.gte = new Date(dateFrom);
-      if (dateTo) where.submissionDate.lte = new Date(dateTo);
+      if (dateFrom) where.submissionDate[Op.gte] = new Date(dateFrom);
+      if (dateTo) where.submissionDate[Op.lte] = new Date(dateTo);
     }
 
     // Evaluated filter
     if (evaluated === true) {
       where.status = 'EVALUATED';
     } else if (evaluated === false) {
-      where.status = { in: ['PENDING', 'IN_PROGRESS', 'COMPLETED'] };
+      where.status = { [Op.in]: ['PENDING', 'IN_PROGRESS', 'COMPLETED'] };
     }
 
-    return prisma.project.findMany({
+    const projects = await Project.findAll({
       where,
-      orderBy: { submissionDate: 'desc' },
-      include: {
-        student: true,
-        course: true,
-        evaluations: true,
-      },
+      order: [['submissionDate', 'DESC']],
+      include: [
+        { model: Student, as: 'student' },
+        { model: Course, as: 'course' },
+        { model: Evaluation, as: 'evaluations' }
+      ]
     });
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // Get student project statistics
   async getStudentProjectStats(studentId) {
     const [total, evaluated, pending] = await Promise.all([
-      prisma.project.count({ where: { studentId } }),
-      prisma.project.count({ where: { studentId, status: 'EVALUATED' } }),
-      prisma.project.count({ where: { studentId, status: { in: ['PENDING', 'IN_PROGRESS'] } } }),
+      Project.count({ where: { studentId } }),
+      Project.count({ where: { studentId, status: 'EVALUATED' } }),
+      Project.count({ where: { studentId, status: { [Op.in]: ['PENDING', 'IN_PROGRESS'] } } }),
     ]);
 
-    const averageMarks = await prisma.project.aggregate({
-      _avg: {
-        marks: true,
-      },
-      where: {
-        studentId,
-        status: 'EVALUATED',
-      },
+    const averageMarks = await Project.avg('marks', {
+      where: { studentId, status: 'EVALUATED' }
     });
 
     return {
       total,
       evaluated,
       pending,
-      averageMarks: averageMarks._avg.marks || 0,
+      averageMarks: averageMarks || 0,
     };
   }
 
   // Get top performing students (by project marks)
   async getTopPerformingStudents(limit = 10) {
-    const projects = await prisma.project.findMany({
+    const projects = await Project.findAll({
       where: {
         status: 'EVALUATED',
-        marks: { not: null },
+        marks: { [Op.ne]: null }
       },
-      select: {
-        studentId: true,
-        marks: true,
-      },
+      attributes: ['studentId', 'marks']
     });
 
-    // Group by student
     const studentMarks = {};
     projects.forEach(project => {
       if (!studentMarks[project.studentId]) {
@@ -609,80 +551,65 @@ class ProjectRepository {
       studentMarks[project.studentId].count++;
     });
 
-    // Calculate averages
     const leaderboard = Object.entries(studentMarks).map(([studentId, data]) => ({
       studentId,
       averageMarks: data.total / data.count,
       projectCount: data.count,
     }));
 
-    // Sort by average marks
     leaderboard.sort((a, b) => b.averageMarks - a.averageMarks);
     const topStudents = leaderboard.slice(0, limit);
 
-    // Fetch student details
     const studentIds = topStudents.map(s => s.studentId);
-    const students = await prisma.student.findMany({
-      where: { id: { in: studentIds } },
-      select: {
-        id: true,
-        studentId: true,
-        fullName: true,
-        photo: true,
-        college: true,
-      },
+    const students = await Student.findAll({
+      where: { id: { [Op.in]: studentIds } },
+      attributes: ['id', 'studentId', 'fullName', 'photo', 'college']
     });
 
-    // Merge data
     return topStudents.map(student => {
       const studentDetails = students.find(s => s.id === student.studentId);
       return {
         ...student,
-        student: studentDetails,
+        student: studentDetails ? studentDetails.get({ plain: true }) : null,
       };
     });
   }
 
   // Get projects requiring evaluation
   async getProjectsRequiringEvaluation() {
-    return prisma.project.findMany({
+    const projects = await Project.findAll({
       where: {
-        OR: [
+        [Op.or]: [
           { status: 'COMPLETED' },
           {
-            AND: [
+            [Op.and]: [
               { status: 'IN_PROGRESS' },
-              { submissionDate: { lt: new Date() } },
-            ],
-          },
-        ],
+              { submissionDate: { [Op.lt]: new Date() } }
+            ]
+          }
+        ]
       },
-      orderBy: { submissionDate: 'asc' },
-      include: {
-        student: {
-          select: {
-            fullName: true,
-            studentId: true,
-            email: true,
-          },
+      order: [['submissionDate', 'ASC']],
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['fullName', 'studentId', 'email']
         },
-        course: {
-          select: {
-            name: true,
-            code: true,
-          },
-        },
-      },
+        {
+          model: Course,
+          as: 'course',
+          attributes: ['name', 'code']
+        }
+      ]
     });
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // Check if project exists
   async existsByTitle(title, studentId) {
-    const count = await prisma.project.count({
-      where: {
-        title,
-        studentId,
-      },
+    const count = await Project.count({
+      where: { title, studentId }
     });
     return count > 0;
   }

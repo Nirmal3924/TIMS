@@ -1,8 +1,8 @@
-const { getPrisma } = require('../config/db');
+const { Op } = require('sequelize');
+const { Student, Trainer, Batch, Enrollment, Course } = require('../models');
 
 const globalSearch = async (req, res, next) => {
   try {
-    const prisma = getPrisma();
     const query = String(req.query.q || '').trim();
     const role = req.user.role;
 
@@ -14,6 +14,7 @@ const globalSearch = async (req, res, next) => {
       });
     }
 
+    const searchLike = `%${query}%`;
     let students = [];
     let trainers = [];
     let batches = [];
@@ -22,82 +23,88 @@ const globalSearch = async (req, res, next) => {
     // RBAC logic
     if (role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'HR') {
       // Admin and HR can search across everything
-      [students, trainers, batches, enrollments] = await Promise.all([
-        prisma.student.findMany({
+      const [studentsRaw, trainersRaw, batchesRaw, enrollmentsRaw] = await Promise.all([
+        Student.findAll({
           where: {
-            OR: [
-              { fullName: { contains: query } },
-              { email: { contains: query } },
-              { course: { contains: query } }
+            [Op.or]: [
+              { fullName: { [Op.iLike]: searchLike } },
+              { email: { [Op.iLike]: searchLike } },
+              { course: { [Op.iLike]: searchLike } }
             ]
           },
-          take: 10
+          limit: 10
         }),
-        prisma.trainer.findMany({
+        Trainer.findAll({
           where: {
-            OR: [
-              { fullName: { contains: query } },
-              { email: { contains: query } },
-              { specialization: { contains: query } }
+            [Op.or]: [
+              { fullName: { [Op.iLike]: searchLike } },
+              { email: { [Op.iLike]: searchLike } },
+              { specialization: { [Op.iLike]: searchLike } }
             ]
           },
-          take: 10
+          limit: 10
         }),
-        prisma.batch.findMany({
+        Batch.findAll({
           where: {
-            OR: [
-              { name: { contains: query } },
-              { batchCode: { contains: query } }
+            [Op.or]: [
+              { name: { [Op.iLike]: searchLike } },
+              { batchCode: { [Op.iLike]: searchLike } }
             ]
           },
-          take: 10
+          limit: 10
         }),
-        prisma.enrollment.findMany({
+        Enrollment.findAll({
           where: {
-            OR: [
-              { status: { contains: query } }
-            ]
+            status: { [Op.iLike]: searchLike }
           },
-          include: { student: true, course: true },
-          take: 10
+          include: [
+            { model: Student, as: 'student', required: false },
+            { model: Course, as: 'course', required: false }
+          ],
+          limit: 10
         })
       ]);
+
+      students = studentsRaw.map(s => s.get({ plain: true }));
+      trainers = trainersRaw.map(t => t.get({ plain: true }));
+      batches = batchesRaw.map(b => b.get({ plain: true }));
+      enrollments = enrollmentsRaw.map(e => e.get({ plain: true }));
     } else if (role === 'TRAINER') {
       // Trainers can only search batches they teach and students in their batches
       const trainerProfileId = req.user.trainerProfileId;
 
-      batches = await prisma.batch.findMany({
+      const batchesRaw = await Batch.findAll({
         where: {
           trainerId: trainerProfileId,
-          OR: [
-            { name: { contains: query } },
-            { batchCode: { contains: query } }
+          [Op.or]: [
+            { name: { [Op.iLike]: searchLike } },
+            { batchCode: { [Op.iLike]: searchLike } }
           ]
         },
-        take: 10
+        limit: 10
       });
 
-      const batchIds = batches.map(b => b.id);
+      batches = batchesRaw.map(b => b.get({ plain: true }));
 
-      students = await prisma.student.findMany({
+      const studentsRaw = await Student.findAll({
         where: {
-          batch: { in: batches.map(b => b.name) }, // Match student batches
-          OR: [
-            { fullName: { contains: query } },
-            { email: { contains: query } }
+          batch: { [Op.in]: batches.map(b => b.name) }, // Match student batches
+          [Op.or]: [
+            { fullName: { [Op.iLike]: searchLike } },
+            { email: { [Op.iLike]: searchLike } }
           ]
         },
-        take: 10
+        limit: 10
       });
+
+      students = studentsRaw.map(s => s.get({ plain: true }));
     } else if (role === 'STUDENT') {
       // Students can only see their own profile
       const studentProfileId = req.user.studentProfileId;
-      const self = await prisma.student.findUnique({
-        where: { id: studentProfileId }
-      });
+      const self = await Student.findByPk(studentProfileId);
 
       if (self && (self.fullName.toLowerCase().includes(query.toLowerCase()) || self.email.toLowerCase().includes(query.toLowerCase()))) {
-        students = [self];
+        students = [self.get({ plain: true })];
       }
     }
 

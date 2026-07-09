@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const leaveController = require('../controllers/leave.controller');
-const upload = require('../config/multer.leaves.config');
+const upload = require('../config/multer/leaves');
 const { authorize } = require('../middleware/auth.middleware');
 
 // All routes require authentication (mounted via secureGateway)

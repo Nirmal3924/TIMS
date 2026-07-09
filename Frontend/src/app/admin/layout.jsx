@@ -1,5 +1,5 @@
-import Sidebar from "@/components/common/Sidebar";
-import Navbar from "@/components/common/Navbar";
+import Sidebar from "@/shared/layouts/Sidebar";
+import Navbar from "@/shared/layouts/Navbar";
 
 export default function AdminLayout({ children }) {
   return (

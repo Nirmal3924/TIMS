@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Plus, Search, Filter, Eye, Edit2, Trash2, X } from "lucide-react";
 import studentService from "@/services/student.service";
-import AddStudentModal from "@/components/modals/AddStudentModal";
+import AddStudentModal from "@/shared/components/modals/AddStudentModal";
 
 export default function StudentsPageWithAPI() {
   const [students, setStudents] = useState([]);

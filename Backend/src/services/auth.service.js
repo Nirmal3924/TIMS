@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const userRepository = require('../repositories/user.repository');
 const { signAccessToken } = require('../helpers/token.helper');
+const { Student, Trainer } = require('../models');
 
 // Helper to hash passwords
 const hashPassword = async (password) => {
@@ -62,37 +63,16 @@ const register = async (data) => {
 
   // Create Student profile immediately if role is STUDENT
   if (user.role === 'STUDENT') {
-    const { getPrisma } = require('../config/db');
-    const prisma = getPrisma();
-    const studentCount = await prisma.student.count();
+    const studentCount = await Student.count();
     const studentId = `STU${String(studentCount + 1).padStart(3, '0')}`;
     
-    await prisma.student.create({
-      data: {
-        studentId,
-        fullName: name || '',
-        email,
-        phone: phone || '',
-        userId: user.id,
-      }
+    await Student.create({
+      studentId,
+      fullName: name || '',
+      email,
+      phone: phone || '',
+      userId: user.id,
     });
-  }
-
-  // Create HR profile mapping if role is HR
-  if (user.role === 'HR') {
-    // NOTE: Our Prisma schema doesn't have hrProfile yet, so we'll skip this for now
-    // const { PrismaClient } = require('@prisma/client');
-    // const prisma = new PrismaClient();
-    // await prisma.hrProfile.create({
-    //   data: {
-    //     hrId: `HR-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
-    //     fullName: name || 'HR Manager',
-    //     email: email,
-    //     phone: phone || '',
-    //     department: 'Talent Operations',
-    //     userId: user.id,
-    //   }
-    // });
   }
 
   // If user needs approval, don't generate tokens yet
@@ -176,18 +156,14 @@ const login = async (email, password) => {
 
   let avatar = user.avatar;
   if (user.role === 'STUDENT') {
-    const { getPrisma } = require('../config/db');
-    const prisma = getPrisma();
-    const student = await prisma.student.findUnique({
+    const student = await Student.findOne({
       where: { userId: user.id }
     });
     if (student) {
       avatar = student.photo;
     }
   } else if (user.role === 'TRAINER') {
-    const { getPrisma } = require('../config/db');
-    const prisma = getPrisma();
-    const trainer = await prisma.trainer.findUnique({
+    const trainer = await Trainer.findOne({
       where: { userId: user.id }
     });
     if (trainer) {

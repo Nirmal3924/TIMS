@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
 const { StudyMaterial, Trainer, Student, Batch } = require('../models');
-const upload = require('../config/multer.materials.config');
+const upload = require('../config/multer/materials');
 const AppError = require('../utils/AppError');
 
 // Authenticated gateway

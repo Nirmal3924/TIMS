@@ -1,25 +1,34 @@
-const { getPrisma } = require('../config/db');
-
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { sequelize, Trainer, Batch, Course, Project, Student, Enrollment } = require('../models');
 
 class TrainerRepository {
   // Get trainer's batches for attendance sheets dropdown matrix
   async getTrainerBatches(trainerId) {
-    return prisma.batch.findMany({
-      where: {
-        trainerId: trainerId,
+    const batches = await Batch.findAll({
+      where: { trainerId },
+      include: [
+        { model: Course, as: 'course' }
+      ],
+      attributes: {
+        include: [
+          [
+            sequelize.literal(`(
+              SELECT COUNT(*)
+              FROM enrollments AS e
+              WHERE e.batch_id = "Batch".id
+            )`),
+            'enrollmentsCount'
+          ]
+        ]
       },
-      include: {
-        course: true,
-        _count: {
-          select: {
-            enrollments: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      order: [['createdAt', 'DESC']]
+    });
+
+    return batches.map(b => {
+      const count = parseInt(b.getDataValue('enrollmentsCount') || 0, 10);
+      const plain = b.get({ plain: true });
+      plain._count = { enrollments: count };
+      return plain;
     });
   }
 
@@ -27,60 +36,65 @@ class TrainerRepository {
   async evaluateProject(projectId, evaluationData) {
     const { score, feedback, status, evaluatedBy } = evaluationData;
 
-    return prisma.project.update({
-      where: {
-        id: projectId,
-      },
-      data: {
-        score: score,
-        feedback: feedback,
-        status: status,
-        evaluatedBy: evaluatedBy,
-        evaluatedAt: new Date(),
-      },
-      include: {
-        student: true,
-      },
+    const project = await Project.findByPk(projectId);
+    if (!project) return null;
+
+    const updated = await project.update({
+      marks: score, // Sequelize model maps 'marks' to score
+      feedback: feedback,
+      status: status,
+      evaluatedBy: evaluatedBy,
+      evaluatedAt: new Date(),
     });
+
+    const refreshed = await Project.findByPk(projectId, {
+      include: [{ model: Student, as: 'student' }]
+    });
+    return refreshed ? refreshed.get({ plain: true }) : null;
   }
 
   // Get project by ID
   async getProjectById(projectId) {
-    return prisma.project.findUnique({
-      where: {
-        id: projectId,
-      },
-      include: {
-        student: true,
-      },
+    const project = await Project.findOne({
+      where: { id: projectId },
+      include: [{ model: Student, as: 'student' }]
     });
+    return project ? project.get({ plain: true }) : null;
   }
 
   // Get trainer's projects for evaluation
   async getTrainerProjects(trainerId, status) {
-    const where = {
-      student: {
-        batch: {
-          trainerId: trainerId,
-        },
-      },
-    };
+    const batches = await Batch.findAll({ where: { trainerId } });
+    const batchCodes = batches.map(b => b.batchCode).filter(Boolean);
+    const batchNames = batches.map(b => b.name).filter(Boolean);
+    const allBatchIdentifiers = [...new Set([...batchCodes, ...batchNames])];
 
+    const where = {};
     if (status && status !== 'All') {
       where.status = status;
     }
 
-    return prisma.project.findMany({
+    if (allBatchIdentifiers.length === 0) {
+      return [];
+    }
+
+    const projects = await Project.findAll({
       where,
-      include: {
-        student: true,
-        batch: true,
-        course: true,
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          where: {
+            batch: { [Op.in]: allBatchIdentifiers }
+          },
+          required: true
+        },
+        { model: Course, as: 'course' }
+      ],
+      order: [['createdAt', 'DESC']]
     });
+
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // ============================================
@@ -88,16 +102,16 @@ class TrainerRepository {
   // ============================================
 
   async getTotalCount() {
-    return prisma.trainer.count();
+    return await Trainer.count();
   }
 
   async existsByEmail(email) {
-    const count = await prisma.trainer.count({ where: { email } });
+    const count = await Trainer.count({ where: { email } });
     return count > 0;
   }
 
   async existsByTrainerId(trainerId) {
-    const count = await prisma.trainer.count({ where: { trainerId } });
+    const count = await Trainer.count({ where: { trainerId } });
     return count > 0;
   }
 
@@ -107,46 +121,57 @@ class TrainerRepository {
   }
 
   async getAllTrainers() {
-    return prisma.trainer.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: {
-        batches: { include: { course: true } }
-      }
+    const trainers = await Trainer.findAll({
+      order: [['createdAt', 'DESC']],
+      include: [
+        {
+          model: Batch,
+          as: 'batches',
+          include: [{ model: Course, as: 'course' }]
+        }
+      ]
     });
+    return trainers.map(t => t.get({ plain: true }));
   }
 
   async getTrainerById(id) {
-    return prisma.trainer.findUnique({
+    const trainer = await Trainer.findOne({
       where: { id },
-      include: {
-        batches: { include: { course: true } }
-      }
+      include: [
+        {
+          model: Batch,
+          as: 'batches',
+          include: [{ model: Course, as: 'course' }]
+        }
+      ]
     });
+    return trainer ? trainer.get({ plain: true }) : null;
   }
 
   async createTrainer(data) {
     const trainerId = await this.getNextTrainerId();
-    return prisma.trainer.create({
-      data: {
-        ...data,
-        trainerId,
-        joiningDate: data.joiningDate || new Date(),
-        status: data.status || 'Active',
-      }
+    const trainer = await Trainer.create({
+      ...data,
+      trainerId,
+      joiningDate: data.joiningDate || new Date(),
+      status: data.status || 'Active',
     });
+    return trainer.get({ plain: true });
   }
 
   async updateTrainer(id, data) {
-    return prisma.trainer.update({
-      where: { id },
-      data,
-    });
+    const trainer = await Trainer.findByPk(id);
+    if (!trainer) return null;
+    const updated = await trainer.update(data);
+    return updated.get({ plain: true });
   }
 
   async deleteTrainer(id) {
-    return prisma.trainer.delete({
-      where: { id },
-    });
+    const trainer = await Trainer.findByPk(id);
+    if (!trainer) return null;
+    const data = trainer.get({ plain: true });
+    await trainer.destroy();
+    return data;
   }
 }
 

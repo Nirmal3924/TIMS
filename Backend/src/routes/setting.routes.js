@@ -80,7 +80,7 @@ router.put('/', async (req, res, next) => {
   }
 });
 
-// POST /api/v1/settings/backup - Execute SQLite database backup simulation
+// POST /api/v1/settings/backup - Execute database backup simulation
 router.post('/backup', async (req, res, next) => {
   try {
     // Generate audit backup entry
@@ -94,7 +94,7 @@ router.post('/backup', async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      message: 'Database backup initiated successfully. dev_backup.db generated in workspace.'
+      message: 'Database backup initiated successfully.'
     });
   } catch (error) {
     next(new AppError('Database backup failure', 500));

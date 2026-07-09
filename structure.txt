@@ -1,0 +1,502 @@
+TIMS
+├── .gitignore
+├── Backend
+│   ├── .env
+│   ├── .gitignore
+│   ├── db_backup_full.json
+│   ├── docker-compose.yml
+│   ├── Dockerfile
+│   ├── docs
+│   │   ├── BATCH_SETUP_GUIDE.md
+│   │   └── SYSTEM_INTEGRATION.md
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── scripts
+│   │   ├── check_last_submissions.js
+│   │   ├── check-batches.js
+│   │   ├── check-columns.js
+│   │   ├── check-courses.js
+│   │   ├── check-enrollments.js
+│   │   ├── check-payments-schema.js
+│   │   ├── check-seeded-users.js
+│   │   ├── check-types.js
+│   │   ├── check-users.js
+│   │   ├── create-admin.js
+│   │   ├── create-test-user.js
+│   │   ├── fix-database-columns.js
+│   │   ├── fix-payments-schema.js
+│   │   ├── migrate_db.js
+│   │   ├── migrate-session.js
+│   │   ├── repair_trainers.js
+│   │   └── verify-password.js
+│   ├── src
+│   │   ├── app.js
+│   │   ├── config
+│   │   │   ├── db.js
+│   │   │   ├── multer
+│   │   │   │   ├── documents.js
+│   │   │   │   ├── index.js
+│   │   │   │   ├── leaves.js
+│   │   │   │   ├── materials.js
+│   │   │   │   └── profile.js
+│   │   │   ├── passport.js
+│   │   │   ├── redis.js
+│   │   │   └── security.policy.js
+│   │   ├── controllers
+│   │   │   ├── admin.controller.js
+│   │   │   ├── attendance.controller.js
+│   │   │   ├── audit.controller.js
+│   │   │   ├── auth.controller.js
+│   │   │   ├── batch.controller.js
+│   │   │   ├── certificate.controller.js
+│   │   │   ├── communication.controller.js
+│   │   │   ├── course.controller.js
+│   │   │   ├── dashboard.controller.js
+│   │   │   ├── document.controller.js
+│   │   │   ├── fee.controller.js
+│   │   │   ├── hr.controller.js
+│   │   │   ├── leave.controller.js
+│   │   │   ├── notification.controller.js
+│   │   │   ├── payment.controller.js
+│   │   │   ├── project.controller.js
+│   │   │   ├── report.controller.js
+│   │   │   ├── search.controller.js
+│   │   │   ├── session.controller.js
+│   │   │   ├── student.controller.js
+│   │   │   └── trainer.controller.js
+│   │   ├── helpers
+│   │   │   └── token.helper.js
+│   │   ├── jobs
+│   │   │   ├── feeReminder.job.js
+│   │   │   └── lockAttendance.job.js
+│   │   ├── middleware
+│   │   │   ├── auth.middleware.js
+│   │   │   ├── error.middleware.js
+│   │   │   ├── rateLimiter.middleware.js
+│   │   │   ├── secureGateway.middleware.js
+│   │   │   └── validate.middleware.js
+│   │   ├── models
+│   │   │   ├── ActivityLog.js
+│   │   │   ├── Assignment.js
+│   │   │   ├── Attendance.js
+│   │   │   ├── AuditLog.js
+│   │   │   ├── Batch.js
+│   │   │   ├── Certificate.js
+│   │   │   ├── Conversation.js
+│   │   │   ├── Course.js
+│   │   │   ├── Document.js
+│   │   │   ├── Enrollment.js
+│   │   │   ├── Evaluation.js
+│   │   │   ├── Fee.js
+│   │   │   ├── Feedback.js
+│   │   │   ├── FeeStructure.js
+│   │   │   ├── HrProfile.js
+│   │   │   ├── index.js
+│   │   │   ├── Leave.js
+│   │   │   ├── Message.js
+│   │   │   ├── Notification.js
+│   │   │   ├── NotificationRecipient.js
+│   │   │   ├── Payment.js
+│   │   │   ├── Project.js
+│   │   │   ├── RefundRequest.js
+│   │   │   ├── Session.js
+│   │   │   ├── Setting.js
+│   │   │   ├── Student.js
+│   │   │   ├── StudentFee.js
+│   │   │   ├── StudyMaterial.js
+│   │   │   ├── Submission.js
+│   │   │   ├── Trainer.js
+│   │   │   ├── User.js
+│   │   │   └── VerificationHistory.js
+│   │   ├── repositories
+│   │   │   ├── attendance.repository.js
+│   │   │   ├── batch.repository.js
+│   │   │   ├── communication.repository.js
+│   │   │   ├── course.repository.js
+│   │   │   ├── document.repository.js
+│   │   │   ├── fee.repository.js
+│   │   │   ├── hr.repository.js
+│   │   │   ├── leave.repository.js
+│   │   │   ├── project.repository.js
+│   │   │   ├── report.repository.js
+│   │   │   ├── student.repository.js
+│   │   │   ├── trainer.repository.js
+│   │   │   └── user.repository.js
+│   │   ├── routes
+│   │   │   ├── admin.routes.js
+│   │   │   ├── assignment.routes.js
+│   │   │   ├── attendance.routes.js
+│   │   │   ├── audit.routes.js
+│   │   │   ├── auth.routes.js
+│   │   │   ├── batch.routes.js
+│   │   │   ├── certificate.routes.js
+│   │   │   ├── communication.routes.js
+│   │   │   ├── course.routes.js
+│   │   │   ├── dashboard.routes.js
+│   │   │   ├── document.routes.js
+│   │   │   ├── fee.routes.js
+│   │   │   ├── hr.routes.js
+│   │   │   ├── index.js
+│   │   │   ├── leave.routes.js
+│   │   │   ├── notification.routes.js
+│   │   │   ├── payment.routes.js
+│   │   │   ├── project.routes.js
+│   │   │   ├── report.routes.js
+│   │   │   ├── search.routes.js
+│   │   │   ├── session.routes.js
+│   │   │   ├── setting.routes.js
+│   │   │   ├── student.routes.js
+│   │   │   ├── studyMaterial.routes.js
+│   │   │   └── trainer.routes.js
+│   │   ├── server.js
+│   │   ├── services
+│   │   │   ├── attendance.service.js
+│   │   │   ├── auth.service.js
+│   │   │   ├── batch.service.js
+│   │   │   ├── certificate.service.js
+│   │   │   ├── communication.service.js
+│   │   │   ├── course.service.js
+│   │   │   ├── dashboard.service.js
+│   │   │   ├── document.service.js
+│   │   │   ├── fee.service.js
+│   │   │   ├── hr.service.js
+│   │   │   ├── leave.service.js
+│   │   │   ├── notification.service.js
+│   │   │   ├── project.service.js
+│   │   │   ├── report.service.js
+│   │   │   ├── student.service.js
+│   │   │   └── trainer.service.js
+│   │   ├── sockets
+│   │   │   └── notification.socket.js
+│   │   ├── utils
+│   │   │   ├── AppError.js
+│   │   │   └── logger.js
+│   │   └── validations
+│   │       ├── auth.validation.js
+│   │       ├── batch.validation.js
+│   │       ├── communication.validation.js
+│   │       ├── course.validation.js
+│   │       ├── document.validation.js
+│   │       ├── fee.validation.js
+│   │       ├── leave.validation.js
+│   │       ├── project.validation.js
+│   │       ├── student.validation.js
+│   │       └── trainer.validation.js
+│   ├── tests
+│   │   ├── test_batch.js
+│   │   ├── test-api.js
+│   │   ├── test-batches-api.js
+│   │   ├── test-conversations.js
+│   │   ├── test-get-batches.js
+│   │   ├── test-http-api.js
+│   │   ├── test-search-api.js
+│   │   ├── test-search.js
+│   │   ├── test-send-msg.js
+│   │   ├── test-session-attendance.js
+│   │   └── test-user-find.js
+│   ├── tsconfig.json
+│   └── uploads
+│       ├── documents
+│       ├── leaves
+│       │   ├── LEAVE-1783441243470.png
+│       │   └── LEAVE-1783441845422.png
+│       ├── materials
+│       │   └── MATERIAL-New_Microsoft_Word_Document-1783437524610.docx
+│       ├── profiles
+│       │   ├── profile-ef09cb74-6b8b-459e-877e-d36945ad8a38-1783322839124.jpg
+│       │   ├── profile-ef09cb74-6b8b-459e-877e-d36945ad8a38-1783323738608.jpg
+│       │   ├── profile-ef09cb74-6b8b-459e-877e-d36945ad8a38-1783324232915.jpg
+│       │   ├── profile-ef09cb74-6b8b-459e-877e-d36945ad8a38-1783324756772.jpg
+│       │   ├── profile-ef09cb74-6b8b-459e-877e-d36945ad8a38-1783324823640.jpg
+│       │   ├── profile-profile-1783330441252.jpg
+│       │   └── profile-profile-1783330591298.jpg
+│       └── temp
+├── Frontend
+│   ├── .gitignore
+│   ├── API_CLIENT_DOCS.md
+│   ├── jsconfig.json
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── postcss.config.js
+│   ├── public
+│   │   ├── icons
+│   │   ├── images
+│   │   └── logo.svg
+│   ├── src
+│   │   ├── app
+│   │   │   ├── admin
+│   │   │   │   ├── assignments
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── attendance
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── batches
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── communication
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── courses
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── enrollments
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── fees
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── layout.jsx
+│   │   │   │   ├── leaves
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── page.jsx
+│   │   │   │   ├── profile
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── projects
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── reports
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── settings
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── students
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── trainers
+│   │   │   │   │   └── page.jsx
+│   │   │   │   └── user-approvals
+│   │   │   │       └── page.jsx
+│   │   │   ├── auth
+│   │   │   │   ├── forgot-password
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── layout.jsx
+│   │   │   │   ├── loading.jsx
+│   │   │   │   ├── login
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── page.jsx
+│   │   │   │   ├── pending-approval
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── register
+│   │   │   │   │   └── page.jsx
+│   │   │   │   └── reset-password
+│   │   │   │       └── page.jsx
+│   │   │   ├── checkout
+│   │   │   │   └── page.jsx
+│   │   │   ├── course
+│   │   │   │   └── [id]
+│   │   │   │       └── page.jsx
+│   │   │   ├── courses
+│   │   │   │   ├── [courseId]
+│   │   │   │   │   └── page.jsx
+│   │   │   │   └── page.jsx
+│   │   │   ├── hr
+│   │   │   │   ├── approvals
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── assignments
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── attendance
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── batches
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── communication
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── courses
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── documents
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── feedback
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── fees
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── layout.jsx
+│   │   │   │   ├── leaves
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── page.jsx
+│   │   │   │   ├── projects
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── reports
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── students
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── trainers
+│   │   │   │   │   └── page.jsx
+│   │   │   │   └── user-approvals
+│   │   │   │       └── page.jsx
+│   │   │   ├── layout.jsx
+│   │   │   ├── loading.jsx
+│   │   │   ├── page.jsx
+│   │   │   ├── student
+│   │   │   │   ├── admission
+│   │   │   │   │   ├── page.jsx
+│   │   │   │   │   └── payment
+│   │   │   │   │       └── page.jsx
+│   │   │   │   ├── announcements
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── assignments
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── attendance
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── batch
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── certificates
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── courses
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── dashboard
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── documents
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── fees
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── get-started
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── grades
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── layout.jsx
+│   │   │   │   ├── leaves
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── messages
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── page.jsx
+│   │   │   │   ├── profile
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── projects
+│   │   │   │   │   └── page.jsx
+│   │   │   │   ├── schedule
+│   │   │   │   │   └── page.jsx
+│   │   │   │   └── study-material
+│   │   │   │       └── page.jsx
+│   │   │   └── trainer
+│   │   │       ├── announcements
+│   │   │       │   └── page.jsx
+│   │   │       ├── assignments
+│   │   │       │   └── page.jsx
+│   │   │       ├── attendance
+│   │   │       │   └── page.jsx
+│   │   │       ├── batches
+│   │   │       │   └── page.jsx
+│   │   │       ├── documents
+│   │   │       │   └── page.jsx
+│   │   │       ├── grades
+│   │   │       │   └── page.jsx
+│   │   │       ├── layout.jsx
+│   │   │       ├── leaves
+│   │   │       │   └── page.jsx
+│   │   │       ├── messages
+│   │   │       │   └── page.jsx
+│   │   │       ├── page.jsx
+│   │   │       ├── profile
+│   │   │       │   └── page.jsx
+│   │   │       ├── projects
+│   │   │       │   └── page.jsx
+│   │   │       ├── schedule
+│   │   │       │   └── page.jsx
+│   │   │       ├── students
+│   │   │       │   └── page.jsx
+│   │   │       └── study-material
+│   │   │           └── page.jsx
+│   │   ├── components
+│   │   │   ├── dashboard
+│   │   │   │   ├── ActivityFeed.jsx
+│   │   │   │   ├── ActivityGrid.jsx
+│   │   │   │   ├── AnalyticsCard.jsx
+│   │   │   │   ├── ChartsGrid.jsx
+│   │   │   │   ├── DashboardHeader.jsx
+│   │   │   │   ├── DashboardLayout.jsx
+│   │   │   │   ├── DashboardStats.jsx
+│   │   │   │   ├── DashboardTable.jsx
+│   │   │   │   ├── DataChart.jsx
+│   │   │   │   ├── FooterGrid.jsx
+│   │   │   │   ├── GlobalSearch.jsx
+│   │   │   │   ├── NotificationCenter.jsx
+│   │   │   │   ├── QuickActions.jsx
+│   │   │   │   ├── RoleBadge.jsx
+│   │   │   │   ├── StatCard.jsx
+│   │   │   │   ├── StatsGrid.jsx
+│   │   │   │   └── WelcomeHeader.jsx
+│   │   │   ├── forms
+│   │   │   │   ├── ProjectUploadForm.jsx
+│   │   │   │   └── StudentRegistrationForm.jsx
+│   │   │   ├── layout
+│   │   │   │   ├── AuthInitializer.jsx
+│   │   │   │   ├── Navbar.jsx
+│   │   │   │   └── Sidebar.jsx
+│   │   │   ├── modals
+│   │   │   │   ├── AddStudentModal.jsx
+│   │   │   │   ├── DeleteModal.jsx
+│   │   │   │   ├── EvaluationModal.jsx
+│   │   │   │   └── ProjectUploadModal.jsx
+│   │   │   ├── PremiumBackground.jsx
+│   │   │   ├── SmileyPlayground.jsx
+│   │   │   ├── tables
+│   │   │   │   ├── AttendanceTable.jsx
+│   │   │   │   └── StudentListTable.jsx
+│   │   │   └── ui
+│   │   │       ├── Button.jsx
+│   │   │       ├── Input.jsx
+│   │   │       ├── Modal.jsx
+│   │   │       ├── Pagination.jsx
+│   │   │       └── Table.jsx
+│   │   ├── home
+│   │   │   ├── BentoGrid.jsx
+│   │   │   ├── FinalCTA.jsx
+│   │   │   ├── Footer.jsx
+│   │   │   ├── HeroScene.jsx
+│   │   │   ├── HeroSection.jsx
+│   │   │   ├── PopularPaths.jsx
+│   │   │   ├── StudentProjects.jsx
+│   │   │   ├── Testimonials.jsx
+│   │   │   ├── TrustedLogos.jsx
+│   │   │   └── TrustedStats.jsx
+│   │   ├── hooks
+│   │   │   ├── useAuth.js
+│   │   │   └── useNotification.js
+│   │   ├── middleware.js
+│   │   ├── pages
+│   │   │   ├── admin
+│   │   │   │   └── AdminDashboard.jsx
+│   │   │   ├── hr
+│   │   │   │   └── HRDashboard.jsx
+│   │   │   ├── student
+│   │   │   │   ├── AdmissionForm.jsx
+│   │   │   │   ├── CourseDetails.jsx
+│   │   │   │   ├── RegistrationPayment.jsx
+│   │   │   │   ├── StudentDashboard.jsx
+│   │   │   │   └── StudentPortal.jsx
+│   │   │   └── trainer
+│   │   │       └── TrainerDashboard.jsx
+│   │   ├── services
+│   │   │   ├── admin.service.js
+│   │   │   ├── api.js
+│   │   │   ├── assignments.service.js
+│   │   │   ├── attendance.js
+│   │   │   ├── auth.service.js
+│   │   │   ├── batch.service.js
+│   │   │   ├── communication.service.js
+│   │   │   ├── document.service.js
+│   │   │   ├── fee.service.js
+│   │   │   ├── hr.service.js
+│   │   │   ├── leave.service.js
+│   │   │   ├── project.service.js
+│   │   │   ├── report.service.js
+│   │   │   ├── session.service.js
+│   │   │   ├── settings.service.js
+│   │   │   ├── student.js
+│   │   │   ├── studentAttendance.service.js
+│   │   │   ├── studyMaterial.service.js
+│   │   │   └── trainer.js
+│   │   ├── store
+│   │   │   ├── auth.store.js
+│   │   │   ├── batch.store.js
+│   │   │   ├── communication.store.js
+│   │   │   ├── course.store.js
+│   │   │   ├── document.store.js
+│   │   │   ├── fee.store.js
+│   │   │   ├── leave.store.js
+│   │   │   ├── project.store.js
+│   │   │   ├── report.store.js
+│   │   │   └── student.store.js
+│   │   ├── styles
+│   │   │   └── globals.css
+│   │   ├── types
+│   │   │   ├── api.js
+│   │   │   └── index.js
+│   │   └── utils
+│   │       └── dateFormatter.js
+│   ├── STUDENT_SERVICE_DOCS.md
+│   ├── tailwind.config.js
+│   ├── tsconfig.tsbuildinfo
+│   └── ZUSTAND_STORE_DOCS.md
+├── structure.txt
+└── STUDENT_API_SETUP.md

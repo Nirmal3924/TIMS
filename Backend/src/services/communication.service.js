@@ -1,9 +1,10 @@
+const { Op } = require('sequelize');
 const communicationRepository = require('../repositories/communication.repository');
 const AppError = require('../utils/AppError');
+const { Conversation, Message, Student, Trainer, Batch, Enrollment, User } = require('../models');
 
 class CommunicationService {
   async sendMessage(data, sender) {
-    const prisma = require('../config/db').getPrisma();
     const isScheduled = data.scheduledAt && new Date(data.scheduledAt) > new Date();
 
     const messageData = {
@@ -31,13 +32,13 @@ class CommunicationService {
         conversation = await communicationRepository.createConversation(participants);
       }
 
-      await prisma.conversation.update({
-        where: { id: conversation.id },
-        data: {
+      const convoRecord = await Conversation.findByPk(conversation.id);
+      if (convoRecord) {
+        await convoRecord.update({
           lastMessage: data.content,
           updatedAt: new Date(),
-        },
-      });
+        });
+      }
 
       // Create notification for receiver
       await communicationRepository.createNotification({
@@ -58,36 +59,34 @@ class CommunicationService {
   }
 
   async sendBroadcast(data, sender) {
-    const prisma = require('../config/db').getPrisma();
     const isScheduled = data.scheduledAt && new Date(data.scheduledAt) > new Date();
 
     // Determine target user accounts
     let targetUserIds = [];
 
     if (data.targetType === 'ALL_STUDENTS') {
-      const students = await prisma.student.findMany({ select: { userId: true } });
+      const students = await Student.findAll({ attributes: ['userId'] });
       targetUserIds = students.map((s) => s.userId).filter(Boolean);
     } else if (data.targetType === 'ALL_TRAINERS') {
-      const trainers = await prisma.trainer.findMany({ select: { userId: true } });
+      const trainers = await Trainer.findAll({ attributes: ['userId'] });
       targetUserIds = trainers.map((t) => t.userId).filter(Boolean);
     } else if (data.targetType === 'BATCH' && data.targetId) {
       // Find students in this batch
-      const batchRecord = await prisma.batch.findUnique({
-        where: { id: data.targetId },
-        select: { batchCode: true },
+      const batchRecord = await Batch.findByPk(data.targetId, {
+        attributes: ['batchCode']
       });
       if (batchRecord) {
-        const students = await prisma.student.findMany({
+        const students = await Student.findAll({
           where: { batch: batchRecord.batchCode },
-          select: { userId: true },
+          attributes: ['userId']
         });
         targetUserIds = students.map((s) => s.userId).filter(Boolean);
       }
     } else if (data.targetType === 'COURSE' && data.targetId) {
       // Find students in this course
-      const enrollments = await prisma.enrollment.findMany({
+      const enrollments = await Enrollment.findAll({
         where: { courseId: data.targetId },
-        select: { student: { select: { userId: true } } },
+        include: [{ model: Student, as: 'student', attributes: ['userId'] }]
       });
       targetUserIds = enrollments.map((e) => e.student?.userId).filter(Boolean);
     }
@@ -134,7 +133,6 @@ class CommunicationService {
   }
 
   async getConversations(userId) {
-    const prisma = require('../config/db').getPrisma();
     const conversations = await communicationRepository.findConversationsForUser(userId);
 
     const detailedConversations = await Promise.all(
@@ -144,12 +142,11 @@ class CommunicationService {
         let userDetails = { name: 'Unknown User', avatar: null, role: 'USER', email: '' };
 
         if (otherUserId) {
-          const user = await prisma.user.findUnique({
-            where: { id: otherUserId },
-            select: { name: true, avatar: true, role: true, email: true },
+          const user = await User.findByPk(otherUserId, {
+            attributes: ['name', 'avatar', 'role', 'email']
           });
           if (user) {
-            userDetails = user;
+            userDetails = user.get({ plain: true });
           }
         }
 
@@ -172,21 +169,22 @@ class CommunicationService {
   }
 
   async getChatHistory(userId, otherUserId) {
-    const prisma = require('../config/db').getPrisma();
     const messages = await communicationRepository.findMessagesInConversation(userId, otherUserId);
 
     // Mark incoming messages as read
-    await prisma.message.updateMany({
-      where: {
-        senderId: otherUserId,
-        receiverId: userId,
-        status: 'SENT',
-      },
-      data: {
+    await Message.update(
+      {
         status: 'READ',
         readAt: new Date(),
       },
-    });
+      {
+        where: {
+          senderId: otherUserId,
+          receiverId: userId,
+          status: 'SENT',
+        }
+      }
+    );
 
     return {
       success: true,
@@ -227,13 +225,12 @@ class CommunicationService {
   }
 
   async processScheduledMessages() {
-    const prisma = require('../config/db').getPrisma();
     const now = new Date();
 
-    const pendingMessages = await prisma.message.findMany({
+    const pendingMessages = await Message.findAll({
       where: {
         status: 'PENDING',
-        scheduledAt: { lte: now },
+        scheduledAt: { [Op.lte]: now },
       },
     });
 
@@ -242,10 +239,7 @@ class CommunicationService {
     await Promise.all(
       pendingMessages.map(async (msg) => {
         try {
-          await prisma.message.update({
-            where: { id: msg.id },
-            data: { status: 'SENT', sentAt: now },
-          });
+          await msg.update({ status: 'SENT', sentAt: now });
 
           // Deliver notifications if direct message
           if (msg.receiverId && !msg.isBroadcast) {
@@ -255,13 +249,13 @@ class CommunicationService {
               conversation = await communicationRepository.createConversation(participants);
             }
 
-            await prisma.conversation.update({
-              where: { id: conversation.id },
-              data: {
+            const convoRecord = await Conversation.findByPk(conversation.id);
+            if (convoRecord) {
+              await convoRecord.update({
                 lastMessage: msg.content,
                 updatedAt: now,
-              },
-            });
+              });
+            }
 
             await communicationRepository.createNotification({
               userId: msg.receiverId,
@@ -293,10 +287,16 @@ class CommunicationService {
     
     // If user is a student, filter announcements for their batch
     if (user.role === 'STUDENT') {
-      const prisma = require('../config/db').getPrisma();
-      const studentProfile = await prisma.student.findFirst({ where: { userId: user.id } });
+      const studentProfile = await Student.findOne({ where: { userId: user.id } });
       if (studentProfile && studentProfile.batch) {
-        const studentBatch = await prisma.batch.findFirst({ where: { OR: [{ batchCode: studentProfile.batch }, { id: studentProfile.batch }] } });
+        const studentBatch = await Batch.findOne({
+          where: {
+            [Op.or]: [
+              { batchCode: studentProfile.batch },
+              { id: studentProfile.batch }
+            ]
+          }
+        });
         if (studentBatch) {
           searchFilters.batchId = studentBatch.id;
         }
@@ -322,123 +322,108 @@ class CommunicationService {
   }
 
   async searchUsers(query, user) {
-    const prisma = require('../config/db').getPrisma();
     const role = user.role;
-    const cleanQuery = String(query || '').trim().toLowerCase();
+    const cleanQuery = String(query || '').trim();
 
     if (!cleanQuery) {
       return { success: true, data: [] };
     }
 
+    const searchLike = `%${cleanQuery}%`;
     let users = [];
 
     if (role === 'ADMIN' || role === 'HR') {
-      users = await prisma.user.findMany({
+      users = await User.findAll({
         where: {
-          OR: [
-            { name: { contains: cleanQuery, mode: 'insensitive' } },
-            { email: { contains: cleanQuery, mode: 'insensitive' } },
+          [Op.or]: [
+            { name: { [Op.iLike]: searchLike } },
+            { email: { [Op.iLike]: searchLike } },
           ],
         },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          avatar: true,
-        },
-        take: 30,
+        attributes: ['id', 'name', 'email', 'role', 'avatar'],
+        limit: 30,
       });
     } else if (role === 'TRAINER') {
-      const trainer = await prisma.trainer.findFirst({
+      const trainer = await Trainer.findOne({
         where: { userId: user.id }
       });
       let studentUserIds = [];
       if (trainer) {
-        const trainerBatches = await prisma.batch.findMany({
+        const trainerBatches = await Batch.findAll({
           where: { trainerId: trainer.id }
         });
         const batchCodes = trainerBatches.map(b => b.batchCode);
-        const batchStudents = await prisma.student.findMany({
+        const batchStudents = await Student.findAll({
           where: {
-            batch: { in: batchCodes }
+            batch: { [Op.in]: batchCodes }
           }
         });
         studentUserIds = batchStudents.map(s => s.userId).filter(Boolean);
       }
 
-      users = await prisma.user.findMany({
+      users = await User.findAll({
         where: {
-          AND: [
+          [Op.and]: [
             {
-              OR: [
-                { name: { contains: cleanQuery, mode: 'insensitive' } },
-                { email: { contains: cleanQuery, mode: 'insensitive' } },
+              [Op.or]: [
+                { name: { [Op.iLike]: searchLike } },
+                { email: { [Op.iLike]: searchLike } },
               ]
             },
             {
-              OR: [
-                { role: { in: ['HR', 'ADMIN'] } },
-                { id: { in: studentUserIds } }
+              [Op.or]: [
+                { role: { [Op.in]: ['HR', 'ADMIN'] } },
+                { id: { [Op.in]: studentUserIds } }
               ]
             }
           ]
         },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          avatar: true,
-        },
-        take: 30,
+        attributes: ['id', 'name', 'email', 'role', 'avatar'],
+        limit: 30,
       });
     } else if (role === 'STUDENT') {
-      const student = await prisma.student.findFirst({
+      const student = await Student.findOne({
         where: { userId: user.id }
       });
       const batchCode = student ? student.batch : null;
 
       let trainerUserIds = [];
       if (batchCode) {
-        const batchRecord = await prisma.batch.findFirst({
-          where: { OR: [{ batchCode }, { name: batchCode }] }
+        const batchRecord = await Batch.findOne({
+          where: {
+            [Op.or]: [
+              { batchCode },
+              { name: batchCode }
+            ]
+          }
         });
         if (batchRecord && batchRecord.trainerId) {
-          const trainerRecord = await prisma.trainer.findUnique({
-            where: { id: batchRecord.trainerId }
-          });
+          const trainerRecord = await Trainer.findByPk(batchRecord.trainerId);
           if (trainerRecord && trainerRecord.userId) {
             trainerUserIds.push(trainerRecord.userId);
           }
         }
       }
 
-      users = await prisma.user.findMany({
+      users = await User.findAll({
         where: {
-          AND: [
+          [Op.and]: [
             {
-              OR: [
-                { name: { contains: cleanQuery, mode: 'insensitive' } },
-                { email: { contains: cleanQuery, mode: 'insensitive' } },
+              [Op.or]: [
+                { name: { [Op.iLike]: searchLike } },
+                { email: { [Op.iLike]: searchLike } },
               ]
             },
             {
-              OR: [
-                { role: { in: ['HR', 'ADMIN'] } },
-                { id: { in: trainerUserIds } }
+              [Op.or]: [
+                { role: { [Op.in]: ['HR', 'ADMIN'] } },
+                { id: { [Op.in]: trainerUserIds } }
               ]
             }
           ]
         },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          avatar: true,
-        },
-        take: 30,
+        attributes: ['id', 'name', 'email', 'role', 'avatar'],
+        limit: 30,
       });
     }
 

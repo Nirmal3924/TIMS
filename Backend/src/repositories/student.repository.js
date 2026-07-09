@@ -1,6 +1,5 @@
-const { getPrisma } = require('../config/db');
-
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { sequelize, Student, User, Attendance, Fee, Project, Certificate, Batch, Course } = require('../models');
 
 class StudentRepository {
   // ============================================
@@ -9,19 +8,20 @@ class StudentRepository {
 
   // Get all students with pagination, search, and filters
   async getAllStudents(page = 1, limit = 10, search = '', status = '', course = '', batch = '') {
-    const skip = (page - 1) * limit;
+    const offset = (page - 1) * limit;
     
     const where = {};
     
     // Search across multiple fields
     if (search) {
-      where.OR = [
-        { fullName: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-        { studentId: { contains: search, mode: 'insensitive' } },
-        { course: { contains: search, mode: 'insensitive' } },
-        { college: { contains: search, mode: 'insensitive' } },
-        { phone: { contains: search, mode: 'insensitive' } },
+      const searchLike = `%${search}%`;
+      where[Op.or] = [
+        { fullName: { [Op.iLike]: searchLike } },
+        { email: { [Op.iLike]: searchLike } },
+        { studentId: { [Op.iLike]: searchLike } },
+        { course: { [Op.iLike]: searchLike } },
+        { college: { [Op.iLike]: searchLike } },
+        { phone: { [Op.iLike]: searchLike } },
       ];
     }
     
@@ -35,38 +35,31 @@ class StudentRepository {
       where.course = course;
     }
 
-    // Filter by batch (supports string, array, or object)
+    // Filter by batch
     if (batch) {
       if (Array.isArray(batch)) {
-        where.batch = { in: batch };
-      } else if (typeof batch === 'object') {
-        where.batch = batch;
+        where.batch = { [Op.in]: batch };
       } else {
         where.batch = batch;
       }
     }
     
-    const [students, total] = await Promise.all([
-      prisma.student.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          user: {
-            select: {
-              id: true,
-              email: true,
-              isActive: true,
-            },
-          },
+    const { rows: students, count: total } = await Student.findAndCountAll({
+      where,
+      limit,
+      offset,
+      order: [['createdAt', 'DESC']],
+      include: [
+        {
+          model: User,
+          as: 'user',
+          attributes: ['id', 'email', 'isActive'],
         },
-      }),
-      prisma.student.count({ where }),
-    ]);
+      ],
+    });
     
     return {
-      students,
+      students: students.map(s => s.get({ plain: true })),
       total,
       page,
       limit,
@@ -76,109 +69,117 @@ class StudentRepository {
 
   // Get student by ID with relations
   async getStudentById(id) {
-    return prisma.student.findUnique({
-      where: { id },
-      include: {
-        user: true,
-        attendances: {
-          take: 10,
-          orderBy: { date: 'desc' },
+    const student = await Student.findByPk(id, {
+      include: [
+        { model: User, as: 'user' },
+        {
+          model: Attendance,
+          as: 'attendances',
+          limit: 10,
+          order: [['date', 'DESC']],
         },
-        fees: {
-          take: 5,
-          orderBy: { createdAt: 'desc' },
+        {
+          model: Fee,
+          as: 'fees',
+          limit: 5,
+          order: [['createdAt', 'DESC']],
         },
-        projects: {
-          take: 5,
-          orderBy: { createdAt: 'desc' },
+        {
+          model: Project,
+          as: 'projects',
+          limit: 5,
+          order: [['createdAt', 'DESC']],
         },
-        certificates: true,
-      },
+        { model: Certificate, as: 'certificates' },
+      ],
     });
+    return student ? student.get({ plain: true }) : null;
   }
 
   // Get student by studentId
   async getStudentByStudentId(studentId) {
-    return prisma.student.findUnique({
+    const student = await Student.findOne({
       where: { studentId },
-      include: {
-        user: true,
-        attendances: true,
-        fees: true,
-        projects: true,
-        certificates: true,
-      },
+      include: [
+        { model: User, as: 'user' },
+        { model: Attendance, as: 'attendances' },
+        { model: Fee, as: 'fees' },
+        { model: Project, as: 'projects' },
+        { model: Certificate, as: 'certificates' },
+      ],
     });
+    return student ? student.get({ plain: true }) : null;
   }
 
   // Get student by email
   async getStudentByEmail(email) {
-    return prisma.student.findUnique({
-      where: { email },
-    });
+    const student = await Student.findOne({ where: { email } });
+    return student ? student.get({ plain: true }) : null;
   }
 
   // Get students by batch
   async getStudentsByBatch(batch) {
-    return prisma.student.findMany({
+    const students = await Student.findAll({
       where: { batch },
-      orderBy: { createdAt: 'desc' },
+      order: [['createdAt', 'DESC']],
     });
+    return students.map(s => s.get({ plain: true }));
   }
 
   // Get students by course
   async getStudentsByCourse(course) {
-    return prisma.student.findMany({
+    const students = await Student.findAll({
       where: { course },
-      orderBy: { createdAt: 'desc' },
+      order: [['createdAt', 'DESC']],
     });
+    return students.map(s => s.get({ plain: true }));
   }
 
   // Get students by college
   async getStudentsByCollege(college) {
-    return prisma.student.findMany({
+    const students = await Student.findAll({
       where: { college },
-      orderBy: { createdAt: 'desc' },
+      order: [['createdAt', 'DESC']],
     });
+    return students.map(s => s.get({ plain: true }));
   }
 
   // Get active students
   async getActiveStudents() {
-    return prisma.student.findMany({
+    const students = await Student.findAll({
       where: { status: 'Active' },
-      orderBy: { createdAt: 'desc' },
+      order: [['createdAt', 'DESC']],
     });
+    return students.map(s => s.get({ plain: true }));
   }
 
   // Get students with pending fees
   async getStudentsWithPendingFees() {
-    return prisma.student.findMany({
-      where: {
-        fees: {
-          some: {
-            status: 'PENDING',
-          },
-        },
-      },
-      include: {
-        fees: {
+    const students = await Student.findAll({
+      include: [
+        {
+          model: Fee,
+          as: 'fees',
           where: { status: 'PENDING' },
+          required: true,
         },
-      },
+      ],
     });
+    return students.map(s => s.get({ plain: true }));
   }
 
   // Get students by date range
   async getStudentsByDateRange(startDate, endDate) {
-    return prisma.student.findMany({
+    const students = await Student.findAll({
       where: {
         joiningDate: {
-          gte: new Date(startDate),
-          lte: new Date(endDate),
+          [Op.gte]: new Date(startDate),
+          [Op.lte]: new Date(endDate),
         },
       },
-      orderBy: { joiningDate: 'desc' },
+      order: [['joiningDate', 'DESC']],
     });
+    return students.map(s => s.get({ plain: true }));
   }
 
   // ============================================
@@ -187,25 +188,23 @@ class StudentRepository {
 
   // Create new student
   async createStudent(data) {
-    return prisma.student.create({
-      data: {
-        ...data,
-        joiningDate: data.joiningDate || new Date(),
-        status: data.status || 'Active',
-      },
+    const student = await Student.create({
+      ...data,
+      joiningDate: data.joiningDate || new Date(),
+      status: data.status || 'Active',
     });
+    return student.get({ plain: true });
   }
 
   // Bulk create students
   async bulkCreateStudents(studentsData) {
-    return prisma.student.createMany({
-      data: studentsData.map(student => ({
-        ...student,
-        joiningDate: student.joiningDate || new Date(),
-        status: student.status || 'Active',
-      })),
-      skipDuplicates: true, // Skip if email already exists
-    });
+    const data = studentsData.map(student => ({
+      ...student,
+      joiningDate: student.joiningDate || new Date(),
+      status: student.status || 'Active',
+    }));
+    // skipDuplicates in Sequelize is done using ignoreDuplicates: true in options
+    return await Student.bulkCreate(data, { ignoreDuplicates: true });
   }
 
   // ============================================
@@ -214,44 +213,43 @@ class StudentRepository {
 
   // Update student
   async updateStudent(id, data) {
-    return prisma.student.update({
-      where: { id },
-      data,
-    });
+    const student = await Student.findByPk(id);
+    if (!student) return null;
+    const updated = await student.update(data);
+    return updated.get({ plain: true });
   }
 
   // Update student status
   async updateStudentStatus(id, status) {
-    return prisma.student.update({
-      where: { id },
-      data: { status },
-    });
+    const student = await Student.findByPk(id);
+    if (!student) return null;
+    const updated = await student.update({ status });
+    return updated.get({ plain: true });
   }
 
   // Update student batch
   async updateStudentBatch(id, batch) {
-    return prisma.student.update({
-      where: { id },
-      data: { batch },
-    });
+    const student = await Student.findByPk(id);
+    if (!student) return null;
+    const updated = await student.update({ batch });
+    return updated.get({ plain: true });
   }
 
   // Update student course
   async updateStudentCourse(id, course) {
-    return prisma.student.update({
-      where: { id },
-      data: { course },
-    });
+    const student = await Student.findByPk(id);
+    if (!student) return null;
+    const updated = await student.update({ course });
+    return updated.get({ plain: true });
   }
 
   // Bulk update student status
   async bulkUpdateStatus(ids, status) {
-    return prisma.student.updateMany({
-      where: {
-        id: { in: ids },
-      },
-      data: { status },
-    });
+    const [count] = await Student.update(
+      { status },
+      { where: { id: { [Op.in]: ids } } }
+    );
+    return { count };
   }
 
   // ============================================
@@ -260,26 +258,27 @@ class StudentRepository {
 
   // Delete student
   async deleteStudent(id) {
-    return prisma.student.delete({
-      where: { id },
-    });
+    const student = await Student.findByPk(id);
+    if (!student) return null;
+    const data = student.get({ plain: true });
+    await student.destroy();
+    return data;
   }
 
   // Bulk delete students
   async bulkDeleteStudents(ids) {
-    return prisma.student.deleteMany({
-      where: {
-        id: { in: ids },
-      },
+    const count = await Student.destroy({
+      where: { id: { [Op.in]: ids } },
     });
+    return { count };
   }
 
   // Soft delete student (set status to Inactive)
   async softDeleteStudent(id) {
-    return prisma.student.update({
-      where: { id },
-      data: { status: 'Inactive' },
-    });
+    const student = await Student.findByPk(id);
+    if (!student) return null;
+    const updated = await student.update({ status: 'Inactive' });
+    return updated.get({ plain: true });
   }
 
   // ============================================
@@ -289,10 +288,10 @@ class StudentRepository {
   // Get student statistics
   async getStudentStats() {
     const [total, active, inactive, completed] = await Promise.all([
-      prisma.student.count(),
-      prisma.student.count({ where: { status: 'Active' } }),
-      prisma.student.count({ where: { status: 'Inactive' } }),
-      prisma.student.count({ where: { status: 'Completed' } }),
+      Student.count(),
+      Student.count({ where: { status: 'Active' } }),
+      Student.count({ where: { status: 'Inactive' } }),
+      Student.count({ where: { status: 'Completed' } }),
     ]);
 
     return { total, active, inactive, completed };
@@ -300,62 +299,53 @@ class StudentRepository {
 
   // Get students count by course
   async getStudentsByCourseStats() {
-    const courses = await prisma.student.groupBy({
-      by: ['course'],
-      _count: {
-        id: true,
-      },
-      orderBy: {
-        _count: {
-          id: 'desc',
-        },
-      },
+    const results = await Student.findAll({
+      attributes: [
+        'course',
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+      ],
+      group: ['course'],
+      order: [[sequelize.literal('count'), 'DESC']],
     });
 
-    return courses.map(course => ({
-      course: course.course,
-      count: course._count.id,
+    return results.map(r => ({
+      course: r.getDataValue('course'),
+      count: parseInt(r.getDataValue('count') || 0, 10),
     }));
   }
 
   // Get students count by batch
   async getStudentsByBatchStats() {
-    const batches = await prisma.student.groupBy({
-      by: ['batch'],
-      _count: {
-        id: true,
-      },
-      orderBy: {
-        _count: {
-          id: 'desc',
-        },
-      },
+    const results = await Student.findAll({
+      attributes: [
+        'batch',
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+      ],
+      group: ['batch'],
+      order: [[sequelize.literal('count'), 'DESC']],
     });
 
-    return batches.map(batch => ({
-      batch: batch.batch,
-      count: batch._count.id,
+    return results.map(r => ({
+      batch: r.getDataValue('batch'),
+      count: parseInt(r.getDataValue('count') || 0, 10),
     }));
   }
 
   // Get students count by college
   async getStudentsByCollegeStats() {
-    const colleges = await prisma.student.groupBy({
-      by: ['college'],
-      _count: {
-        id: true,
-      },
-      orderBy: {
-        _count: {
-          id: 'desc',
-        },
-      },
-      take: 10, // Top 10 colleges
+    const results = await Student.findAll({
+      attributes: [
+        'college',
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+      ],
+      group: ['college'],
+      order: [[sequelize.literal('count'), 'DESC']],
+      limit: 10,
     });
 
-    return colleges.map(college => ({
-      college: college.college,
-      count: college._count.id,
+    return results.map(r => ({
+      college: r.getDataValue('college'),
+      count: parseInt(r.getDataValue('count') || 0, 10),
     }));
   }
 
@@ -364,18 +354,14 @@ class StudentRepository {
     const startDate = new Date();
     startDate.setMonth(startDate.getMonth() - months);
 
-    const students = await prisma.student.findMany({
+    const students = await Student.findAll({
+      attributes: ['joiningDate'],
       where: {
         joiningDate: {
-          gte: startDate,
+          [Op.gte]: startDate,
         },
       },
-      select: {
-        joiningDate: true,
-      },
-      orderBy: {
-        joiningDate: 'asc',
-      },
+      order: [['joiningDate', 'ASC']],
     });
 
     // Group by month
@@ -391,14 +377,12 @@ class StudentRepository {
 
   // Get total students count
   async getTotalCount() {
-    return prisma.student.count();
+    return await Student.count();
   }
 
   // Get count by status
   async getCountByStatus(status) {
-    return prisma.student.count({
-      where: { status },
-    });
+    return await Student.count({ where: { status } });
   }
 
   // ============================================
@@ -412,11 +396,12 @@ class StudentRepository {
 
     // Text search
     if (search) {
-      where.OR = [
-        { fullName: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-        { studentId: { contains: search, mode: 'insensitive' } },
-        { phone: { contains: search, mode: 'insensitive' } },
+      const searchLike = `%${search}%`;
+      where[Op.or] = [
+        { fullName: { [Op.iLike]: searchLike } },
+        { email: { [Op.iLike]: searchLike } },
+        { studentId: { [Op.iLike]: searchLike } },
+        { phone: { [Op.iLike]: searchLike } },
       ];
     }
 
@@ -429,29 +414,26 @@ class StudentRepository {
     // Date range
     if (dateFrom || dateTo) {
       where.joiningDate = {};
-      if (dateFrom) where.joiningDate.gte = new Date(dateFrom);
-      if (dateTo) where.joiningDate.lte = new Date(dateTo);
+      if (dateFrom) where.joiningDate[Op.gte] = new Date(dateFrom);
+      if (dateTo) where.joiningDate[Op.lte] = new Date(dateTo);
     }
 
-    return prisma.student.findMany({
+    const students = await Student.findAll({
       where,
-      orderBy: { createdAt: 'desc' },
+      order: [['createdAt', 'DESC']],
     });
+    return students.map(s => s.get({ plain: true }));
   }
 
   // Check if student exists by email
   async existsByEmail(email) {
-    const count = await prisma.student.count({
-      where: { email },
-    });
+    const count = await Student.count({ where: { email } });
     return count > 0;
   }
 
   // Check if student exists by studentId
   async existsByStudentId(studentId) {
-    const count = await prisma.student.count({
-      where: { studentId },
-    });
+    const count = await Student.count({ where: { studentId } });
     return count > 0;
   }
 
@@ -467,33 +449,25 @@ class StudentRepository {
 
   // Get student's personal fees
   async getMyFees(studentId) {
-    return prisma.fee.findMany({
+    const fees = await Fee.findAll({
       where: { studentId },
-      orderBy: { dueDate: 'asc' },
+      order: [['dueDate', 'ASC']],
     });
+    return fees.map(f => f.get({ plain: true }));
   }
 
   // Get student's personal fees stats
   async getMyFeesStats(studentId) {
     const [total, paid, pending] = await Promise.all([
-      prisma.fee.aggregate({
-        where: { studentId },
-        _sum: { amount: true },
-      }),
-      prisma.fee.aggregate({
-        where: { studentId, status: 'PAID' },
-        _sum: { amount: true },
-      }),
-      prisma.fee.aggregate({
-        where: { studentId, status: 'PENDING' },
-        _sum: { amount: true },
-      }),
+      Fee.sum('amount', { where: { studentId } }),
+      Fee.sum('amount', { where: { studentId, status: 'PAID' } }),
+      Fee.sum('amount', { where: { studentId, status: 'PENDING' } }),
     ]);
 
     return {
-      total: total._sum.amount || 0,
-      paid: paid._sum.amount || 0,
-      pending: pending._sum.amount || 0,
+      total: total || 0,
+      paid: paid || 0,
+      pending: pending || 0,
     };
   }
 
@@ -508,14 +482,21 @@ class StudentRepository {
       endDate = new Date();
     }
 
-    return prisma.attendance.findMany({
+    const attendances = await Attendance.findAll({
       where: {
         studentId,
-        date: { gte: startDate, lte: endDate },
+        date: { [Op.gte]: startDate, [Op.lte]: endDate },
       },
-      include: { batch: { include: { course: true } } },
-      orderBy: { date: 'desc' },
+      include: [
+        {
+          model: Batch,
+          as: 'batch',
+          include: [{ model: Course, as: 'course' }],
+        },
+      ],
+      order: [['date', 'DESC']],
     });
+    return attendances.map(a => a.get({ plain: true }));
   }
 
   // Get student's personal attendance stats
@@ -529,21 +510,18 @@ class StudentRepository {
       endDate = new Date();
     }
 
-    const total = await prisma.attendance.count({
-      where: { studentId, date: { gte: startDate, lte: endDate } },
-    });
-    const present = await prisma.attendance.count({
-      where: { studentId, date: { gte: startDate, lte: endDate }, status: 'PRESENT' },
-    });
-    const absent = await prisma.attendance.count({
-      where: { studentId, date: { gte: startDate, lte: endDate }, status: 'ABSENT' },
-    });
-    const late = await prisma.attendance.count({
-      where: { studentId, date: { gte: startDate, lte: endDate }, status: 'LATE' },
-    });
-    const excused = await prisma.attendance.count({
-      where: { studentId, date: { gte: startDate, lte: endDate }, status: 'EXCUSED' },
-    });
+    const whereRange = {
+      studentId,
+      date: { [Op.gte]: startDate, [Op.lte]: endDate },
+    };
+
+    const [total, present, absent, late, excused] = await Promise.all([
+      Attendance.count({ where: whereRange }),
+      Attendance.count({ where: { ...whereRange, status: 'PRESENT' } }),
+      Attendance.count({ where: { ...whereRange, status: 'ABSENT' } }),
+      Attendance.count({ where: { ...whereRange, status: 'LATE' } }),
+      Attendance.count({ where: { ...whereRange, status: 'EXCUSED' } }),
+    ]);
     const percentage = total > 0 ? Math.round(((present + late) / total) * 100) : 0;
 
     return { total, present, absent, late, excused, percentage };
@@ -551,25 +529,30 @@ class StudentRepository {
 
   // Get student's personal certificates
   async getMyCertificates(studentId) {
-    return prisma.certificate.findMany({
+    const certificates = await Certificate.findAll({
       where: { studentId },
-      orderBy: { issuedAt: 'desc' },
+      order: [['issueDate', 'DESC']], // Column is issueDate in model
     });
+    return certificates.map(c => c.get({ plain: true }));
   }
 
   // Get student's personal projects
   async getMyProjects(studentId) {
-    return prisma.project.findMany({
+    const projects = await Project.findAll({
       where: { studentId },
-      orderBy: { createdAt: 'desc' },
+      order: [['createdAt', 'DESC']],
     });
+    return projects.map(p => p.get({ plain: true }));
   }
 
   // Create student's personal project
   async createMyProject(studentId, data) {
-    return prisma.project.create({
-      data: { ...data, studentId, status: 'PENDING' },
+    const project = await Project.create({
+      ...data,
+      studentId,
+      status: 'PENDING',
     });
+    return project.get({ plain: true });
   }
 
   // ============================================
@@ -603,48 +586,45 @@ class StudentRepository {
       });
     }
 
-    const result = await prisma.student.createMany({
-      data: sampleStudents,
-      skipDuplicates: true,
-    });
+    await Student.bulkCreate(sampleStudents, { ignoreDuplicates: true });
 
     return {
       success: true,
       message: 'Sample students initialized',
-      count: result.count,
+      count: sampleCount,
       students: sampleStudents,
     };
   }
 
   // Clear all students (for testing purposes only)
   async clearAllStudents() {
-    // Warning: This deletes all students!
-    const result = await prisma.student.deleteMany();
+    const count = await Student.destroy({ where: {} });
     return {
       success: true,
       message: 'All students cleared',
-      count: result.count,
+      count,
     };
   }
 
   // Initialize default student statuses
   async initializeDefaultStatuses() {
-    // Ensure all students have valid status
-    const updated = await prisma.student.updateMany({
-      where: {
-        OR: [
-          { status: null },
-          { status: '' },
-          { status: { notIn: ['Active', 'Inactive', 'Suspended', 'Completed'] } },
-        ],
-      },
-      data: { status: 'Active' },
-    });
+    const [count] = await Student.update(
+      { status: 'Active' },
+      {
+        where: {
+          [Op.or]: [
+            { status: null },
+            { status: '' },
+            { status: { [Op.notIn]: ['Active', 'Inactive', 'Suspended', 'Completed'] } },
+          ],
+        },
+      }
+    );
 
     return {
       success: true,
       message: 'Default statuses initialized',
-      updatedCount: updated.count,
+      updatedCount: count,
     };
   }
 
@@ -653,7 +633,6 @@ class StudentRepository {
     const errors = [];
     const normalizedData = { ...studentData };
 
-    // Validate required fields
     if (!normalizedData.fullName?.trim()) {
       errors.push('Full name is required');
     }
@@ -673,15 +652,12 @@ class StudentRepository {
       errors.push('Batch is required');
     }
 
-    // Normalize data
     normalizedData.fullName = normalizedData.fullName?.trim() || '';
     normalizedData.email = normalizedData.email?.trim().toLowerCase() || '';
     normalizedData.phone = normalizedData.phone?.trim() || '';
     normalizedData.college = normalizedData.college?.trim() || '';
     normalizedData.course = normalizedData.course?.trim() || '';
     normalizedData.batch = normalizedData.batch?.trim() || '';
-
-    // Set defaults
     normalizedData.status = normalizedData.status || 'Active';
     normalizedData.joiningDate = normalizedData.joiningDate || new Date();
 

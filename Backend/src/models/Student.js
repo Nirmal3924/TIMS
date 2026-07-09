@@ -1,0 +1,30 @@
+module.exports = (sequelize, DataTypes) => {
+  return sequelize.define('Student', {
+    id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+    studentId: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'student_id' },
+    fullName: { type: DataTypes.STRING, allowNull: false, field: 'full_name' },
+    email: { type: DataTypes.STRING, unique: true, allowNull: false },
+    phone: { type: DataTypes.STRING, allowNull: true },
+    college: { type: DataTypes.STRING, allowNull: true },
+    course: { type: DataTypes.STRING, allowNull: true },
+    batch: { type: DataTypes.STRING, allowNull: true },
+    status: { type: DataTypes.STRING, defaultValue: 'Active' },
+    joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
+    endDate: { type: DataTypes.DATE, field: 'end_date' },
+    photo: { type: DataTypes.STRING },
+    address: { type: DataTypes.TEXT },
+    city: { type: DataTypes.STRING },
+    state: { type: DataTypes.STRING },
+    pincode: { type: DataTypes.STRING },
+    emergencyContact: { type: DataTypes.STRING, field: 'emergency_contact' },
+    dateOfBirth: { type: DataTypes.DATE, field: 'date_of_birth' },
+    gender: { type: DataTypes.STRING },
+    country: { type: DataTypes.STRING },
+    guardianName: { type: DataTypes.STRING, field: 'guardian_name' },
+    bloodGroup: { type: DataTypes.STRING, field: 'blood_group' },
+    bio: { type: DataTypes.TEXT },
+    userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
+    createdAt: { type: DataTypes.DATE, field: 'created_at' },
+    updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
+  }, { tableName: 'students' });
+};

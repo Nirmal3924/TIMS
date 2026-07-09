@@ -1,96 +1,99 @@
-const { getPrisma } = require('../config/db');
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { sequelize, FeeStructure, Course, StudentFee, Student, Batch, Payment, RefundRequest } = require('../models');
 
-const studentFeeInclude = {
-  student: {
-    select: {
-      id: true,
-      studentId: true,
-      fullName: true,
-      email: true,
-      phone: true,
-    },
+const studentFeeInclude = [
+  {
+    model: Student,
+    as: 'student',
+    attributes: ['id', 'studentId', 'fullName', 'email', 'phone']
   },
-  course: {
-    select: {
-      id: true,
-      name: true,
-      code: true,
-    },
+  {
+    model: Course,
+    as: 'course',
+    attributes: ['id', 'name', 'code']
   },
-  batch: {
-    select: {
-      id: true,
-      name: true,
-      batchCode: true,
-    },
+  {
+    model: Batch,
+    as: 'batch',
+    attributes: ['id', 'name', 'batchCode']
   },
-  payments: {
-    orderBy: { paymentDate: 'desc' },
-  },
-};
+  {
+    model: Payment,
+    as: 'payments'
+  }
+];
 
 class FeeRepository {
   // ============================================
   // FEE STRUCTURE OPERATIONS
   // ============================================
   async createStructure(data) {
-    return prisma.feeStructure.create({
-      data,
-      include: { course: true },
+    const structure = await FeeStructure.create(data);
+    const refreshed = await FeeStructure.findByPk(structure.id, {
+      include: [{ model: Course, as: 'course' }]
     });
+    return refreshed.get({ plain: true });
   }
 
   async getStructureById(id) {
-    return prisma.feeStructure.findUnique({
-      where: { id },
-      include: { course: true },
+    const structure = await FeeStructure.findByPk(id, {
+      include: [{ model: Course, as: 'course' }]
     });
+    return structure ? structure.get({ plain: true }) : null;
   }
 
   async getStructureByCourseId(courseId) {
-    return prisma.feeStructure.findUnique({
+    const structure = await FeeStructure.findOne({
       where: { courseId },
-      include: { course: true },
+      include: [{ model: Course, as: 'course' }]
     });
+    return structure ? structure.get({ plain: true }) : null;
   }
 
   async getAllStructures() {
-    return prisma.feeStructure.findMany({
-      include: { course: true },
-      orderBy: { createdAt: 'desc' },
+    const structures = await FeeStructure.findAll({
+      include: [{ model: Course, as: 'course' }],
+      order: [['createdAt', 'DESC']]
     });
+    return structures.map(s => s.get({ plain: true }));
   }
 
   async updateStructure(id, data) {
-    return prisma.feeStructure.update({
-      where: { id },
-      data,
-      include: { course: true },
+    const structure = await FeeStructure.findByPk(id);
+    if (!structure) return null;
+    await structure.update(data);
+    const refreshed = await FeeStructure.findByPk(id, {
+      include: [{ model: Course, as: 'course' }]
     });
+    return refreshed.get({ plain: true });
   }
 
   async deleteStructure(id) {
-    return prisma.feeStructure.delete({
-      where: { id },
-    });
+    const structure = await FeeStructure.findByPk(id);
+    if (!structure) return null;
+    const data = structure.get({ plain: true });
+    await structure.destroy();
+    return data;
   }
 
   // ============================================
   // STUDENT FEE OPERATIONS
   // ============================================
   async createStudentFee(data) {
-    return prisma.studentFee.create({
-      data,
+    const record = await StudentFee.create(data);
+    const refreshed = await StudentFee.findByPk(record.id, {
       include: studentFeeInclude,
+      order: [[{ model: Payment, as: 'payments' }, 'paymentDate', 'DESC']]
     });
+    return refreshed.get({ plain: true });
   }
 
   async getStudentFeeById(id) {
-    return prisma.studentFee.findUnique({
-      where: { id },
+    const record = await StudentFee.findByPk(id, {
       include: studentFeeInclude,
+      order: [[{ model: Payment, as: 'payments' }, 'paymentDate', 'DESC']]
     });
+    return record ? record.get({ plain: true }) : null;
   }
 
   async getStudentFees({
@@ -102,49 +105,42 @@ class FeeRepository {
     courseId = '',
     batchId = '',
   }) {
-    const skip = (page - 1) * limit;
+    const offset = (page - 1) * limit;
     const where = {};
 
-    if (studentId) {
-      where.studentId = studentId;
-    }
-    if (courseId) {
-      where.courseId = courseId;
-    }
-    if (batchId) {
-      where.batchId = batchId;
-    }
-    if (status && status !== 'All') {
-      where.status = status;
-    }
+    if (studentId) where.studentId = studentId;
+    if (courseId) where.courseId = courseId;
+    if (batchId) where.batchId = batchId;
+    if (status && status !== 'All') where.status = status;
+
+    const include = [...studentFeeInclude];
 
     if (search) {
-      where.OR = [
-        {
-          student: {
-            OR: [
-              { fullName: { contains: search, mode: 'insensitive' } },
-              { email: { contains: search, mode: 'insensitive' } },
-              { studentId: { contains: search, mode: 'insensitive' } },
-            ],
-          },
+      const searchLike = `%${search}%`;
+      include[0] = {
+        ...include[0],
+        where: {
+          [Op.or]: [
+            { fullName: { [Op.iLike]: searchLike } },
+            { email: { [Op.iLike]: searchLike } },
+            { studentId: { [Op.iLike]: searchLike } }
+          ]
         },
-      ];
+        required: true
+      };
     }
 
-    const [studentFees, total] = await Promise.all([
-      prisma.studentFee.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: studentFeeInclude,
-      }),
-      prisma.studentFee.count({ where }),
-    ]);
+    const { rows: studentFees, count: total } = await StudentFee.findAndCountAll({
+      where,
+      limit,
+      offset,
+      order: [['createdAt', 'DESC'], [{ model: Payment, as: 'payments' }, 'paymentDate', 'DESC']],
+      include,
+      distinct: true
+    });
 
     return {
-      studentFees,
+      studentFees: studentFees.map(sf => sf.get({ plain: true })),
       total,
       page,
       limit,
@@ -153,83 +149,104 @@ class FeeRepository {
   }
 
   async updateStudentFee(id, data) {
-    return prisma.studentFee.update({
-      where: { id },
-      data,
+    const record = await StudentFee.findByPk(id);
+    if (!record) return null;
+    await record.update(data);
+    const refreshed = await StudentFee.findByPk(id, {
       include: studentFeeInclude,
+      order: [[{ model: Payment, as: 'payments' }, 'paymentDate', 'DESC']]
     });
+    return refreshed.get({ plain: true });
   }
 
   async deleteStudentFee(id) {
-    return prisma.studentFee.delete({
-      where: { id },
-    });
+    const record = await StudentFee.findByPk(id);
+    if (!record) return null;
+    const data = record.get({ plain: true });
+    await record.destroy();
+    return data;
   }
 
   // ============================================
   // PAYMENT OPERATIONS
   // ============================================
   async createPayment(data) {
-    return prisma.payment.create({
-      data,
-      include: {
-        student: true,
-        feeRecord: {
-          include: { course: true, batch: true },
-        },
-      },
+    const payment = await Payment.create(data);
+    const refreshed = await Payment.findByPk(payment.id, {
+      include: [
+        { model: Student, as: 'student' },
+        {
+          model: StudentFee,
+          as: 'feeRecord',
+          include: [
+            { model: Course, as: 'course' },
+            { model: Batch, as: 'batch' }
+          ]
+        }
+      ]
     });
+    return refreshed.get({ plain: true });
   }
 
   async getPaymentById(id) {
-    return prisma.payment.findUnique({
-      where: { id },
-      include: {
-        student: true,
-        feeRecord: {
-          include: { course: true, batch: true },
-        },
-      },
+    const payment = await Payment.findByPk(id, {
+      include: [
+        { model: Student, as: 'student' },
+        {
+          model: StudentFee,
+          as: 'feeRecord',
+          include: [
+            { model: Course, as: 'course' },
+            { model: Batch, as: 'batch' }
+          ]
+        }
+      ]
     });
+    return payment ? payment.get({ plain: true }) : null;
   }
 
   async getPayments({ page = 1, limit = 10, search = '' }) {
-    const skip = (page - 1) * limit;
+    const offset = (page - 1) * limit;
     const where = {};
+    const include = [
+      { model: Student, as: 'student' },
+      {
+        model: StudentFee,
+        as: 'feeRecord',
+        include: [{ model: Course, as: 'course' }]
+      }
+    ];
 
     if (search) {
-      where.OR = [
-        { receiptNumber: { contains: search, mode: 'insensitive' } },
-        { transactionId: { contains: search, mode: 'insensitive' } },
-        {
-          student: {
-            OR: [
-              { fullName: { contains: search, mode: 'insensitive' } },
-              { studentId: { contains: search, mode: 'insensitive' } },
-            ],
-          },
-        },
+      const searchLike = `%${search}%`;
+      where[Op.or] = [
+        { receiptNumber: { [Op.iLike]: searchLike } },
+        { transactionId: { [Op.iLike]: searchLike } }
       ];
+      // We can also search in Student fields
+      include[0] = {
+        ...include[0],
+        where: {
+          [Op.or]: [
+            { fullName: { [Op.iLike]: searchLike } },
+            { studentId: { [Op.iLike]: searchLike } }
+          ]
+        },
+        required: false // Optional OR relation can be tricky, keep it required: false unless fully matched
+      };
     }
 
-    const [payments, total] = await Promise.all([
-      prisma.payment.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { paymentDate: 'desc' },
-        include: {
-          student: true,
-          feeRecord: {
-            include: { course: true },
-          },
-        },
-      }),
-      prisma.payment.count({ where }),
-    ]);
+    const { rows: payments, count: total } = await Payment.findAndCountAll({
+      where,
+      limit,
+      offset,
+      order: [['paymentDate', 'DESC']],
+      include,
+      distinct: true
+    });
 
     return {
-      payments,
+      payments: payments.map(p => p.get({ plain: true })),
       total,
       page,
       limit,
@@ -238,59 +255,66 @@ class FeeRepository {
   }
 
   async getPaymentsByStudentId(studentId) {
-    return prisma.payment.findMany({
+    const payments = await Payment.findAll({
       where: { studentId },
-      orderBy: { paymentDate: 'desc' },
-      include: {
-        feeRecord: {
-          include: { course: true },
-        },
-      },
+      order: [['paymentDate', 'DESC']],
+      include: [
+        {
+          model: StudentFee,
+          as: 'feeRecord',
+          include: [{ model: Course, as: 'course' }]
+        }
+      ]
     });
+    return payments.map(p => p.get({ plain: true }));
   }
 
   // ============================================
   // REFUND OPERATIONS
   // ============================================
   async createRefundRequest(data) {
-    return prisma.refundRequest.create({
-      data,
-      include: {
-        student: true,
-        payment: true,
-      },
+    const request = await RefundRequest.create(data);
+    const refreshed = await RefundRequest.findByPk(request.id, {
+      include: [
+        { model: Student, as: 'student' },
+        { model: Payment, as: 'payment' }
+      ]
     });
+    return refreshed.get({ plain: true });
   }
 
   async getRefundRequestById(id) {
-    return prisma.refundRequest.findUnique({
-      where: { id },
-      include: {
-        student: true,
-        payment: true,
-      },
+    const request = await RefundRequest.findByPk(id, {
+      include: [
+        { model: Student, as: 'student' },
+        { model: Payment, as: 'payment' }
+      ]
     });
+    return request ? request.get({ plain: true }) : null;
   }
 
   async getRefundRequests() {
-    return prisma.refundRequest.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: {
-        student: true,
-        payment: true,
-      },
+    const requests = await RefundRequest.findAll({
+      order: [['createdAt', 'DESC']],
+      include: [
+        { model: Student, as: 'student' },
+        { model: Payment, as: 'payment' }
+      ]
     });
+    return requests.map(r => r.get({ plain: true }));
   }
 
   async updateRefundRequest(id, data) {
-    return prisma.refundRequest.update({
-      where: { id },
-      data,
-      include: {
-        student: true,
-        payment: true,
-      },
+    const request = await RefundRequest.findByPk(id);
+    if (!request) return null;
+    await request.update(data);
+    const refreshed = await RefundRequest.findByPk(id, {
+      include: [
+        { model: Student, as: 'student' },
+        { model: Payment, as: 'payment' }
+      ]
     });
+    return refreshed.get({ plain: true });
   }
 
   // ============================================
@@ -299,91 +323,78 @@ class FeeRepository {
   async getFeeStats() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-
     const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
     const [
-      totalCollectedSummary,
-      todayCollectedSummary,
-      monthlyCollectedSummary,
-      pendingFeesSummary,
+      totalCollected,
+      todayCollection,
+      monthlyCollection,
+      pendingFees,
       overdueFeesCount,
       refundRequestsCount,
     ] = await Promise.all([
-      // Total collected
-      prisma.payment.aggregate({
-        where: { status: 'SUCCESS' },
-        _sum: { amount: true },
-      }),
-      // Today's collection
-      prisma.payment.aggregate({
+      Payment.sum('amount', { where: { status: 'SUCCESS' } }),
+      Payment.sum('amount', {
         where: {
           status: 'SUCCESS',
-          paymentDate: { gte: today },
-        },
-        _sum: { amount: true },
+          paymentDate: { [Op.gte]: today }
+        }
       }),
-      // Monthly collection
-      prisma.payment.aggregate({
+      Payment.sum('amount', {
         where: {
           status: 'SUCCESS',
-          paymentDate: { gte: firstDayOfMonth },
-        },
-        _sum: { amount: true },
+          paymentDate: { [Op.gte]: firstDayOfMonth }
+        }
       }),
-      // Pending Fees
-      prisma.studentFee.aggregate({
-        _sum: { pendingAmount: true },
-      }),
-      // Overdue count
-      prisma.studentFee.count({
-        where: { status: 'OVERDUE' },
-      }),
-      // Refund requests count
-      prisma.refundRequest.count({
-        where: { status: 'PENDING' },
-      }),
+      StudentFee.sum('pendingAmount'),
+      StudentFee.count({ where: { status: 'OVERDUE' } }),
+      RefundRequest.count({ where: { status: 'PENDING' } }),
     ]);
 
     // Payment method distribution
-    const methodDistribution = await prisma.payment.groupBy({
-      by: ['paymentMethod'],
+    const methodDistribution = await Payment.findAll({
+      attributes: [
+        'paymentMethod',
+        [sequelize.fn('SUM', sequelize.col('amount')), 'totalAmount']
+      ],
       where: { status: 'SUCCESS' },
-      _sum: { amount: true },
+      group: ['paymentMethod']
     });
 
     // Course-wise collections
-    const courseWiseCollections = await prisma.studentFee.groupBy({
-      by: ['courseId'],
-      _sum: { paidAmount: true },
+    const courseWiseCollections = await StudentFee.findAll({
+      attributes: [
+        'courseId',
+        [sequelize.fn('SUM', sequelize.col('paid_amount')), 'totalPaid']
+      ],
+      group: ['courseId']
     });
 
     const enrichedCourseWise = await Promise.all(
       courseWiseCollections.map(async (item) => {
-        const course = await prisma.course.findUnique({
-          where: { id: item.courseId },
-          select: { name: true, code: true },
+        const course = await Course.findByPk(item.courseId, {
+          attributes: ['name', 'code']
         });
         return {
           courseName: course?.name || 'Unknown Course',
           courseCode: course?.code || '',
-          amount: item._sum.paidAmount || 0,
+          amount: parseFloat(item.getDataValue('totalPaid') || 0)
         };
       })
     );
 
     return {
-      totalCollected: totalCollectedSummary._sum.amount || 0,
-      todayCollection: todayCollectedSummary._sum.amount || 0,
-      monthlyCollection: monthlyCollectedSummary._sum.amount || 0,
-      pendingFees: pendingFeesSummary._sum.pendingAmount || 0,
+      totalCollected: totalCollected || 0,
+      todayCollection: todayCollection || 0,
+      monthlyCollection: monthlyCollection || 0,
+      pendingFees: pendingFees || 0,
       overdueFeesCount,
       refundRequestsCount,
       paymentMethodDistribution: methodDistribution.map((m) => ({
         method: m.paymentMethod,
-        amount: m._sum.amount || 0,
+        amount: parseFloat(m.getDataValue('totalAmount') || 0)
       })),
-      courseWiseRevenue: enrichedCourseWise,
+      courseWiseRevenue: enrichedCourseWise
     };
   }
 }

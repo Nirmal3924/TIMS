@@ -1,15 +1,10 @@
-const { Prisma } = require('../config/db');
-const { getPrisma } = require('../config/db');
-const models = require('../models');
-
-const prisma = getPrisma();
-const isSqlite = models.sequelize?.options?.dialect === 'sqlite';
+const { Op } = require('sequelize');
+const { sequelize, Student, Fee, StudentFee, Course, Attendance, Batch, Evaluation, Trainer, Certificate, Payment, RefundRequest } = require('../models');
 
 const toDate = (value) => {
   if (!value) {
     return null;
   }
-
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 };
@@ -19,13 +14,13 @@ const buildDateRange = (filters = {}, startKey = 'startDate', endKey = 'endDate'
   const endDate = toDate(filters[endKey]);
 
   if (!startDate && !endDate) {
-    return {};
+    return null;
   }
 
-  return {
-    gte: startDate || undefined,
-    lte: endDate || undefined,
-  };
+  const range = {};
+  if (startDate) range[Op.gte] = startDate;
+  if (endDate) range[Op.lte] = endDate;
+  return range;
 };
 
 const hasValue = (value) => value !== undefined && value !== null && value !== '';
@@ -36,18 +31,13 @@ const addTextSearch = (where, fields = [], search = '') => {
     return where;
   }
 
-  where.OR = fields.map((field) => ({
-    [field]: { contains: query, mode: 'insensitive' },
+  const searchLike = `%${query}%`;
+  where[Op.or] = fields.map((field) => ({
+    [field]: { [Op.iLike]: searchLike },
   }));
 
   return where;
 };
-
-const groupToMap = (rows = [], keyField = 'status', countField = '_count') =>
-  rows.reduce((accumulator, row) => {
-    accumulator[row[keyField]] = row[countField]?.id || row[countField] || 0;
-    return accumulator;
-  }, {});
 
 class ReportRepository {
   // ============================================
@@ -97,85 +87,88 @@ class ReportRepository {
     if (hasValue(filters.status) && filters.status !== 'All') {
       where.status = filters.status;
     }
-
     if (hasValue(filters.course)) {
       where.course = filters.course;
     }
-
     if (hasValue(filters.batch)) {
       where.batch = filters.batch;
     }
-
     if (hasValue(filters.studentId)) {
-      where.studentId = { contains: String(filters.studentId), mode: 'insensitive' };
+      where.studentId = { [Op.iLike]: `%${filters.studentId}%` };
     }
 
     addTextSearch(where, ['fullName', 'email', 'phone', 'studentId', 'course', 'batch', 'college'], filters.search);
 
     const joiningDateRange = buildDateRange(filters, 'startDate', 'endDate');
-    if (Object.keys(joiningDateRange).length) {
+    if (joiningDateRange) {
       where.joiningDate = joiningDateRange;
     }
 
-    const [total, active, inactive, recentAdmissions, byCourse, byBatch] = await Promise.all([
-      prisma.student.count({ where }),
-      prisma.student.count({ where: { ...where, status: 'Active' } }),
-      prisma.student.count({ where: { ...where, status: 'Inactive' } }),
-      prisma.student.count({
+    const [total, active, inactive, recentAdmissions] = await Promise.all([
+      Student.count({ where }),
+      Student.count({ where: { ...where, status: 'Active' } }),
+      Student.count({ where: { ...where, status: 'Inactive' } }),
+      Student.count({
         where: {
           ...where,
           joiningDate: {
-            gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+            [Op.gte]: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
           },
         },
       }),
-      prisma.student.groupBy({
-        by: ['course'],
-        where,
-        _count: { id: true },
-        orderBy: { _count: { id: 'desc' } },
-        take: 10,
-      }),
-      prisma.student.groupBy({
-        by: ['batch'],
-        where,
-        _count: { id: true },
-        orderBy: { _count: { id: 'desc' } },
-        take: 10,
-      }),
     ]);
 
-    const admissionTrend = isSqlite
-      ? await prisma.$queryRawUnsafe(`
-          SELECT
-            strftime('%Y-%m', "joining_date") AS bucket,
-            CAST(COUNT(*) AS INT) AS count
-          FROM "students"
-          WHERE 1=1
-            ${filters.startDate ? `AND "joining_date" >= '${new Date(filters.startDate).toISOString()}'` : ''}
-            ${filters.endDate ? `AND "joining_date" <= '${new Date(filters.endDate).toISOString()}'` : ''}
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `)
-      : await prisma.$queryRaw`
-          SELECT
-            TO_CHAR(DATE_TRUNC('month', "joining_date"), 'YYYY-MM') AS bucket,
-            COUNT(*)::int AS count
-          FROM "students"
-          WHERE (${filters.startDate ? Prisma.sql`"joining_date" >= ${new Date(filters.startDate)}` : Prisma.sql`TRUE`})
-            AND (${filters.endDate ? Prisma.sql`"joining_date" <= ${new Date(filters.endDate)}` : Prisma.sql`TRUE`})
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `;
+    // Group by course
+    const byCourseRaw = await Student.findAll({
+      attributes: ['course', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
+      where,
+      group: ['course'],
+      order: [[sequelize.literal('count'), 'DESC']],
+      limit: 10,
+    });
+
+    // Group by batch
+    const byBatchRaw = await Student.findAll({
+      attributes: ['batch', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
+      where,
+      group: ['batch'],
+      order: [[sequelize.literal('count'), 'DESC']],
+      limit: 10,
+    });
+
+    const bucketExpr = sequelize.fn('TO_CHAR', sequelize.col('joining_date'), 'YYYY-MM');
+
+    const admissionTrendRaw = await Student.findAll({
+      attributes: [
+        [bucketExpr, 'bucket'],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+      ],
+      where: {
+        ...where,
+        joiningDate: { [Op.ne]: null }
+      },
+      group: [sequelize.literal('bucket')],
+      order: [[sequelize.literal('bucket'), 'ASC']],
+      raw: true
+    });
 
     return {
       total,
       active,
       inactive,
       recentAdmissions,
-      byCourse: byCourse.map((item) => ({ course: item.course || 'Unknown', count: item._count.id })),
-      byBatch: byBatch.map((item) => ({ batch: item.batch || 'Unknown', count: item._count.id })),
-      admissionTrend,
+      byCourse: byCourseRaw.map(item => ({
+        course: item.getDataValue('course') || 'Unknown',
+        count: parseInt(item.getDataValue('count') || 0, 10)
+      })),
+      byBatch: byBatchRaw.map(item => ({
+        batch: item.getDataValue('batch') || 'Unknown',
+        count: parseInt(item.getDataValue('count') || 0, 10)
+      })),
+      admissionTrend: admissionTrendRaw.map(item => ({
+        bucket: item.bucket,
+        count: parseInt(item.count || 0, 10)
+      }))
     };
   }
 
@@ -185,34 +178,31 @@ class ReportRepository {
 
     const where = {
       joiningDate: {
-        gte: toDate(filters.startDate) || startDate,
-        lte: toDate(filters.endDate) || undefined,
-      },
+        [Op.gte]: toDate(filters.startDate) || startDate,
+      }
     };
+    const endDate = toDate(filters.endDate);
+    if (endDate) {
+      where.joiningDate[Op.lte] = endDate;
+    }
 
-    const rows = isSqlite
-      ? await prisma.$queryRawUnsafe(`
-          SELECT
-            strftime('%Y-%m', "joining_date") AS bucket,
-            CAST(COUNT(*) AS INT) AS count
-          FROM "students"
-          WHERE "joining_date" >= '${new Date(where.joiningDate.gte).toISOString()}'
-            ${where.joiningDate.lte ? `AND "joining_date" <= '${new Date(where.joiningDate.lte).toISOString()}'` : ''}
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `)
-      : await prisma.$queryRaw`
-          SELECT
-            TO_CHAR(DATE_TRUNC('month', "joining_date"), 'YYYY-MM') AS bucket,
-            COUNT(*)::int AS count
-          FROM "students"
-          WHERE "joining_date" >= ${where.joiningDate.gte}
-            ${where.joiningDate.lte ? Prisma.sql`AND "joining_date" <= ${where.joiningDate.lte}` : Prisma.empty}
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `;
+    const bucketExpr = sequelize.fn('TO_CHAR', sequelize.col('joining_date'), 'YYYY-MM');
 
-    return rows;
+    const rows = await Student.findAll({
+      attributes: [
+        [bucketExpr, 'bucket'],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+      ],
+      where,
+      group: [sequelize.literal('bucket')],
+      order: [[sequelize.literal('bucket'), 'ASC']],
+      raw: true
+    });
+
+    return rows.map(r => ({
+      bucket: r.bucket,
+      count: parseInt(r.count || 0, 10)
+    }));
   }
 
   // ============================================
@@ -221,130 +211,132 @@ class ReportRepository {
 
   async getFeeSummary(filters = {}) {
     const where = {};
-    const studentRelationFilter = {};
+    const studentWhere = {};
 
     if (hasValue(filters.status) && filters.status !== 'All') {
       where.status = filters.status;
     }
-
     if (hasValue(filters.studentId)) {
       where.studentId = filters.studentId;
     }
-
     if (hasValue(filters.feeType)) {
-      where.feeType = { contains: String(filters.feeType), mode: 'insensitive' };
+      where.feeType = { [Op.iLike]: `%${filters.feeType}%` };
     }
-
     if (hasValue(filters.batch)) {
-      studentRelationFilter.batch = filters.batch;
+      studentWhere.batch = filters.batch;
     }
-
     if (hasValue(filters.course)) {
-      studentRelationFilter.course = filters.course;
-    }
-
-    if (Object.keys(studentRelationFilter).length) {
-      where.student = { is: studentRelationFilter };
+      studentWhere.course = filters.course;
     }
 
     addTextSearch(where, ['feeType', 'transactionId', 'receiptNumber', 'remarks'], filters.search);
 
     const dueDateRange = buildDateRange(filters, 'startDate', 'endDate');
-    if (Object.keys(dueDateRange).length) {
+    if (dueDateRange) {
       where.dueDate = dueDateRange;
     }
 
-    const [totalFees, paidFees, pendingFees, overdueFees, partialFees, amountTotals, byStatus, byFeeType] = await Promise.all([
-      prisma.fee.count({ where }),
-      prisma.fee.count({ where: { ...where, status: 'PAID' } }),
-      prisma.fee.count({ where: { ...where, status: 'PENDING' } }),
-      prisma.fee.count({ where: { ...where, status: 'OVERDUE' } }),
-      prisma.fee.count({ where: { ...where, status: 'PARTIAL' } }),
-      prisma.fee.aggregate({
+    const include = [];
+    if (Object.keys(studentWhere).length > 0) {
+      include.push({
+        model: Student,
+        as: 'student',
+        where: studentWhere,
+        required: true
+      });
+    }
+
+    const [totalFees, paidFees, pendingFees, overdueFees, partialFees, amountStats, byStatusRaw, byFeeTypeRaw] = await Promise.all([
+      Fee.count({ where, include }),
+      Fee.count({ where: { ...where, status: 'PAID' }, include }),
+      Fee.count({ where: { ...where, status: 'PENDING' }, include }),
+      Fee.count({ where: { ...where, status: 'OVERDUE' }, include }),
+      Fee.count({ where: { ...where, status: 'PARTIAL' }, include }),
+      Fee.findOne({
+        attributes: [
+          [sequelize.fn('SUM', sequelize.col('amount')), 'sumAmount'],
+          [sequelize.fn('SUM', sequelize.col('paid_amount')), 'sumPaidAmount'],
+          [sequelize.fn('SUM', sequelize.col('remaining_amount')), 'sumRemainingAmount']
+        ],
         where,
-        _sum: {
-          amount: true,
-          paidAmount: true,
-          remainingAmount: true,
-        },
+        include,
+        raw: true
       }),
-      prisma.fee.groupBy({
-        by: ['status'],
+      Fee.findAll({
+        attributes: [
+          'status',
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+          [sequelize.fn('SUM', sequelize.col('amount')), 'sumAmount'],
+          [sequelize.fn('SUM', sequelize.col('paid_amount')), 'sumPaidAmount'],
+          [sequelize.fn('SUM', sequelize.col('remaining_amount')), 'sumRemainingAmount']
+        ],
         where,
-        _count: { id: true },
-        _sum: { amount: true, paidAmount: true, remainingAmount: true },
+        include,
+        group: ['status']
       }),
-      prisma.fee.groupBy({
-        by: ['feeType'],
+      Fee.findAll({
+        attributes: [
+          'feeType',
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+          [sequelize.fn('SUM', sequelize.col('amount')), 'sumAmount'],
+          [sequelize.fn('SUM', sequelize.col('paid_amount')), 'sumPaidAmount'],
+          [sequelize.fn('SUM', sequelize.col('remaining_amount')), 'sumRemainingAmount']
+        ],
         where,
-        _count: { id: true },
-        _sum: { amount: true, paidAmount: true, remainingAmount: true },
-        orderBy: { _count: { id: 'desc' } },
-        take: 10,
-      }),
+        include,
+        group: ['feeType'],
+        order: [[sequelize.literal('count'), 'DESC']],
+        limit: 10
+      })
     ]);
 
-    const collectionRate = amountTotals._sum.amount
-      ? Number((((amountTotals._sum.paidAmount || 0) / amountTotals._sum.amount) * 100).toFixed(2))
-      : 0;
+    const sumAmount = parseFloat(amountStats?.sumAmount || 0);
+    const sumPaidAmount = parseFloat(amountStats?.sumPaidAmount || 0);
+    const sumRemainingAmount = parseFloat(amountStats?.sumRemainingAmount || 0);
 
-    const overdueAging = isSqlite
-      ? await prisma.$queryRawUnsafe(`
-          SELECT
-            CASE
-              WHEN "due_date" < datetime('now', '-90 days') THEN '90+ days'
-              WHEN "due_date" < datetime('now', '-60 days') THEN '60-90 days'
-              WHEN "due_date" < datetime('now', '-30 days') THEN '30-60 days'
-              ELSE '0-30 days'
-            END AS bucket,
-            CAST(COUNT(*) AS INT) AS count,
-            COALESCE(SUM("remaining_amount"), 0) AS amount
-          FROM "student_fees"
-          WHERE "remaining_amount" > 0
-          GROUP BY 1
-          ORDER BY 1
-        `)
-      : await prisma.$queryRaw`
-          SELECT
-            CASE
-              WHEN "due_date" < NOW() - INTERVAL '90 days' THEN '90+ days'
-              WHEN "due_date" < NOW() - INTERVAL '60 days' THEN '60-90 days'
-              WHEN "due_date" < NOW() - INTERVAL '30 days' THEN '30-60 days'
-              ELSE '0-30 days'
-            END AS bucket,
-            COUNT(*)::int AS count,
-            COALESCE(SUM("remaining_amount"), 0)::float AS amount
-          FROM "fees"
-          WHERE "remaining_amount" > 0
-          GROUP BY 1
-          ORDER BY 1
-        `;
+    const collectionRate = sumAmount ? Number(((sumPaidAmount / sumAmount) * 100).toFixed(2)) : 0;
 
-    const monthlyCollectionTrend = isSqlite
-      ? await prisma.$queryRawUnsafe(`
-          SELECT
-            strftime('%Y-%m', "paid_at") AS bucket,
-            CAST(COUNT(*) AS INT) AS count,
-            COALESCE(SUM("paid_amount"), 0) AS amount
-          FROM "student_fees"
-          WHERE "paid_at" IS NOT NULL
-            ${filters.startDate ? `AND "paid_at" >= '${new Date(filters.startDate).toISOString()}'` : ''}
-            ${filters.endDate ? `AND "paid_at" <= '${new Date(filters.endDate).toISOString()}'` : ''}
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `)
-      : await prisma.$queryRaw`
-          SELECT
-            TO_CHAR(DATE_TRUNC('month', "paid_at"), 'YYYY-MM') AS bucket,
-            COUNT(*)::int AS count,
-            COALESCE(SUM("paid_amount"), 0)::float AS amount
-          FROM "fees"
-          WHERE "paid_at" IS NOT NULL
-            ${filters.startDate ? Prisma.sql`AND "paid_at" >= ${new Date(filters.startDate)}` : Prisma.empty}
-            ${filters.endDate ? Prisma.sql`AND "paid_at" <= ${new Date(filters.endDate)}` : Prisma.empty}
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `;
+    // Overdue aging (relative to due_date)
+    const intervalExpr = (days) => `NOW() - INTERVAL '${days} days'`;
+
+    const overdueAging = await Fee.findAll({
+      attributes: [
+        [
+          sequelize.literal(`CASE
+            WHEN "due_date" < ${intervalExpr(90)} THEN '90+ days'
+            WHEN "due_date" < ${intervalExpr(60)} THEN '60-90 days'
+            WHEN "due_date" < ${intervalExpr(30)} THEN '30-60 days'
+            ELSE '0-30 days'
+          END`),
+          'bucket'
+        ],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+        [sequelize.fn('SUM', sequelize.col('remaining_amount')), 'amount']
+      ],
+      where: {
+        remainingAmount: { [Op.gt]: 0 }
+      },
+      group: [sequelize.literal('bucket')],
+      order: [sequelize.literal('bucket')],
+      raw: true
+    });
+
+    // Monthly collection trend (grouped by paid_at)
+    const paidAtBucket = sequelize.fn('TO_CHAR', sequelize.col('paid_at'), 'YYYY-MM');
+
+    const monthlyCollectionTrendRaw = await Fee.findAll({
+      attributes: [
+        [paidAtBucket, 'bucket'],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+        [sequelize.fn('SUM', sequelize.col('paid_amount')), 'amount']
+      ],
+      where: {
+        paidAt: { [Op.ne]: null }
+      },
+      group: [sequelize.literal('bucket')],
+      order: [[sequelize.literal('bucket'), 'ASC']],
+      raw: true
+    });
 
     return {
       totalFees,
@@ -352,47 +344,67 @@ class ReportRepository {
       pendingFees,
       overdueFees,
       partialFees,
-      totalAmount: amountTotals._sum.amount || 0,
-      totalPaidAmount: amountTotals._sum.paidAmount || 0,
-      totalRemainingAmount: amountTotals._sum.remainingAmount || 0,
+      totalAmount: sumAmount,
+      totalPaidAmount: sumPaidAmount,
+      totalRemainingAmount: sumRemainingAmount,
       collectionRate,
-      byStatus: byStatus.map((item) => ({
-        status: item.status,
-        count: item._count.id,
-        amount: item._sum.amount || 0,
-        paidAmount: item._sum.paidAmount || 0,
-        remainingAmount: item._sum.remainingAmount || 0,
+      byStatus: byStatusRaw.map(item => ({
+        status: item.getDataValue('status'),
+        count: parseInt(item.getDataValue('count') || 0, 10),
+        amount: parseFloat(item.getDataValue('sumAmount') || 0),
+        paidAmount: parseFloat(item.getDataValue('sumPaidAmount') || 0),
+        remainingAmount: parseFloat(item.getDataValue('sumRemainingAmount') || 0),
       })),
-      byFeeType: byFeeType.map((item) => ({
-        feeType: item.feeType || 'Unknown',
-        count: item._count.id,
-        amount: item._sum.amount || 0,
-        paidAmount: item._sum.paidAmount || 0,
-        remainingAmount: item._sum.remainingAmount || 0,
+      byFeeType: byFeeTypeRaw.map(item => ({
+        feeType: item.getDataValue('feeType') || 'Unknown',
+        count: parseInt(item.getDataValue('count') || 0, 10),
+        amount: parseFloat(item.getDataValue('sumAmount') || 0),
+        paidAmount: parseFloat(item.getDataValue('sumPaidAmount') || 0),
+        remainingAmount: parseFloat(item.getDataValue('sumRemainingAmount') || 0),
       })),
-      overdueAging,
-      monthlyCollectionTrend,
+      overdueAging: overdueAging.map(item => ({
+        bucket: item.bucket,
+        count: parseInt(item.count || 0, 10),
+        amount: parseFloat(item.amount || 0)
+      })),
+      monthlyCollectionTrend: monthlyCollectionTrendRaw.map(item => ({
+        bucket: item.bucket,
+        count: parseInt(item.count || 0, 10),
+        amount: parseFloat(item.amount || 0)
+      }))
     };
   }
 
   async getFeeAgingReport(filters = {}) {
-    const rows = await prisma.$queryRaw`
-      SELECT
-        CASE
-          WHEN "due_date" < NOW() - INTERVAL '90 days' THEN '90+ days'
-          WHEN "due_date" < NOW() - INTERVAL '60 days' THEN '60-90 days'
-          WHEN "due_date" < NOW() - INTERVAL '30 days' THEN '30-60 days'
-          ELSE '0-30 days'
-        END AS bucket,
-        COUNT(*)::int AS count,
-        COALESCE(SUM("remaining_amount"), 0)::float AS amount
-      FROM "fees"
-      WHERE "remaining_amount" > 0
-      GROUP BY 1
-      ORDER BY 1
-    `;
+    const intervalExpr = (days) => `NOW() - INTERVAL '${days} days'`;
 
-    return rows;
+    const overdueAging = await Fee.findAll({
+      attributes: [
+        [
+          sequelize.literal(`CASE
+            WHEN "due_date" < ${intervalExpr(90)} THEN '90+ days'
+            WHEN "due_date" < ${intervalExpr(60)} THEN '60-90 days'
+            WHEN "due_date" < ${intervalExpr(30)} THEN '30-60 days'
+            ELSE '0-30 days'
+          END`),
+          'bucket'
+        ],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+        [sequelize.fn('SUM', sequelize.col('remaining_amount')), 'amount']
+      ],
+      where: {
+        remainingAmount: { [Op.gt]: 0 }
+      },
+      group: [sequelize.literal('bucket')],
+      order: [sequelize.literal('bucket')],
+      raw: true
+    });
+
+    return overdueAging.map(item => ({
+      bucket: item.bucket,
+      count: parseInt(item.count || 0, 10),
+      amount: parseFloat(item.amount || 0)
+    }));
   }
 
   // ============================================
@@ -401,69 +413,69 @@ class ReportRepository {
 
   async getAttendanceSummary(filters = {}) {
     const where = {};
-    const studentRelationFilter = {};
-    const batchRelationFilter = {};
+    const studentWhere = {};
+    const batchWhere = {};
 
     if (hasValue(filters.studentId)) {
       where.studentId = filters.studentId;
     }
-
     if (hasValue(filters.batch)) {
-      batchRelationFilter.batchCode = filters.batch;
+      batchWhere.batchCode = filters.batch;
     }
-
     if (hasValue(filters.course)) {
-      studentRelationFilter.course = filters.course;
+      studentWhere.course = filters.course;
     }
 
-    if (Object.keys(studentRelationFilter).length) {
-      where.student = { is: studentRelationFilter };
+    const include = [];
+    if (Object.keys(studentWhere).length > 0) {
+      include.push({
+        model: Student,
+        as: 'student',
+        where: studentWhere,
+        required: true
+      });
     }
-
-    if (Object.keys(batchRelationFilter).length) {
-      where.batch = { is: batchRelationFilter };
+    if (Object.keys(batchWhere).length > 0) {
+      include.push({
+        model: Batch,
+        as: 'batch',
+        where: batchWhere,
+        required: true
+      });
     }
 
     const dateRange = buildDateRange(filters, 'startDate', 'endDate');
-    if (Object.keys(dateRange).length) {
+    if (dateRange) {
       where.date = dateRange;
     }
 
-    const [totalAttendance, presentCount, absentCount, lateCount, excusedCount, statusBreakdown, trend] = await Promise.all([
-      prisma.attendance.count({ where }),
-      prisma.attendance.count({ where: { ...where, status: 'PRESENT' } }),
-      prisma.attendance.count({ where: { ...where, status: 'ABSENT' } }),
-      prisma.attendance.count({ where: { ...where, status: 'LATE' } }),
-      prisma.attendance.count({ where: { ...where, status: 'EXCUSED' } }),
-      prisma.attendance.groupBy({
-        by: ['status'],
+    const [totalAttendance, presentCount, absentCount, lateCount, excusedCount, statusBreakdownRaw] = await Promise.all([
+      Attendance.count({ where, include }),
+      Attendance.count({ where: { ...where, status: 'PRESENT' }, include }),
+      Attendance.count({ where: { ...where, status: 'ABSENT' }, include }),
+      Attendance.count({ where: { ...where, status: 'LATE' }, include }),
+      Attendance.count({ where: { ...where, status: 'EXCUSED' }, include }),
+      Attendance.findAll({
+        attributes: ['status', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
         where,
-        _count: { id: true },
-      }),
-      isSqlite
-        ? prisma.$queryRawUnsafe(`
-            SELECT
-              strftime('%Y-%m', "date") AS bucket,
-              CAST(COUNT(*) AS INT) AS count
-            FROM "attendances"
-            WHERE 1 = 1
-              ${filters.startDate ? `AND "date" >= '${new Date(filters.startDate).toISOString()}'` : ''}
-              ${filters.endDate ? `AND "date" <= '${new Date(filters.endDate).toISOString()}'` : ''}
-            GROUP BY 1
-            ORDER BY 1 ASC
-          `)
-        : prisma.$queryRaw`
-            SELECT
-              TO_CHAR(DATE_TRUNC('month', "date"), 'YYYY-MM') AS bucket,
-              COUNT(*)::int AS count
-            FROM "attendances"
-            WHERE 1 = 1
-              ${filters.startDate ? Prisma.sql`AND "date" >= ${new Date(filters.startDate)}` : Prisma.empty}
-              ${filters.endDate ? Prisma.sql`AND "date" <= ${new Date(filters.endDate)}` : Prisma.empty}
-            GROUP BY 1
-            ORDER BY 1 ASC
-          `,
+        include,
+        group: ['status']
+      })
     ]);
+
+    const dateBucket = sequelize.fn('TO_CHAR', sequelize.col('date'), 'YYYY-MM');
+
+    const trendRaw = await Attendance.findAll({
+      attributes: [
+        [dateBucket, 'bucket'],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+      ],
+      where,
+      include,
+      group: [sequelize.literal('bucket')],
+      order: [[sequelize.literal('bucket'), 'ASC']],
+      raw: true
+    });
 
     return {
       totalAttendance,
@@ -474,21 +486,39 @@ class ReportRepository {
       attendanceRate: totalAttendance
         ? Number((((presentCount + lateCount) / totalAttendance) * 100).toFixed(2))
         : 0,
-      statusBreakdown: statusBreakdown.map((item) => ({ status: item.status, count: item._count.id })),
-      trend,
+      statusBreakdown: statusBreakdownRaw.map(item => ({
+        status: item.getDataValue('status'),
+        count: parseInt(item.getDataValue('count') || 0, 10)
+      })),
+      trend: trendRaw.map(item => ({
+        bucket: item.bucket,
+        count: parseInt(item.count || 0, 10)
+      }))
     };
   }
 
   async getAttendanceByBatch(filters = {}) {
-    const rows = await prisma.attendance.groupBy({
-      by: ['batchId', 'status'],
-      where: {
-        ...(hasValue(filters.studentId) ? { studentId: filters.studentId } : {}),
-      },
-      _count: { id: true },
+    const where = {};
+    if (hasValue(filters.studentId)) {
+      where.studentId = filters.studentId;
+    }
+
+    const rows = await Attendance.findAll({
+      attributes: [
+        'batchId',
+        'status',
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+      ],
+      where,
+      group: ['batchId', 'status'],
+      raw: true
     });
 
-    return rows;
+    return rows.map(r => ({
+      batchId: r.batchId,
+      status: r.status,
+      _count: { id: parseInt(r.count || 0, 10) }
+    }));
   }
 
   // ============================================
@@ -497,20 +527,14 @@ class ReportRepository {
 
   async getProjectSummary(filters = {}) {
     const where = {};
-    const courseRelationFilter = {};
+    const courseWhere = {};
 
     if (hasValue(filters.studentId)) {
       where.studentId = filters.studentId;
     }
-
     if (hasValue(filters.course)) {
-      courseRelationFilter.name = filters.course;
+      courseWhere.name = filters.course;
     }
-
-    if (Object.keys(courseRelationFilter).length) {
-      where.course = { is: courseRelationFilter };
-    }
-
     if (hasValue(filters.status) && filters.status !== 'All') {
       where.status = filters.status;
     }
@@ -518,26 +542,38 @@ class ReportRepository {
     addTextSearch(where, ['title', 'description', 'technology', 'githubUrl', 'liveUrl'], filters.search);
 
     const dateRange = buildDateRange(filters, 'startDate', 'endDate');
-    if (Object.keys(dateRange).length) {
+    if (dateRange) {
       where.submissionDate = dateRange;
     }
 
-    const [totalProjects, pendingProjects, inProgressProjects, completedProjects, evaluatedProjects, byStatus, byCourse] = await Promise.all([
-      prisma.project.count({ where }),
-      prisma.project.count({ where: { ...where, status: 'PENDING' } }),
-      prisma.project.count({ where: { ...where, status: 'IN_PROGRESS' } }),
-      prisma.project.count({ where: { ...where, status: 'COMPLETED' } }),
-      prisma.project.count({ where: { ...where, status: 'EVALUATED' } }),
-      prisma.project.groupBy({
-        by: ['status'],
+    const include = [];
+    if (Object.keys(courseWhere).length > 0) {
+      include.push({
+        model: Course,
+        as: 'course',
+        where: courseWhere,
+        required: true
+      });
+    }
+
+    const [totalProjects, pendingProjects, inProgressProjects, completedProjects, evaluatedProjects, byStatusRaw, byCourseRaw] = await Promise.all([
+      Project.count({ where, include }),
+      Project.count({ where: { ...where, status: 'PENDING' }, include }),
+      Project.count({ where: { ...where, status: 'IN_PROGRESS' }, include }),
+      Project.count({ where: { ...where, status: 'COMPLETED' }, include }),
+      Project.count({ where: { ...where, status: 'EVALUATED' }, include }),
+      Project.findAll({
+        attributes: ['status', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
         where,
-        _count: { id: true },
+        include,
+        group: ['status']
       }),
-      prisma.project.groupBy({
-        by: ['courseId'],
+      Project.findAll({
+        attributes: ['courseId', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
         where,
-        _count: { id: true },
-      }),
+        include,
+        group: ['courseId']
+      })
     ]);
 
     return {
@@ -546,49 +582,72 @@ class ReportRepository {
       inProgressProjects,
       completedProjects,
       evaluatedProjects,
-      byStatus: byStatus.map((item) => ({ status: item.status, count: item._count.id })),
-      byCourse,
+      byStatus: byStatusRaw.map(item => ({
+        status: item.getDataValue('status'),
+        count: parseInt(item.getDataValue('count') || 0, 10)
+      })),
+      byCourse: byCourseRaw.map(item => ({
+        courseId: item.getDataValue('courseId'),
+        _count: { id: parseInt(item.getDataValue('count') || 0, 10) }
+      }))
     };
   }
 
   async getProjectEvaluationSummary(filters = {}) {
     const where = {};
-    const projectRelationFilter = {};
+    const projectWhere = {};
 
     if (hasValue(filters.trainerId)) {
       where.trainerId = filters.trainerId;
     }
-
     if (hasValue(filters.courseId)) {
-      projectRelationFilter.courseId = filters.courseId;
+      projectWhere.courseId = filters.courseId;
     }
 
-    if (Object.keys(projectRelationFilter).length) {
-      where.project = { is: projectRelationFilter };
+    const include = [];
+    if (Object.keys(projectWhere).length > 0) {
+      include.push({
+        model: Project,
+        as: 'project',
+        where: projectWhere,
+        required: true
+      });
     }
 
-    const [totalEvaluations, averageMarks, byTrainer] = await Promise.all([
-      prisma.evaluation.count({ where }),
-      prisma.evaluation.aggregate({
+    const [totalEvaluations, stats, byTrainerRaw] = await Promise.all([
+      Evaluation.count({ where, include }),
+      Evaluation.findOne({
+        attributes: [
+          [sequelize.fn('AVG', sequelize.col('marks')), 'avgMarks'],
+          [sequelize.fn('SUM', sequelize.col('marks')), 'sumMarks']
+        ],
         where,
-        _avg: { marks: true },
-        _sum: { marks: true },
+        include,
+        raw: true
       }),
-      prisma.evaluation.groupBy({
-        by: ['trainerId'],
+      Evaluation.findAll({
+        attributes: [
+          'trainerId',
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+          [sequelize.fn('AVG', sequelize.col('marks')), 'avgMarks']
+        ],
         where,
-        _count: { id: true },
-        _avg: { marks: true },
-        orderBy: { _count: { id: 'desc' } },
-        take: 10,
-      }),
+        include,
+        group: ['trainerId'],
+        order: [[sequelize.literal('count'), 'DESC']],
+        limit: 10
+      })
     ]);
 
     return {
       totalEvaluations,
-      averageMarks: averageMarks._avg.marks || 0,
-      totalMarks: averageMarks._sum.marks || 0,
-      byTrainer,
+      averageMarks: parseFloat(stats?.avgMarks || 0),
+      totalMarks: parseFloat(stats?.sumMarks || 0),
+      byTrainer: byTrainerRaw.map(item => ({
+        trainerId: item.getDataValue('trainerId'),
+        _count: { id: parseInt(item.getDataValue('count') || 0, 10) },
+        _avg: { marks: parseFloat(item.getDataValue('avgMarks') || 0) }
+      }))
     };
   }
 
@@ -602,59 +661,45 @@ class ReportRepository {
     if (hasValue(filters.studentId)) {
       where.studentId = filters.studentId;
     }
-
     if (hasValue(filters.status) && filters.status !== 'All') {
       where.status = filters.status;
     }
-
     if (hasValue(filters.course)) {
-      where.course = { contains: String(filters.course), mode: 'insensitive' };
+      where.course = { [Op.iLike]: `%${filters.course}%` };
     }
-
     if (hasValue(filters.batch)) {
-      where.batch = { contains: String(filters.batch), mode: 'insensitive' };
+      where.batch = { [Op.iLike]: `%${filters.batch}%` };
     }
 
     const dateRange = buildDateRange(filters, 'startDate', 'endDate');
-    if (Object.keys(dateRange).length) {
+    if (dateRange) {
       where.issueDate = dateRange;
     }
 
-    const [totalCertificates, issuedCertificates, pendingCertificates, revokedCertificates, byStatus] = await Promise.all([
-      prisma.certificate.count({ where }),
-      prisma.certificate.count({ where: { ...where, status: 'ISSUED' } }),
-      prisma.certificate.count({ where: { ...where, status: 'PENDING' } }),
-      prisma.certificate.count({ where: { ...where, status: 'REVOKED' } }),
-      prisma.certificate.groupBy({
-        by: ['status'],
+    const [totalCertificates, issuedCertificates, pendingCertificates, revokedCertificates, byStatusRaw] = await Promise.all([
+      Certificate.count({ where }),
+      Certificate.count({ where: { ...where, status: 'ISSUED' } }),
+      Certificate.count({ where: { ...where, status: 'PENDING' } }),
+      Certificate.count({ where: { ...where, status: 'REVOKED' } }),
+      Certificate.findAll({
+        attributes: ['status', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
         where,
-        _count: { id: true },
-      }),
+        group: ['status']
+      })
     ]);
 
-    const issuanceTrend = isSqlite
-      ? await prisma.$queryRawUnsafe(`
-          SELECT
-            strftime('%Y-%m', "issue_date") AS bucket,
-            CAST(COUNT(*) AS INT) AS count
-          FROM "certificates"
-          WHERE 1 = 1
-            ${filters.startDate ? `AND "issue_date" >= '${new Date(filters.startDate).toISOString()}'` : ''}
-            ${filters.endDate ? `AND "issue_date" <= '${new Date(filters.endDate).toISOString()}'` : ''}
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `)
-      : await prisma.$queryRaw`
-          SELECT
-            TO_CHAR(DATE_TRUNC('month', "issue_date"), 'YYYY-MM') AS bucket,
-            COUNT(*)::int AS count
-          FROM "certificates"
-          WHERE 1 = 1
-            ${filters.startDate ? Prisma.sql`AND "issue_date" >= ${new Date(filters.startDate)}` : Prisma.empty}
-            ${filters.endDate ? Prisma.sql`AND "issue_date" <= ${new Date(filters.endDate)}` : Prisma.empty}
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `;
+    const issueDateBucket = sequelize.fn('TO_CHAR', sequelize.col('issue_date'), 'YYYY-MM');
+
+    const trendRaw = await Certificate.findAll({
+      attributes: [
+        [issueDateBucket, 'bucket'],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+      ],
+      where,
+      group: [sequelize.literal('bucket')],
+      order: [[sequelize.literal('bucket'), 'ASC']],
+      raw: true
+    });
 
     return {
       totalCertificates,
@@ -662,8 +707,14 @@ class ReportRepository {
       pendingCertificates,
       revokedCertificates,
       issuanceRate: totalCertificates ? Number(((issuedCertificates / totalCertificates) * 100).toFixed(2)) : 0,
-      byStatus: byStatus.map((item) => ({ status: item.status, count: item._count.id })),
-      issuanceTrend,
+      byStatus: byStatusRaw.map(item => ({
+        status: item.getDataValue('status'),
+        count: parseInt(item.getDataValue('count') || 0, 10)
+      })),
+      issuanceTrend: trendRaw.map(item => ({
+        bucket: item.bucket,
+        count: parseInt(item.count || 0, 10)
+      }))
     };
   }
 
@@ -675,76 +726,86 @@ class ReportRepository {
     const startDate = new Date();
     startDate.setMonth(startDate.getMonth() - months);
 
-    const rows = isSqlite
-      ? await prisma.$queryRawUnsafe(`
-          SELECT
-            strftime('%Y-%m', "paid_at") AS bucket,
-            CAST(COUNT(*) AS INT) AS count,
-            COALESCE(SUM("paid_amount"), 0) AS amount
-          FROM "student_fees"
-          WHERE "paid_at" IS NOT NULL
-            AND "paid_at" >= '${new Date(toDate(filters.startDate) || startDate).toISOString()}'
-            ${filters.endDate ? `AND "paid_at" <= '${new Date(filters.endDate).toISOString()}'` : ''}
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `)
-      : await prisma.$queryRaw`
-          SELECT
-            TO_CHAR(DATE_TRUNC('month', "paid_at"), 'YYYY-MM') AS bucket,
-            COUNT(*)::int AS count,
-            COALESCE(SUM("paid_amount"), 0)::float AS amount
-          FROM "fees"
-          WHERE "paid_at" IS NOT NULL
-            AND "paid_at" >= ${toDate(filters.startDate) || startDate}
-            ${filters.endDate ? Prisma.sql`AND "paid_at" <= ${new Date(filters.endDate)}` : Prisma.empty}
-          GROUP BY 1
-          ORDER BY 1 ASC
-        `;
+    const where = {
+      paidAt: {
+        [Op.ne]: null,
+        [Op.gte]: toDate(filters.startDate) || startDate
+      }
+    };
+    if (filters.endDate) {
+      where.paidAt[Op.lte] = new Date(filters.endDate);
+    }
 
-    return rows;
+    const paidAtBucket = sequelize.fn('TO_CHAR', sequelize.col('paid_at'), 'YYYY-MM');
+
+    const rows = await Fee.findAll({
+      attributes: [
+        [paidAtBucket, 'bucket'],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+        [sequelize.fn('SUM', sequelize.col('paid_amount')), 'amount']
+      ],
+      where,
+      group: [sequelize.literal('bucket')],
+      order: [[sequelize.literal('bucket'), 'ASC']],
+      raw: true
+    });
+
+    return rows.map(r => ({
+      bucket: r.bucket,
+      count: parseInt(r.count || 0, 10),
+      amount: parseFloat(r.amount || 0)
+    }));
   }
 
   async getTopCoursesByEnrollment(limit = 10) {
-    const courses = await prisma.enrollment.groupBy({
-      by: ['courseId'],
-      _count: { id: true },
-      orderBy: { _count: { id: 'desc' } },
-      take: limit,
+    const stats = await Enrollment.findAll({
+      attributes: [
+        'courseId',
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+      ],
+      group: ['courseId'],
+      order: [[sequelize.literal('count'), 'DESC']],
+      limit,
+      raw: true
     });
 
-    return courses;
+    return stats.map(r => ({
+      courseId: r.courseId,
+      _count: { id: parseInt(r.count || 0, 10) }
+    }));
   }
 
   async getBatchPerformance(filters = {}) {
     const where = {};
-    const courseRelationFilter = {};
+    const courseWhere = {};
 
     if (hasValue(filters.course)) {
-      courseRelationFilter.name = filters.course;
+      courseWhere.name = filters.course;
     }
 
-    if (Object.keys(courseRelationFilter).length) {
-      where.course = { is: courseRelationFilter };
+    const include = [{ model: Course, as: 'course' }, { model: Trainer, as: 'trainer' }];
+    if (Object.keys(courseWhere).length > 0) {
+      include[0].where = courseWhere;
+      include[0].required = true;
     }
 
-    const rows = await prisma.batch.findMany({
+    const rows = await Batch.findAll({
       where,
-      include: {
-        course: true,
-        trainer: true,
-        _count: {
-          select: {
-            enrollments: true,
-            attendances: true,
-            assignments: true,
-          },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 20,
+      include,
+      order: [['createdAt', 'DESC']],
+      limit: 20
     });
 
-    return rows;
+    return await Promise.all(rows.map(async (batch) => {
+      const plain = batch.get({ plain: true });
+      const [enrollments, attendances, assignments] = await Promise.all([
+        Enrollment.count({ where: { batchId: batch.id } }),
+        Attendance.count({ where: { batchId: batch.id } }),
+        Assignment.count({ where: { batchId: batch.id } })
+      ]);
+      plain._count = { enrollments, attendances, assignments };
+      return plain;
+    }));
   }
 
   async getOperationalSummary(filters = {}) {
@@ -766,31 +827,15 @@ class ReportRepository {
   // ============================================
 
   async getStudentPerformanceTracker(filters = {}) {
-    const where = {};
-    const studentRelationFilter = {};
-
-    if (hasValue(filters.studentId)) {
-      where.studentId = filters.studentId;
-    }
-
-    if (hasValue(filters.course)) {
-      studentRelationFilter.course = filters.course;
-    }
-
-    if (hasValue(filters.batch)) {
-      studentRelationFilter.batch = filters.batch;
-    }
-
-    if (Object.keys(studentRelationFilter).length) {
-      where.student = { is: studentRelationFilter };
-    }
-
-    const [totalProjects, avgMarks, attendanceStats] = await Promise.all([
-      prisma.project.count({ where: { studentId: filters.studentId } }),
-      prisma.evaluation.aggregate({
+    const [totalProjects, avgMarksStats, attendanceStats] = await Promise.all([
+      Project.count({ where: { studentId: filters.studentId } }),
+      Evaluation.findOne({
+        attributes: [
+          [sequelize.fn('AVG', sequelize.col('marks')), 'avgMarks'],
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+        ],
         where: { studentId: filters.studentId },
-        _avg: { marks: true },
-        _count: { id: true },
+        raw: true
       }),
       this.getAttendanceSummary(filters),
     ]);
@@ -798,8 +843,8 @@ class ReportRepository {
     return {
       studentId: filters.studentId,
       totalProjects,
-      averageMarks: avgMarks._avg.marks || 0,
-      totalEvaluations: avgMarks._count.id,
+      averageMarks: parseFloat(avgMarksStats?.avgMarks || 0),
+      totalEvaluations: parseInt(avgMarksStats?.count || 0, 10),
       attendanceRate: attendanceStats.attendanceRate,
       lastUpdated: new Date().toISOString(),
     };
@@ -807,83 +852,81 @@ class ReportRepository {
 
   async getCourseCompletionAnalytics(filters = {}) {
     const where = {};
-
     if (hasValue(filters.course)) {
-      where.name = { contains: filters.course, mode: 'insensitive' };
+      where.name = { [Op.iLike]: `%${filters.course}%` };
     }
 
-    const courses = await prisma.course.findMany({
-      where,
-      include: {
-        _count: {
-          select: {
-            batches: true,
-            enrollments: true,
-          },
-        },
-      },
-    });
+    const courses = await Course.findAll({ where });
 
-    return courses.map((course) => ({
-      courseId: course.id,
-      courseName: course.name,
-      totalBatches: course._count.batches,
-      totalEnrollments: course._count.enrollments,
-      completionRate: course._count.enrollments > 0 
-        ? Math.min(100, Math.floor((course._count.enrollments / (course.capacity || 1)) * 100)) 
-        : 0,
+    return await Promise.all(courses.map(async (course) => {
+      const [batchesCount, enrollmentsCount] = await Promise.all([
+        Batch.count({ where: { courseId: course.id } }),
+        Enrollment.count({ where: { courseId: course.id } })
+      ]);
+
+      return {
+        courseId: course.id,
+        courseName: course.name,
+        totalBatches: batchesCount,
+        totalEnrollments: enrollmentsCount,
+        completionRate: enrollmentsCount > 0 
+          ? Math.min(100, Math.floor((enrollmentsCount / (course.capacity || 1)) * 100)) 
+          : 0,
+      };
     }));
   }
 
   async getTrainerEfficiencyReport(filters = {}) {
     const where = {};
-
     if (hasValue(filters.trainerId)) {
       where.id = filters.trainerId;
     }
 
-    const trainers = await prisma.trainer.findMany({
+    const trainers = await Trainer.findAll({
       where,
-      include: {
-        _count: {
-          select: {
-            batches: true,
-            evaluations: true,
-          },
-        },
-        batches: {
-          include: {
-            _count: { select: { enrollments: true } },
-          },
-        },
-      },
-      take: 20,
+      limit: 20
     });
 
-    return trainers.map((trainer) => ({
-      trainerId: trainer.id,
-      trainerName: trainer.fullName,
-      totalBatches: trainer._count.batches,
-      totalStudents: trainer.batches.reduce((sum, b) => sum + b._count.enrollments, 0),
-      totalEvaluations: trainer._count.evaluations,
-      efficiencyScore: trainer._count.batches > 0 ? Math.min(100, trainer._count.evaluations / trainer._count.batches * 10) : 0,
+    return await Promise.all(trainers.map(async (trainer) => {
+      const [batchesCount, evaluationsCount, batches] = await Promise.all([
+        Batch.count({ where: { trainerId: trainer.id } }),
+        Evaluation.count({ where: { trainerId: trainer.id } }),
+        Batch.findAll({ where: { trainerId: trainer.id } })
+      ]);
+
+      let totalStudents = 0;
+      for (const b of batches) {
+        totalStudents += await Enrollment.count({ where: { batchId: b.id } });
+      }
+
+      return {
+        trainerId: trainer.id,
+        trainerName: trainer.fullName,
+        totalBatches: batchesCount,
+        totalStudents,
+        totalEvaluations: evaluationsCount,
+        efficiencyScore: batchesCount > 0 ? Math.min(100, (evaluationsCount / batchesCount) * 10) : 0,
+      };
     }));
   }
 
   async getRealTimeAttendanceTracker(date = new Date()) {
     const targetDate = toDate(date) || new Date();
-    const where = { date: targetDate };
+    targetDate.setHours(0, 0, 0, 0);
 
-    const [totalMarked, present, absent, late, byBatch] = await Promise.all([
-      prisma.attendance.count({ where }),
-      prisma.attendance.count({ where: { ...where, status: 'PRESENT' } }),
-      prisma.attendance.count({ where: { ...where, status: 'ABSENT' } }),
-      prisma.attendance.count({ where: { ...where, status: 'LATE' } }),
-      prisma.attendance.groupBy({
-        by: ['batchId'],
-        where,
-        _count: { id: true },
-      }),
+    const [totalMarked, present, absent, late, byBatchRaw] = await Promise.all([
+      Attendance.count({ where: { date: targetDate } }),
+      Attendance.count({ where: { date: targetDate, status: 'PRESENT' } }),
+      Attendance.count({ where: { date: targetDate, status: 'ABSENT' } }),
+      Attendance.count({ where: { date: targetDate, status: 'LATE' } }),
+      Attendance.findAll({
+        attributes: [
+          'batchId',
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+        ],
+        where: { date: targetDate },
+        group: ['batchId']
+      })
     ]);
 
     return {
@@ -893,7 +936,10 @@ class ReportRepository {
       absent,
       late,
       presentRate: totalMarked > 0 ? Number(((present / totalMarked) * 100).toFixed(2)) : 0,
-      byBatch,
+      byBatch: byBatchRaw.map(item => ({
+        batchId: item.getDataValue('batchId'),
+        _count: { id: parseInt(item.getDataValue('count') || 0, 10) }
+      })),
       lastSyncedAt: new Date().toISOString(),
     };
   }
@@ -903,47 +949,56 @@ class ReportRepository {
     const next30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     const next90Days = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
-    const [dueNext30Days, dueNext90Days, overdueTotal] = await Promise.all([
-      prisma.fee.aggregate({
+    const [due30, due90, overdue] = await Promise.all([
+      Fee.findOne({
+        attributes: [
+          [sequelize.fn('SUM', sequelize.col('remaining_amount')), 'sumRemaining'],
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+        ],
         where: {
-          dueDate: { gte: now, lte: next30Days },
-          status: 'PENDING',
+          dueDate: { [Op.gte]: now, [Op.lte]: next30Days },
+          status: 'PENDING'
         },
-        _sum: { remainingAmount: true },
-        _count: { id: true },
+        raw: true
       }),
-      prisma.fee.aggregate({
+      Fee.findOne({
+        attributes: [
+          [sequelize.fn('SUM', sequelize.col('remaining_amount')), 'sumRemaining'],
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+        ],
         where: {
-          dueDate: { gte: now, lte: next90Days },
-          status: 'PENDING',
+          dueDate: { [Op.gte]: now, [Op.lte]: next90Days },
+          status: 'PENDING'
         },
-        _sum: { remainingAmount: true },
-        _count: { id: true },
+        raw: true
       }),
-      prisma.fee.aggregate({
+      Fee.findOne({
+        attributes: [
+          [sequelize.fn('SUM', sequelize.col('remaining_amount')), 'sumRemaining'],
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+        ],
         where: {
-          dueDate: { lt: now },
-          status: { in: ['PENDING', 'OVERDUE'] },
+          dueDate: { [Op.lt]: now },
+          status: { [Op.in]: ['PENDING', 'OVERDUE'] }
         },
-        _sum: { remainingAmount: true },
-        _count: { id: true },
-      }),
+        raw: true
+      })
     ]);
 
     return {
       generatedAt: now.toISOString(),
       next30Days: {
-        amount: dueNext30Days._sum.remainingAmount || 0,
-        count: dueNext30Days._count.id,
+        amount: parseFloat(due30?.sumRemaining || 0),
+        count: parseInt(due30?.count || 0, 10)
       },
       next90Days: {
-        amount: dueNext90Days._sum.remainingAmount || 0,
-        count: dueNext90Days._count.id,
+        amount: parseFloat(due90?.sumRemaining || 0),
+        count: parseInt(due90?.count || 0, 10)
       },
       overdue: {
-        amount: overdueTotal._sum.remainingAmount || 0,
-        count: overdueTotal._count.id,
-      },
+        amount: parseFloat(overdue?.sumRemaining || 0),
+        count: parseInt(overdue?.count || 0, 10)
+      }
     };
   }
 }

@@ -1,5 +1,6 @@
 const userRepository = require('../repositories/user.repository');
 const AppError = require('../utils/AppError');
+const { sequelize, User, Trainer, HrProfile } = require('../models');
 
 class AdminController {
   // Get user statistics
@@ -72,71 +73,69 @@ class AdminController {
     try {
       const { userId } = req.params;
       const adminId = req.user.id;
-      const { getPrisma } = require('../config/db');
-      const prisma = getPrisma();
 
-      const result = await prisma.$transaction(async (tx) => {
+      const result = await sequelize.transaction(async (t) => {
         // 1. Update user approval status
-        const user = await tx.user.update({
-          where: { id: userId },
-          data: {
-            status: 'APPROVED',
-            isApproved: true,
-            approvedBy: adminId,
-            approvedAt: new Date(),
-            rejectionReason: null,
-          }
-        });
+        const user = await User.findByPk(userId, { transaction: t });
+        if (!user) {
+          throw new Error('User not found');
+        }
+
+        await user.update({
+          status: 'APPROVED',
+          isApproved: true,
+          approvedBy: adminId,
+          approvedAt: new Date(),
+          rejectionReason: null,
+        }, { transaction: t });
 
         // 2. Check and create trainer profile if user is a TRAINER
         if (user.role === 'TRAINER') {
-          const existingTrainer = await tx.trainer.findUnique({
-            where: { userId: user.id }
+          const existingTrainer = await Trainer.findOne({
+            where: { userId: user.id },
+            transaction: t
           });
 
           if (!existingTrainer) {
-            const trainerCount = await tx.trainer.count();
+            const trainerCount = await Trainer.count({ transaction: t });
             const trainerId = `TRN${String(trainerCount + 1).padStart(3, '0')}`;
             
-            await tx.trainer.create({
-              data: {
-                trainerId,
-                fullName: user.name || 'Trainer',
-                email: user.email,
-                phone: user.phone || '0000000000',
-                photo: user.avatar || '',
-                specialization: 'General Development',
-                experience: 0,
-                userId: user.id
-              }
-            });
+            await Trainer.create({
+              trainerId,
+              fullName: user.name || 'Trainer',
+              email: user.email,
+              phone: user.phone || '0000000000',
+              photo: user.avatar || '',
+              specialization: 'General Development',
+              experience: 0,
+              userId: user.id
+            }, { transaction: t });
           }
         }
 
         // 3. Check and create HR profile if user is an HR
         if (user.role === 'HR') {
-          const existingHr = await tx.hrProfile.findUnique({
-            where: { userId: user.id }
+          const existingHr = await HrProfile.findOne({
+            where: { userId: user.id },
+            transaction: t
           });
 
           if (!existingHr) {
-            const hrCount = await tx.hrProfile.count();
+            const hrCount = await HrProfile.count({ transaction: t });
             const hrId = `HR-${new Date().getFullYear()}-${String(hrCount + 1).padStart(3, '0')}`;
             
-            await tx.hrProfile.create({
-              data: {
-                hrId,
-                fullName: user.name || 'HR Manager',
-                email: user.email,
-                phone: user.phone || '0000000000',
-                department: 'Talent Operations',
-                userId: user.id
-              }
-            });
+            await HrProfile.create({
+              hrId,
+              fullName: user.name || 'HR Manager',
+              email: user.email,
+              phone: user.phone || '0000000000',
+              department: 'Talent Operations',
+              userId: user.id
+            }, { transaction: t });
           }
         }
 
-        return user;
+        return user.get({ plain: true });
       });
 
       res.status(200).json({

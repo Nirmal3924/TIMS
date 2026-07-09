@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const documentController = require('../controllers/document.controller');
-const upload = require('../config/multer.config');
+const upload = require('../config/multer/documents');
 const { authorize } = require('../middleware/auth.middleware');
 
 // All routes are already authenticated by secureGateway.middleware

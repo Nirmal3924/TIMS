@@ -12,7 +12,7 @@ const {
   updateTrainerSchema,
   updateTrainerProfileSchema
 } = require('../validations/trainer.validation');
-const uploadProfile = require('../config/multer.profile.config');
+const uploadProfile = require('../config/multer/profile');
 
 // Routes for trainer CRUD (Accessible by ADMIN and HR)
 router.get('/', authorize('ADMIN', 'HR'), trainerController.getAllTrainers);

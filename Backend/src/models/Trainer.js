@@ -1,0 +1,30 @@
+module.exports = (sequelize, DataTypes) => {
+  return sequelize.define('Trainer', {
+    id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+    trainerId: { type: DataTypes.STRING, unique: true, allowNull: false, field: 'trainer_id' },
+    fullName: { type: DataTypes.STRING, allowNull: false, field: 'full_name' },
+    email: { type: DataTypes.STRING, unique: true, allowNull: false },
+    phone: { type: DataTypes.STRING, allowNull: false },
+    specialization: { type: DataTypes.STRING, allowNull: false },
+    experience: { type: DataTypes.INTEGER, defaultValue: 0 },
+    qualification: { type: DataTypes.STRING },
+    bio: { type: DataTypes.TEXT },
+    photo: { type: DataTypes.STRING },
+    status: { type: DataTypes.STRING, defaultValue: 'Active' },
+    joiningDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'joining_date' },
+    dateOfBirth: { type: DataTypes.DATE, field: 'date_of_birth' },
+    gender: { type: DataTypes.STRING },
+    address: { type: DataTypes.STRING },
+    city: { type: DataTypes.STRING },
+    state: { type: DataTypes.STRING },
+    country: { type: DataTypes.STRING },
+    pincode: { type: DataTypes.STRING },
+    emergencyContact: { type: DataTypes.STRING, field: 'emergency_contact' },
+    bloodGroup: { type: DataTypes.STRING, field: 'blood_group' },
+    department: { type: DataTypes.STRING },
+    designation: { type: DataTypes.STRING },
+    userId: { type: DataTypes.UUID, unique: true, field: 'user_id' },
+    createdAt: { type: DataTypes.DATE, field: 'created_at' },
+    updatedAt: { type: DataTypes.DATE, field: 'updated_at' }
+  }, { tableName: 'trainers' });
+};

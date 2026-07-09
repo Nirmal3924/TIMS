@@ -1,5 +1,6 @@
 const trainerService = require('../services/trainer.service');
 const AppError = require('../utils/AppError');
+const { Trainer, Enrollment, Batch } = require('../models');
 
 class TrainerController {
   // GET /api/v1/trainers/batches/:trainerId - Get trainer's batches for attendance sheets dropdown matrix
@@ -104,9 +105,7 @@ class TrainerController {
   // GET /api/v1/trainers/profile
   async getTrainerProfile(req, res, next) {
     try {
-      const { getPrisma } = require('../config/db');
-      const prisma = getPrisma();
-      const trainer = await prisma.trainer.findUnique({
+      const trainer = await Trainer.findOne({
         where: { userId: req.user.id }
       });
 
@@ -153,9 +152,7 @@ class TrainerController {
   // PUT /api/v1/trainers/profile
   async updateTrainerProfile(req, res, next) {
     try {
-      const { getPrisma } = require('../config/db');
-      const prisma = getPrisma();
-      const trainer = await prisma.trainer.findUnique({
+      const trainer = await Trainer.findOne({
         where: { userId: req.user.id }
       });
 
@@ -166,27 +163,24 @@ class TrainerController {
         });
       }
 
-      const updated = await prisma.trainer.update({
-        where: { id: trainer.id },
-        data: {
-          phone: req.body.phone !== undefined ? req.body.phone : trainer.phone,
-          dateOfBirth: req.body.dateOfBirth !== undefined ? (req.body.dateOfBirth ? new Date(req.body.dateOfBirth) : null) : trainer.dateOfBirth,
-          gender: req.body.gender !== undefined ? req.body.gender : trainer.gender,
-          address: req.body.address !== undefined ? req.body.address : trainer.address,
-          city: req.body.city !== undefined ? req.body.city : trainer.city,
-          state: req.body.state !== undefined ? req.body.state : trainer.state,
-          country: req.body.country !== undefined ? req.body.country : trainer.country,
-          pincode: req.body.pincode !== undefined ? req.body.pincode : trainer.pincode,
-          emergencyContact: req.body.emergencyContact !== undefined ? req.body.emergencyContact : trainer.emergencyContact,
-          bloodGroup: req.body.bloodGroup !== undefined ? req.body.bloodGroup : trainer.bloodGroup,
-          bio: req.body.bio !== undefined ? req.body.bio : trainer.bio,
-        }
+      const updated = await trainer.update({
+        phone: req.body.phone !== undefined ? req.body.phone : trainer.phone,
+        dateOfBirth: req.body.dateOfBirth !== undefined ? (req.body.dateOfBirth ? new Date(req.body.dateOfBirth) : null) : trainer.dateOfBirth,
+        gender: req.body.gender !== undefined ? req.body.gender : trainer.gender,
+        address: req.body.address !== undefined ? req.body.address : trainer.address,
+        city: req.body.city !== undefined ? req.body.city : trainer.city,
+        state: req.body.state !== undefined ? req.body.state : trainer.state,
+        country: req.body.country !== undefined ? req.body.country : trainer.country,
+        pincode: req.body.pincode !== undefined ? req.body.pincode : trainer.pincode,
+        emergencyContact: req.body.emergencyContact !== undefined ? req.body.emergencyContact : trainer.emergencyContact,
+        bloodGroup: req.body.bloodGroup !== undefined ? req.body.bloodGroup : trainer.bloodGroup,
+        bio: req.body.bio !== undefined ? req.body.bio : trainer.bio,
       });
 
       res.status(200).json({
         success: true,
         message: 'Profile updated successfully',
-        data: updated
+        data: updated.get({ plain: true })
       });
     } catch (error) {
       next(error);
@@ -203,9 +197,7 @@ class TrainerController {
         });
       }
 
-      const { getPrisma } = require('../config/db');
-      const prisma = getPrisma();
-      const trainer = await prisma.trainer.findUnique({
+      const trainer = await Trainer.findOne({
         where: { userId: req.user.id }
       });
 
@@ -216,12 +208,9 @@ class TrainerController {
         });
       }
 
-      const relativePath = `/uploads/profile-images/${req.file.filename}`;
+      const relativePath = `/uploads/profiles/${req.file.filename}`;
 
-      await prisma.trainer.update({
-        where: { id: trainer.id },
-        data: { photo: relativePath }
-      });
+      await trainer.update({ photo: relativePath });
 
       res.status(200).json({
         success: true,
@@ -240,17 +229,14 @@ class TrainerController {
     try {
       const { enrollmentId } = req.params;
       const { grade, progress, remarks } = req.body;
-      const { getPrisma } = require('../config/db');
-      const prisma = getPrisma();
 
       if (!enrollmentId) {
         throw new AppError('Enrollment ID is required', 400);
       }
 
       // Check if enrollment exists
-      const enrollment = await prisma.enrollment.findUnique({
-        where: { id: enrollmentId },
-        include: { batch: true }
+      const enrollment = await Enrollment.findByPk(enrollmentId, {
+        include: [{ model: Batch, as: 'batch' }]
       });
 
       if (!enrollment) {
@@ -259,7 +245,7 @@ class TrainerController {
 
       // If user is trainer, verify they own the batch
       if (req.user.role === 'TRAINER') {
-        const trainer = await prisma.trainer.findUnique({
+        const trainer = await Trainer.findOne({
           where: { userId: req.user.id }
         });
         if (!trainer || (enrollment.batch && enrollment.batch.trainerId !== trainer.id)) {
@@ -272,15 +258,12 @@ class TrainerController {
       if (progress !== undefined) updateData.progress = Number(progress);
       if (remarks !== undefined) updateData.remarks = remarks;
 
-      const updated = await prisma.enrollment.update({
-        where: { id: enrollmentId },
-        data: updateData
-      });
+      const updated = await enrollment.update(updateData);
 
       res.status(200).json({
         success: true,
         message: 'Enrollment grade updated successfully',
-        data: updated
+        data: updated.get({ plain: true })
       });
     } catch (error) {
       next(error);

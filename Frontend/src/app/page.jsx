@@ -2,8 +2,8 @@
 
 import React from "react";
 import dynamic from "next/dynamic";
-import HeroSection from "../home/HeroSection";
-import TrustedLogos from "../home/TrustedLogos";
+import HeroSection from "@/features/home/HeroSection";
+import TrustedLogos from "@/features/home/TrustedLogos";
 
 // Skeleton component for below-the-fold loaders
 const SectionSkeleton = () => (
@@ -13,27 +13,27 @@ const SectionSkeleton = () => (
 );
 
 // Dynamic loading of below-the-fold elements
-const BentoGrid = dynamic(() => import("../home/BentoGrid"), {
+const BentoGrid = dynamic(() => import("@/features/home/BentoGrid"), {
   loading: () => <SectionSkeleton />,
   ssr: false,
 });
-const PopularPaths = dynamic(() => import("../home/PopularPaths"), {
+const PopularPaths = dynamic(() => import("@/features/home/PopularPaths"), {
   loading: () => <SectionSkeleton />,
   ssr: false,
 });
-const StudentProjects = dynamic(() => import("../home/StudentProjects"), {
+const StudentProjects = dynamic(() => import("@/features/home/StudentProjects"), {
   loading: () => <SectionSkeleton />,
   ssr: false,
 });
-const Testimonials = dynamic(() => import("../home/Testimonials"), {
+const Testimonials = dynamic(() => import("@/features/home/Testimonials"), {
   loading: () => <SectionSkeleton />,
   ssr: false,
 });
-const FinalCTA = dynamic(() => import("../home/FinalCTA"), {
+const FinalCTA = dynamic(() => import("@/features/home/FinalCTA"), {
   loading: () => <SectionSkeleton />,
   ssr: false,
 });
-const Footer = dynamic(() => import("../home/Footer"), {
+const Footer = dynamic(() => import("@/features/home/Footer"), {
   loading: () => <SectionSkeleton />,
   ssr: false,
 });

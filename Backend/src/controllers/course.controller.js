@@ -1,6 +1,5 @@
 const courseService = require('../services/course.service');
 const AppError = require('../utils/AppError');
-const { getPrisma } = require('../config/db');
 const { createCourseSchema, updateCourseSchema, courseQuerySchema } = require('../validations/course.validation');
 
 class CourseController {

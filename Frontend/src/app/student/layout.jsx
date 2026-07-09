@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Sidebar from "@/components/common/Sidebar";
-import Navbar from "@/components/common/Navbar";
+import Sidebar from "@/shared/layouts/Sidebar";
+import Navbar from "@/shared/layouts/Navbar";
 import api from "@/services/api";
 import useAuthStore from "@/store/authStore";
 import { usePathname, useRouter } from "next/navigation";

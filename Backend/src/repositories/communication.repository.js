@@ -1,5 +1,5 @@
-const { getPrisma } = require('../config/db');
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { sequelize, Message, Conversation, Notification } = require('../models');
 
 class CommunicationRepository {
   // ============================================
@@ -7,19 +7,18 @@ class CommunicationRepository {
   // ============================================
 
   async createMessage(data) {
-    return prisma.message.create({
-      data,
-    });
+    const msg = await Message.create(data);
+    return msg.get({ plain: true });
   }
 
   async findMessageById(id) {
-    return prisma.message.findUnique({
-      where: { id },
-    });
+    const msg = await Message.findByPk(id);
+    return msg ? msg.get({ plain: true }) : null;
   }
 
   async findMessages(filters = {}) {
     const { senderId, receiverId, batchId, courseId, type, isBroadcast, isScheduled, limit = 50, page = 1 } = filters;
+    const offset = (page - 1) * limit;
     const where = {};
 
     if (senderId) where.senderId = senderId;
@@ -30,24 +29,23 @@ class CommunicationRepository {
     if (isBroadcast !== undefined) where.isBroadcast = isBroadcast;
 
     if (isScheduled === true) {
-      where.scheduledAt = { gte: new Date() };
+      where.scheduledAt = { [Op.gte]: new Date() };
     } else if (isScheduled === false) {
-      where.OR = [
+      where[Op.or] = [
         { scheduledAt: null },
-        { scheduledAt: { lte: new Date() } }
+        { scheduledAt: { [Op.lte]: new Date() } }
       ];
     }
 
-    const total = await prisma.message.count({ where });
-    const messages = await prisma.message.findMany({
+    const { rows: messages, count: total } = await Message.findAndCountAll({
       where,
-      orderBy: { sentAt: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit,
+      limit,
+      offset,
+      order: [['sentAt', 'DESC']],
     });
 
     return {
-      messages,
+      messages: messages.map(m => m.get({ plain: true })),
       total,
       page,
       limit,
@@ -56,10 +54,10 @@ class CommunicationRepository {
   }
 
   async updateMessage(id, data) {
-    return prisma.message.update({
-      where: { id },
-      data,
-    });
+    const msg = await Message.findByPk(id);
+    if (!msg) return null;
+    const updated = await msg.update(data);
+    return updated.get({ plain: true });
   }
 
   // ============================================
@@ -67,53 +65,47 @@ class CommunicationRepository {
   // ============================================
 
   async createConversation(participants) {
-    return prisma.conversation.create({
-      data: {
-        participants,
-      },
-    });
+    const convo = await Conversation.create({ participants });
+    return convo.get({ plain: true });
   }
 
   async findConversationById(id) {
-    return prisma.conversation.findUnique({
-      where: { id },
-    });
+    const convo = await Conversation.findByPk(id);
+    return convo ? convo.get({ plain: true }) : null;
   }
 
   async findConversationByParticipants(participants) {
-    // Looks for a conversation containing precisely these participants
-    return prisma.conversation.findFirst({
+    const convo = await Conversation.findOne({
       where: {
-        participants: {
-          hasEvery: participants,
-        },
-      },
+        participants: { [Op.contains]: participants }
+      }
     });
+    return convo ? convo.get({ plain: true }) : null;
   }
 
   async findConversationsForUser(userId) {
-    return prisma.conversation.findMany({
+    const convos = await Conversation.findAll({
       where: {
-        participants: {
-          has: userId,
-        },
+        participants: { [Op.contains]: [userId] }
       },
-      orderBy: { updatedAt: 'desc' },
+      order: [['updatedAt', 'DESC']]
     });
+    return convos.map(c => c.get({ plain: true }));
   }
 
   async findMessagesInConversation(userId1, userId2, limit = 50) {
-    return prisma.message.findMany({
+    const messages = await Message.findAll({
       where: {
-        OR: [
+        [Op.or]: [
           { senderId: userId1, receiverId: userId2 },
           { senderId: userId2, receiverId: userId1 },
         ],
         isBroadcast: false,
       },
-      orderBy: { sentAt: 'asc' },
-      take: limit,
+      order: [['sentAt', 'ASC']],
+      limit,
     });
+    return messages.map(m => m.get({ plain: true }));
   }
 
   // ============================================
@@ -121,30 +113,32 @@ class CommunicationRepository {
   // ============================================
 
   async createNotification(data) {
-    return prisma.notification.create({
-      data,
-    });
+    const notif = await Notification.create(data);
+    return notif.get({ plain: true });
   }
 
   async findNotificationsForUser(userId) {
-    return prisma.notification.findMany({
+    const notifs = await Notification.findAll({
       where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
+      order: [['createdAt', 'DESC']],
+      limit: 50,
     });
+    return notifs.map(n => n.get({ plain: true }));
   }
 
   async markNotificationRead(id) {
-    return prisma.notification.update({
-      where: { id },
-      data: { isRead: true },
-    });
+    const notif = await Notification.findByPk(id);
+    if (!notif) return null;
+    const updated = await notif.update({ isRead: true });
+    return updated.get({ plain: true });
   }
 
   async deleteNotification(id) {
-    return prisma.notification.delete({
-      where: { id },
-    });
+    const notif = await Notification.findByPk(id);
+    if (!notif) return null;
+    const data = notif.get({ plain: true });
+    await notif.destroy();
+    return data;
   }
 
   // ============================================
@@ -153,10 +147,14 @@ class CommunicationRepository {
 
   async getStats(userId) {
     const [totalSent, totalBroadcasts, activeChats, unreadNotifications] = await Promise.all([
-      prisma.message.count({ where: { senderId: userId } }),
-      prisma.message.count({ where: { senderId: userId, isBroadcast: true } }),
-      prisma.conversation.count({ where: { participants: { has: userId } } }),
-      prisma.notification.count({ where: { userId, isRead: false } }),
+      Message.count({ where: { senderId: userId } }),
+      Message.count({ where: { senderId: userId, isBroadcast: true } }),
+      Conversation.count({
+        where: {
+          participants: { [Op.contains]: [userId] }
+        }
+      }),
+      Notification.count({ where: { userId, isRead: false } }),
     ]);
 
     return {

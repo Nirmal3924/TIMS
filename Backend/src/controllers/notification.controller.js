@@ -1,14 +1,12 @@
-const { getPrisma } = require('../config/db');
+const { Notification } = require('../models');
 
 const getNotifications = async (req, res, next) => {
   try {
-    const prisma = getPrisma();
     const userId = req.user.id;
 
-    // Query notifications received by the user directly from Notification model
-    const notifications = await prisma.notification.findMany({
+    const notifications = await Notification.findAll({
       where: { userId },
-      orderBy: [{ createdAt: 'desc' }]
+      order: [['createdAt', 'DESC']]
     });
 
     const formatted = notifications.map(n => ({
@@ -34,12 +32,11 @@ const getNotifications = async (req, res, next) => {
 
 const markAsRead = async (req, res, next) => {
   try {
-    const prisma = getPrisma();
     const { id } = req.params;
     const userId = req.user.id;
 
     // Check if notification exists for this user
-    const notification = await prisma.notification.findFirst({
+    const notification = await Notification.findOne({
       where: { id, userId }
     });
 
@@ -50,12 +47,7 @@ const markAsRead = async (req, res, next) => {
       });
     }
 
-    await prisma.notification.update({
-      where: { id },
-      data: {
-        isRead: true
-      }
-    });
+    await notification.update({ isRead: true });
 
     return res.status(200).json({
       success: true,

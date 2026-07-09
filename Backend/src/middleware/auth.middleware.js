@@ -1,4 +1,4 @@
-const { getPrisma } = require('../config/db');
+const { User, Student, Trainer, HrProfile } = require('../models');
 const { verifyAccessToken } = require('../helpers/token.helper');
 
 const VALID_ROLES = Object.freeze(['SUPER_ADMIN', 'ADMIN', 'TRAINER', 'STUDENT', 'HR']);
@@ -42,15 +42,12 @@ const resolveUserFromDatabase = async (userId) => {
     return null;
   }
 
-  const prisma = getPrisma();
-
-  return prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      student: true,
-      trainer: true,
-      hrProfile: true,
-    },
+  return User.findByPk(userId, {
+    include: [
+      { model: Student, as: 'student' },
+      { model: Trainer, as: 'trainer' },
+      { model: HrProfile, as: 'hrProfile' },
+    ],
   });
 };
 

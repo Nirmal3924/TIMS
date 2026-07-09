@@ -1,7 +1,7 @@
-const { getPrisma } = require('../config/db');
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const AppError = require('../utils/AppError');
+const { Course, Student, Payment, Enrollment, StudentFee } = require('../models');
 
 const getRazorpayClient = () => {
   const keyId = process.env.RAZORPAY_KEY_ID;
@@ -24,12 +24,9 @@ class PaymentController {
         throw new AppError('Course ID is required', 400);
       }
 
-      const prisma = getPrisma();
-      
       // 1. Fetch course details
-      const course = await prisma.course.findUnique({
-        where: { id: courseId },
-        include: { batches: true }
+      const course = await Course.findByPk(courseId, {
+        include: [{ model: Batch, as: 'batches' }]
       });
       if (!course) {
         throw new AppError('Course not found', 404);
@@ -41,40 +38,35 @@ class PaymentController {
       }
 
       // Find student profile by userId
-      let student = await prisma.student.findUnique({
+      let student = await Student.findOne({
         where: { userId: req.user.id }
       });
 
       if (!student) {
         // Check if student profile with the same email already exists (unlinked)
-        student = await prisma.student.findUnique({
+        student = await Student.findOne({
           where: { email: req.user.email }
         });
 
         if (student) {
           // Link the existing student profile to this user account
-          student = await prisma.student.update({
-            where: { id: student.id },
-            data: { userId: req.user.id }
-          });
+          await student.update({ userId: req.user.id });
           console.log(`Linked existing student profile ${student.studentId} to user account ${req.user.id}`);
         } else {
           // Create new student profile if none exists
-          const studentCount = await prisma.student.count();
+          const studentCount = await Student.count();
           const studentId = `STU${String(studentCount + 1).padStart(3, '0')}`;
           
-          student = await prisma.student.create({
-            data: {
-              studentId,
-              fullName: req.user.name || 'Student',
-              email: req.user.email,
-              phone: req.user.phone || '0000000000',
-              college: 'TBD',
-              course: course.name,
-              batch: course.batches?.[0]?.batchCode || 'TBD',
-              userId: req.user.id,
-              status: 'Active'
-            }
+          student = await Student.create({
+            studentId,
+            fullName: req.user.name || 'Student',
+            email: req.user.email,
+            phone: req.user.phone || '0000000000',
+            college: 'TBD',
+            course: course.name,
+            batch: course.batches?.[0]?.batchCode || 'TBD',
+            userId: req.user.id,
+            status: 'Active'
           });
           console.log(`Created new student profile ${student.studentId} for user ${req.user.id}`);
         }
@@ -97,17 +89,15 @@ class PaymentController {
       }
 
       // Save a pending payment in our database
-      await prisma.payment.create({
-        data: {
-          studentId: student.id,
-          courseId: courseId,
-          amount: feeAmount,
-          paymentMethod: 'razorpay',
-          razorpayOrderId: order.id,
-          status: 'PENDING',
-          remarks: `Order created for course: ${course.name}`,
-          paymentDate: new Date()
-        }
+      await Payment.create({
+        studentId: student.id,
+        courseId: courseId,
+        amount: feeAmount,
+        paymentMethod: 'razorpay',
+        razorpayOrderId: order.id,
+        status: 'PENDING',
+        remarks: `Order created for course: ${course.name}`,
+        paymentDate: new Date()
       });
 
       res.status(200).json({
@@ -142,8 +132,6 @@ class PaymentController {
         throw new AppError('Missing required payment parameters', 400);
       }
 
-      const prisma = getPrisma();
-
       // 1. Verify Razorpay Signature on the backend
       const keySecret = process.env.RAZORPAY_KEY_SECRET;
       if (!keySecret) {
@@ -158,7 +146,7 @@ class PaymentController {
       const isSignatureValid = generatedSignature === razorpay_signature;
 
       // 2. Fetch the corresponding payment record from our database
-      const dbPayment = await prisma.payment.findFirst({
+      const dbPayment = await Payment.findOne({
         where: { razorpayOrderId: razorpay_order_id }
       });
 
@@ -168,21 +156,17 @@ class PaymentController {
 
       // If signature is invalid, mark payment as FAILED
       if (!isSignatureValid) {
-        await prisma.payment.update({
-          where: { id: dbPayment.id },
-          data: {
-            status: 'FAILED',
-            razorpayPaymentId: razorpay_payment_id,
-            remarks: 'Payment signature verification failed'
-          }
+        await dbPayment.update({
+          status: 'FAILED',
+          razorpayPaymentId: razorpay_payment_id,
+          remarks: 'Payment signature verification failed'
         });
         throw new AppError('Payment verification failed', 400);
       }
 
       // Retrieve course details
-      const course = await prisma.course.findUnique({
-        where: { id: courseId },
-        include: { batches: true }
+      const course = await Course.findByPk(courseId, {
+        include: [{ model: Batch, as: 'batches' }]
       });
 
       if (!course) {
@@ -192,27 +176,25 @@ class PaymentController {
       const batch = course.batches?.[0] || null;
 
       // Find or Update Student Profile
-      let student = await prisma.student.findUnique({
+      let student = await Student.findOne({
         where: { userId: req.user.id }
       });
 
       if (!student) {
         // Fallback safety (should have been created in createOrder)
-        const studentCount = await prisma.student.count();
+        const studentCount = await Student.count();
         const studentId = `STU${String(studentCount + 1).padStart(3, '0')}`;
         
-        student = await prisma.student.create({
-          data: {
-            studentId,
-            fullName: req.user.name || 'Student',
-            email: req.user.email,
-            phone: req.user.phone || '0000000000',
-            college: 'TBD',
-            course: course.name,
-            batch: batch?.batchCode || 'TBD',
-            userId: req.user.id,
-            status: 'Active'
-          }
+        student = await Student.create({
+          studentId,
+          fullName: req.user.name || 'Student',
+          email: req.user.email,
+          phone: req.user.phone || '0000000000',
+          college: 'TBD',
+          course: course.name,
+          batch: batch?.batchCode || 'TBD',
+          userId: req.user.id,
+          status: 'Active'
         });
       }
 
@@ -228,24 +210,21 @@ class PaymentController {
         const fullName = admissionData.personalInfo?.fullName || student.fullName;
         const phone = admissionData.personalInfo?.mobile || student.phone;
 
-        await prisma.student.update({
-          where: { id: student.id },
-          data: {
-            fullName,
-            phone,
-            college,
-            address,
-            city,
-            state,
-            pincode,
-            emergencyContact: emergencyContactStr
-          }
+        await student.update({
+          fullName,
+          phone,
+          college,
+          address,
+          city,
+          state,
+          pincode,
+          emergencyContact: emergencyContactStr
         });
       }
 
       // 3. Process enrollment & student fee creation
       // Check if already enrolled to avoid duplicates
-      let enrollment = await prisma.enrollment.findFirst({
+      let enrollment = await Enrollment.findOne({
         where: {
           studentId: student.id,
           courseId: courseId
@@ -256,43 +235,36 @@ class PaymentController {
 
       if (!enrollment) {
         // Create the enrollment
-        enrollment = await prisma.enrollment.create({
-          data: {
-            studentId: student.id,
-            courseId: courseId,
-            batchId: batch?.id || null,
-            status: 'Active',
-            progress: 0.0,
-          }
+        enrollment = await Enrollment.create({
+          studentId: student.id,
+          courseId: courseId,
+          batchId: batch?.id || null,
+          status: 'Active',
+          progress: 0.0,
         });
 
         // Create the student fee invoice record
-        studentFee = await prisma.studentFee.create({
-          data: {
-            studentId: student.id,
-            courseId: courseId,
-            batchId: batch?.id || null,
-            totalFee: dbPayment.amount,
-            finalFee: dbPayment.amount,
-            paidAmount: dbPayment.amount,
-            pendingAmount: 0.0,
-            status: 'PAID'
-          }
+        studentFee = await StudentFee.create({
+          studentId: student.id,
+          courseId: courseId,
+          batchId: batch?.id || null,
+          totalFee: dbPayment.amount,
+          finalFee: dbPayment.amount,
+          paidAmount: dbPayment.amount,
+          pendingAmount: 0.0,
+          status: 'PAID'
         });
 
         // Update student's current course and batch if null/empty
         if (!student.course || !student.batch) {
-          await prisma.student.update({
-            where: { id: student.id },
-            data: {
-              course: course.name,
-              batch: batch?.batchCode || ''
-            }
+          await student.update({
+            course: course.name,
+            batch: batch?.batchCode || ''
           });
         }
       } else {
         // Find existing studentFee record
-        studentFee = await prisma.studentFee.findFirst({
+        studentFee = await StudentFee.findOne({
           where: {
             studentId: student.id,
             courseId: courseId
@@ -301,16 +273,13 @@ class PaymentController {
       }
 
       // 4. Update the Payment record status to SUCCESS and associate it with the invoice
-      await prisma.payment.update({
-        where: { id: dbPayment.id },
-        data: {
-          status: 'SUCCESS',
-          studentId: student.id, // Ensure accurate reference link
-          razorpayPaymentId: razorpay_payment_id,
-          transactionId: razorpay_payment_id,
-          feeRecordId: studentFee?.id || null,
-          remarks: 'Payment signature verified and enrolled successfully'
-        }
+      await dbPayment.update({
+        status: 'SUCCESS',
+        studentId: student.id, // Ensure accurate reference link
+        razorpayPaymentId: razorpay_payment_id,
+        transactionId: razorpay_payment_id,
+        feeRecordId: studentFee?.id || null,
+        remarks: 'Payment signature verified and enrolled successfully'
       });
 
       res.status(200).json({
@@ -327,5 +296,8 @@ class PaymentController {
     }
   }
 }
+
+// Helper models for local imports
+const { Batch } = require('../models');
 
 module.exports = new PaymentController();

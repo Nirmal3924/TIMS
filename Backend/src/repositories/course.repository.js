@@ -1,19 +1,23 @@
-const { getPrisma } = require('../config/db');
-
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { sequelize, Course, Batch, Trainer, Project, Enrollment } = require('../models');
 
 class CourseRepository {
   // Get all courses with pagination and filters
   async getAllCourses(page = 1, limit = 10, search = '', status = '', category = '', user = null, enrolledOnly = false) {
-    const skip = (page - 1) * limit;
+    const offset = (page - 1) * limit;
     
     const where = {};
+    const batchWhere = {};
+    const enrollmentWhere = {};
+    let requireBatchJoin = false;
+    let requireEnrollmentJoin = false;
     
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { code: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
+      const searchLike = `%${search}%`;
+      where[Op.or] = [
+        { name: { [Op.iLike]: searchLike } },
+        { code: { [Op.iLike]: searchLike } },
+        { description: { [Op.iLike]: searchLike } },
       ];
     }
     
@@ -28,44 +32,71 @@ class CourseRepository {
     // Role-based filtering
     if (user) {
       if (user.role === 'TRAINER') {
-        where.batches = {
-          some: {
-            trainerId: user.trainerProfileId,
-          },
-        };
+        batchWhere.trainerId = user.trainerProfileId;
+        requireBatchJoin = true;
       } else if (user.role === 'STUDENT' && enrolledOnly) {
-        where.enrollments = {
-          some: {
-            studentId: user.studentProfileId,
-          },
-        };
+        enrollmentWhere.studentId = user.studentProfileId;
+        requireEnrollmentJoin = true;
       }
     }
     
-    const [courses, total] = await Promise.all([
-      prisma.course.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          batches: {
-            include: {
-              trainer: true,
-              _count: {
-                select: {
-                  students: true,
-                },
-              },
-            },
-          },
-        },
-      }),
-      prisma.course.count({ where }),
-    ]);
+    const include = [
+      {
+        model: Batch,
+        as: 'batches',
+        where: requireBatchJoin ? batchWhere : undefined,
+        required: requireBatchJoin,
+        include: [
+          { model: Trainer, as: 'trainer' }
+        ],
+        attributes: {
+          include: [
+            [
+              sequelize.literal(`(
+                SELECT COUNT(*)
+                FROM enrollments AS e
+                WHERE e.batch_id = "batches".id
+              )`),
+              'studentsCount'
+            ]
+          ]
+        }
+      }
+    ];
+
+    if (requireEnrollmentJoin) {
+      include.push({
+        model: Enrollment,
+        as: 'enrollments',
+        where: enrollmentWhere,
+        required: true,
+        attributes: []
+      });
+    }
     
+    const { rows: courses, count: total } = await Course.findAndCountAll({
+      where,
+      limit,
+      offset,
+      order: [['createdAt', 'DESC']],
+      include,
+      distinct: true
+    });
+    
+    const formattedCourses = courses.map(c => {
+      const plain = c.get({ plain: true });
+      if (plain.batches) {
+        plain.batches = plain.batches.map(b => {
+          b._count = { students: parseInt(b.studentsCount || 0, 10) };
+          delete b.studentsCount;
+          return b;
+        });
+      }
+      return plain;
+    });
+
     return {
-      courses,
+      courses: formattedCourses,
       total,
       page,
       limit,
@@ -75,29 +106,47 @@ class CourseRepository {
 
   // Get course by ID
   async getCourseById(id) {
-    return prisma.course.findUnique({
-      where: { id },
-      include: {
-        projects: true,
-        batches: {
-          include: {
-            trainer: true,
-            _count: {
-              select: {
-                students: true,
-              },
-            },
-          },
+    const course = await Course.findByPk(id, {
+      include: [
+        { model: Project, as: 'projects' },
+        {
+          model: Batch,
+          as: 'batches',
+          include: [
+            { model: Trainer, as: 'trainer' }
+          ],
+          attributes: {
+            include: [
+              [
+                sequelize.literal(`(
+                  SELECT COUNT(*)
+                  FROM enrollments AS e
+                  WHERE e.batch_id = "batches".id
+                )`),
+                'studentsCount'
+              ]
+            ]
+          }
         },
-      },
+      ],
     });
+
+    if (!course) return null;
+    const plain = course.get({ plain: true });
+    if (plain.batches) {
+      plain.batches = plain.batches.map(b => {
+        b._count = { students: parseInt(b.studentsCount || 0, 10) };
+        delete b.studentsCount;
+        return b;
+      });
+    }
+    return plain;
   }
 
   // Get course by code
   async getCourseByCode(code) {
-    return prisma.course.findUnique({
-      where: { code },
-    });
+    const course = await Course.findOne({ where: { code } });
+    return course ? course.get({ plain: true }) : null;
   }
 
   // Create a new course
@@ -129,51 +178,46 @@ class CourseRepository {
     };
 
     if (projects && Array.isArray(projects) && projects.length > 0) {
-      nestedData.projects = {
-        create: projects.map(p => ({
-          title: p.title,
-          description: p.description || '',
-          technology: p.technology || '',
-          status: 'PENDING',
-        }))
-      };
+      nestedData.projects = projects.map(p => ({
+        title: p.title,
+        description: p.description || '',
+        technology: p.technology || '',
+        status: 'PENDING',
+      }));
     } else if (projectTitle) {
-      nestedData.projects = {
-        create: [
-          {
-            title: projectTitle,
-            description: projectDescription || '',
-            technology: projectTechnology || '',
-            status: 'PENDING',
-          }
-        ]
-      };
+      nestedData.projects = [
+        {
+          title: projectTitle,
+          description: projectDescription || '',
+          technology: projectTechnology || '',
+          status: 'PENDING',
+        }
+      ];
     }
 
     if (trainerId) {
-      nestedData.batches = {
-        create: [
-          {
-            batchCode: `${createData.code || 'CRS'}-01`,
-            trainerId: trainerId,
-            startDate: batchStartDate ? new Date(batchStartDate) : new Date(),
-            endDate: batchEndDate ? new Date(batchEndDate) : new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 6 months from now
-            maxStudents: 30,
-            daysOfWeek: batchDaysOfWeek || 'Mon,Wed,Fri',
-            timing: batchTiming || '9:00 AM - 12:00 PM',
-            roomNumber: batchRoomNumber || 'Sector 62 Noida',
-          }
-        ]
-      };
+      nestedData.batches = [
+        {
+          batchCode: `${createData.code || 'CRS'}-01`,
+          trainerId: trainerId,
+          startDate: batchStartDate ? new Date(batchStartDate) : new Date(),
+          endDate: batchEndDate ? new Date(batchEndDate) : new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
+          maxStudents: 30,
+          daysOfWeek: batchDaysOfWeek || 'Mon,Wed,Fri',
+          timing: batchTiming || '9:00 AM - 12:00 PM',
+          roomNumber: batchRoomNumber || 'Sector 62 Noida',
+        }
+      ];
     }
 
-    return prisma.course.create({
-      data: nestedData,
-      include: {
-        projects: true,
-        batches: true,
-      }
+    const course = await Course.create(nestedData, {
+      include: [
+        { model: Project, as: 'projects' },
+        { model: Batch, as: 'batches' }
+      ]
     });
+
+    return course.get({ plain: true });
   }
 
   // Update a course
@@ -202,67 +246,73 @@ class CourseRepository {
       updateData.price = fees;
     }
 
-    // If projects are provided, sync them
-    if (projects && Array.isArray(projects)) {
-      await prisma.project.deleteMany({
-        where: { courseId: id }
-      });
-      if (projects.length > 0) {
-        updateData.projects = {
-          create: projects.map(p => ({
+    const course = await Course.findByPk(id);
+    if (!course) return null;
+
+    // Use transaction for multiple operations
+    await sequelize.transaction(async (t) => {
+      await course.update(updateData, { transaction: t });
+
+      if (projects && Array.isArray(projects)) {
+        await Project.destroy({
+          where: { courseId: id },
+          transaction: t
+        });
+        if (projects.length > 0) {
+          const newProjects = projects.map(p => ({
+            courseId: id,
             title: p.title,
             description: p.description || '',
             technology: p.technology || '',
             status: 'PENDING',
-          }))
-        };
-      }
-    }
-
-    return prisma.course.update({
-      where: { id },
-      data: updateData,
-      include: {
-        projects: true,
-        batches: true,
+          }));
+          await Project.bulkCreate(newProjects, { transaction: t });
+        }
       }
     });
+
+    const refreshed = await Course.findByPk(id, {
+      include: [
+        { model: Project, as: 'projects' },
+        { model: Batch, as: 'batches' }
+      ]
+    });
+    return refreshed ? refreshed.get({ plain: true }) : null;
   }
 
   // Delete a course
   async deleteCourse(id) {
-    return prisma.course.delete({
-      where: { id },
-    });
+    const course = await Course.findByPk(id);
+    if (!course) return null;
+    const data = course.get({ plain: true });
+    await course.destroy();
+    return data;
   }
 
   // Soft delete a course (set status to Inactive)
   async softDeleteCourse(id) {
-    return prisma.course.update({
-      where: { id },
-      data: { status: 'Inactive', isActive: false },
-    });
+    const course = await Course.findByPk(id);
+    if (!course) return null;
+    const updated = await course.update({ status: 'Inactive', isActive: false });
+    return updated.get({ plain: true });
   }
 
   // Get courses for dropdown/select
   async getCoursesForSelect() {
-    return prisma.course.findMany({
+    const courses = await Course.findAll({
       where: { isActive: true },
-      select: {
-        id: true,
-        name: true,
-        code: true,
-      },
-      orderBy: { name: 'asc' },
+      attributes: ['id', 'name', 'code'],
+      order: [['name', 'ASC']],
     });
+    return courses.map(c => c.get({ plain: true }));
   }
 
   // Get course statistics
   async getCourseStats() {
     const [total, active, inactive] = await Promise.all([
-      prisma.course.count(),
-      prisma.course.count({ where: { isActive: true } }),
-      prisma.course.count({ where: { isActive: false } }),
+      Course.count(),
+      Course.count({ where: { isActive: true } }),
+      Course.count({ where: { isActive: false } }),
     ]);
 
     return { total, active, inactive };
@@ -271,43 +321,46 @@ class CourseRepository {
   // Check if course exists by code
   async existsByCode(code, excludeId = null) {
     const where = { code };
-    
     if (excludeId) {
-      where.id = { not: excludeId };
+      where.id = { [Op.ne]: excludeId };
     }
-    
-    const count = await prisma.course.count({ where });
+    const count = await Course.count({ where });
     return count > 0;
   }
 
   // Get courses by trainer
   async getCoursesByTrainer(trainerId) {
-    return prisma.course.findMany({
-      where: {
-        batches: {
-          some: {
-            trainerId: trainerId,
-          },
-        },
-      },
-      include: {
-        batches: {
-          where: {
-            trainerId: trainerId,
-          },
-          select: {
-            id: true,
-            batchCode: true,
-            _count: {
-              select: {
-                students: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: { name: 'asc' },
+    const courses = await Course.findAll({
+      include: [
+        {
+          model: Batch,
+          as: 'batches',
+          where: { trainerId },
+          required: true,
+          attributes: ['id', 'batchCode'],
+          include: [
+            {
+              model: Enrollment,
+              as: 'enrollments',
+              attributes: []
+            }
+          ]
+        }
+      ],
+      order: [['name', 'ASC']],
     });
+
+    // Populate _count structure manually to keep frontend compatibility
+    return await Promise.all(courses.map(async (c) => {
+      const plain = c.get({ plain: true });
+      if (plain.batches) {
+        for (let i = 0; i < plain.batches.length; i++) {
+          const count = await Enrollment.count({ where: { batchId: plain.batches[i].id } });
+          plain.batches[i]._count = { students: count };
+        }
+      }
+      return plain;
+    }));
   }
 }
 

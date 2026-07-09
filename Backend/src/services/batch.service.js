@@ -1,6 +1,6 @@
 const batchRepository = require('../repositories/batch.repository');
 const AppError = require('../utils/AppError');
-const { getPrisma } = require('../config/db');
+const { sequelize, Trainer, Enrollment, Batch } = require('../models');
 
 class BatchService {
   // Get all batches with pagination and filters
@@ -42,8 +42,8 @@ class BatchService {
       // Role-based read check
       if (user) {
         if (user.role === 'TRAINER') {
-          const prisma = getPrisma();
-          const trainerProfileId = user.trainerProfileId || (await prisma.trainer.findFirst({ where: { userId: user.id } }))?.id;
+          const trainer = await Trainer.findOne({ where: { userId: user.id } });
+          const trainerProfileId = user.trainerProfileId || trainer?.id;
           if (batch.trainerId !== trainerProfileId) {
             throw new AppError('You do not have permission to view this batch.', 403);
           }
@@ -170,11 +170,10 @@ class BatchService {
       const batch = await batchRepository.updateBatchTrainer(id, trainerId);
       
       // Update all existing enrollments in this batch to have the new trainerId
-      const prisma = getPrisma();
-      await prisma.enrollment.updateMany({
-        where: { batchId: id },
-        data: { trainerId },
-      });
+      await Enrollment.update(
+        { trainerId },
+        { where: { batchId: id } }
+      );
 
       return {
         success: true,
@@ -205,53 +204,52 @@ class BatchService {
         throw new AppError(`Cannot assign students. Capacity exceeded. Available seats: ${availableSeats}`, 400);
       }
 
-      const prisma = getPrisma();
-
       // Transaction to handle all student assignments safely
-      await prisma.$transaction(async (tx) => {
+      await sequelize.transaction(async (t) => {
         for (const studentId of newStudentIds) {
           // Check if enrollment to course exists
-          const existingEnrollment = await tx.enrollment.findFirst({
+          const existingEnrollment = await Enrollment.findOne({
             where: {
               studentId,
               courseId: batch.courseId,
             },
+            transaction: t
           });
 
           if (existingEnrollment) {
             // Update existing enrollment
-            await tx.enrollment.update({
-              where: { id: existingEnrollment.id },
-              data: {
+            await Enrollment.update(
+              {
                 batchId: id,
                 trainerId: batch.trainerId,
                 status: 'Active',
               },
-            });
+              {
+                where: { id: existingEnrollment.id },
+                transaction: t
+              }
+            );
           } else {
             // Create new enrollment
-            await tx.enrollment.create({
-              data: {
+            await Enrollment.create(
+              {
                 studentId,
                 courseId: batch.courseId,
                 batchId: id,
                 trainerId: batch.trainerId,
                 status: 'Active',
               },
-            });
+              { transaction: t }
+            );
           }
         }
 
         // Update batch student count
         if (newStudentIds.length > 0) {
-          await tx.batch.update({
-            where: { id },
-            data: {
-              currentStudents: {
-                increment: newStudentIds.length,
-              },
-            },
-          });
+          const batchRecord = await Batch.findByPk(id, { transaction: t });
+          if (batchRecord) {
+            await batchRecord.increment('currentStudents', { by: newStudentIds.length, transaction: t });
+          }
         }
       });
 
@@ -276,10 +274,8 @@ class BatchService {
         throw new AppError('Batch not found', 404);
       }
 
-      const prisma = getPrisma();
-
       // Find the student's enrollment in this batch
-      const enrollment = await prisma.enrollment.findFirst({
+      const enrollment = await Enrollment.findOne({
         where: {
           studentId,
           batchId: id,
@@ -290,25 +286,24 @@ class BatchService {
         throw new AppError('Student is not assigned to this batch', 400);
       }
 
-      await prisma.$transaction(async (tx) => {
+      await sequelize.transaction(async (t) => {
         // Disassociate the student from the batch by setting batchId/trainerId to null
-        await tx.enrollment.update({
-          where: { id: enrollment.id },
-          data: {
+        await Enrollment.update(
+          {
             batchId: null,
             trainerId: null,
           },
-        });
+          {
+            where: { id: enrollment.id },
+            transaction: t
+          }
+        );
 
         // Decrement student count
-        await tx.batch.update({
-          where: { id },
-          data: {
-            currentStudents: {
-              decrement: 1,
-            },
-          },
-        });
+        const batchRecord = await Batch.findByPk(id, { transaction: t });
+        if (batchRecord) {
+          await batchRecord.decrement('currentStudents', { by: 1, transaction: t });
+        }
       });
 
       const updatedBatch = await batchRepository.getBatchById(id);

@@ -1,7 +1,8 @@
 const studentService = require('../services/student.service');
 const studentRepository = require('../repositories/student.repository');
 const AppError = require('../utils/AppError');
-const { getPrisma } = require('../config/db');
+const { Student, Trainer, Batch, Enrollment, StudentFee, Course, Attendance, Certificate, Project } = require('../models');
+const { Op } = require('sequelize');
 
 // Helper function to handle repository methods that don't exist in service
 const wrapRepositoryMethod = (methodName) => async (req, res, next) => {
@@ -84,10 +85,10 @@ class StudentController {
       let { batch = '' } = req.query;
       
       if (req.user && req.user.role === 'TRAINER') {
-        const prisma = getPrisma();
-        const batches = await prisma.batch.findMany({
+        
+        const batches = await Batch.findAll({
           where: { trainerId: req.user.trainerProfileId },
-          select: { batchCode: true }
+          attributes: ['batchCode']
         });
         const trainerBatches = batches.map(b => b.batchCode);
         
@@ -142,10 +143,10 @@ class StudentController {
     try {
       const filters = { ...req.query };
       if (req.user && req.user.role === 'TRAINER') {
-        const prisma = getPrisma();
-        const batches = await prisma.batch.findMany({
+        
+        const batches = await Batch.findAll({
           where: { trainerId: req.user.trainerProfileId },
-          select: { batchCode: true }
+          attributes: ['batchCode']
         });
         const trainerBatches = batches.map(b => b.batchCode);
         
@@ -410,10 +411,10 @@ class StudentController {
           if (!student) {
             throw new AppError('Student not found', 404);
           }
-          const prisma = getPrisma();
-          const batches = await prisma.batch.findMany({
+          
+          const batches = await Batch.findAll({
             where: { trainerId: req.user.trainerProfileId },
-            select: { batchCode: true }
+            attributes: ['batchCode']
           });
           const trainerBatches = batches.map(b => b.batchCode);
           if (!trainerBatches.includes(student.batch)) {
@@ -792,27 +793,25 @@ class StudentController {
         throw new AppError('Course ID is required', 400);
       }
 
-      const prisma = getPrisma();
+      
       
       // 1. Verify course exists
-      const course = await prisma.course.findUnique({
+      const course = await Course.findByPk({
         where: { id: courseId },
-        include: { batches: true }
+        include: [{ model: Batch, as: 'batches' }]
       });
       if (!course) {
         throw new AppError('Course not found', 404);
       }
 
       // 2. Find student profile for the user
-      let student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      let student = await Student.findOne({ where: { userId: req.user.id } });
       
       // If student profile not found, create one immediately (as safety fallback)
       if (!student) {
-        const studentCount = await prisma.student.count();
+        const studentCount = await Student.count();
         const studentId = `STU${String(studentCount + 1).padStart(3, '0')}`;
-        student = await prisma.student.create({
+        student = await Student.create({
           data: {
             studentId,
             fullName: req.user.name || '',
@@ -826,7 +825,7 @@ class StudentController {
       }
 
       // 3. Verify user is not already enrolled
-      const existingEnrollment = await prisma.enrollment.findFirst({
+      const existingEnrollment = await Enrollment.findOne({
         where: {
           studentId: student.id,
           courseId: courseId
@@ -838,7 +837,7 @@ class StudentController {
 
       // 4. Create Enrollment Record
       const batch = course.batches[0];
-      const enrollment = await prisma.enrollment.create({
+      const enrollment = await Enrollment.create({
         data: {
           studentId: student.id,
           courseId: courseId,
@@ -851,7 +850,7 @@ class StudentController {
       // 5. Create Fee/Invoice Record
       const feeAmount = course.fees || course.price || 0;
       
-      await prisma.studentFee.create({
+      await StudentFee.create({
         data: {
           studentId: student.id,
           courseId: courseId,
@@ -866,13 +865,10 @@ class StudentController {
 
       // Update Student's primary course/batch if they are currently null or empty
       if (!student.course || !student.batch) {
-        await prisma.student.update({
-          where: { id: student.id },
-          data: {
+        await student.update({
             course: course.name,
             batch: batch?.batchCode || '',
-          }
-        });
+          });
       }
 
       res.status(201).json({
@@ -891,10 +887,8 @@ class StudentController {
   // GET /api/v1/students/my-enrollments - Get logged in student's enrollments
   async getMyEnrollments(req, res, next) {
     try {
-      const prisma = getPrisma();
-      const student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      
+      const student = await Student.findOne({ where: { userId: req.user.id } });
 
       if (!student) {
         return res.status(200).json({
@@ -903,12 +897,9 @@ class StudentController {
         });
       }
 
-      const enrollments = await prisma.enrollment.findMany({
+      const enrollments = await Enrollment.findAll({
         where: { studentId: student.id },
-        include: {
-          course: true,
-          batch: true
-        }
+        include: [{ model: Course, as: 'course' }, { model: Batch, as: 'batch' }]
       });
 
       res.status(200).json({
@@ -923,10 +914,8 @@ class StudentController {
   // GET /api/v1/students/dashboard - Get consolidated dashboard data
   async getStudentDashboard(req, res, next) {
     try {
-      const prisma = getPrisma();
-      const student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      
+      const student = await Student.findOne({ where: { userId: req.user.id } });
 
       if (!student) {
         return res.status(404).json({
@@ -936,72 +925,51 @@ class StudentController {
       }
 
       // 1. Courses total
-      const totalCourses = await prisma.enrollment.count({
+      const totalCourses = await Enrollment.count({
         where: { studentId: student.id }
       });
 
       // 2. Attendance percentage & counts
-      const totalAtt = await prisma.attendance.count({
+      const totalAtt = await Attendance.count({
         where: { studentId: student.id }
       });
-      const presentAtt = await prisma.attendance.count({
+      const presentAtt = await Attendance.count({
         where: { studentId: student.id, status: { in: ['PRESENT', 'LATE'] } }
       });
-      const absentAtt = await prisma.attendance.count({
+      const absentAtt = await Attendance.count({
         where: { studentId: student.id, status: 'ABSENT' }
       });
       const attendancePercentage = totalAtt > 0 ? Number(((presentAtt / totalAtt) * 100).toFixed(1)) : 0;
 
       // 3. Projects pending & recent projects
-      const pendingProjects = await prisma.project.count({
+      const pendingProjects = await Project.count({
         where: { studentId: student.id, status: 'PENDING' }
       });
-      const recentProjects = await prisma.project.findMany({
+      const recentProjects = await Project.findAll({
         where: { studentId: student.id },
         take: 5,
         orderBy: { createdAt: 'desc' }
       });
 
       // 4. Certificates earned
-      const earnedCertificates = await prisma.certificate.count({
+      const earnedCertificates = await Certificate.count({
         where: { studentId: student.id, status: 'ISSUED' }
       });
 
       // 5. Fees stats (total, paid, pending)
-      const feesSum = await prisma.studentFee.aggregate({
-        where: { studentId: student.id },
-        _sum: {
-          totalFee: true,
-          paidAmount: true,
-          pendingAmount: true
-        }
-      });
-      const pendingFeesAmount = feesSum._sum.pendingAmount !== null ? feesSum._sum.pendingAmount : 0;
-      const totalFeesAmount = feesSum._sum.totalFee !== null ? feesSum._sum.totalFee : 0;
-      const paidFeesAmount = feesSum._sum.paidAmount !== null ? feesSum._sum.paidAmount : 0;
+      const totalFeesAmount = await StudentFee.sum('totalFee', { where: { studentId: student.id } }) || 0;
+      const paidFeesAmount = await StudentFee.sum('paidAmount', { where: { studentId: student.id } }) || 0;
+      const pendingFeesAmount = await StudentFee.sum('pendingAmount', { where: { studentId: student.id } }) || 0;
+
 
       // 6. Current course and enrollment progress
-      const activeEnrollment = await prisma.enrollment.findFirst({
+      const activeEnrollment = await Enrollment.findOne({
         where: { studentId: student.id, status: 'Active' },
-        include: {
-          course: true,
-          batch: {
-            include: {
-              trainer: true
-            }
-          }
-        },
+        include: [{ model: Course, as: 'course' }, { model: Batch, as: 'batch', include: [{ model: Trainer, as: 'trainer' }] }],
         orderBy: { enrollmentDate: 'desc' }
-      }) || await prisma.enrollment.findFirst({
+      }) || await Enrollment.findOne({
         where: { studentId: student.id },
-        include: {
-          course: true,
-          batch: {
-            include: {
-              trainer: true
-            }
-          }
-        },
+        include: [{ model: Course, as: 'course' }, { model: Batch, as: 'batch', include: [{ model: Trainer, as: 'trainer' }] }],
         orderBy: { enrollmentDate: 'desc' }
       });
 
@@ -1038,13 +1006,10 @@ class StudentController {
       const todayEnd = new Date();
       todayEnd.setHours(23, 59, 59, 999);
 
-      const todayAttendance = await prisma.attendance.findFirst({
+      const todayAttendance = await Attendance.findOne({
         where: {
           studentId: student.id,
-          date: {
-            gte: todayStart,
-            lte: todayEnd,
-          },
+          date: { [Op.gte]: todayStart, [Op.lte]: todayEnd },
         },
       });
 
@@ -1092,10 +1057,8 @@ class StudentController {
   // GET /api/v1/students/profile - Get student profile
   async getStudentProfile(req, res, next) {
     try {
-      const prisma = getPrisma();
-      const student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      
+      const student = await Student.findOne({ where: { userId: req.user.id } });
 
       if (!student) {
         return res.status(404).json({
@@ -1143,10 +1106,8 @@ class StudentController {
   // GET /api/v1/students/my-batch - Get logged in student's batch details
   async getMyBatch(req, res, next) {
     try {
-      const prisma = getPrisma();
-      const student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      
+      const student = await Student.findOne({ where: { userId: req.user.id } });
 
       if (!student) {
         return res.status(404).json({
@@ -1156,7 +1117,7 @@ class StudentController {
       }
 
       // Fetch student's active enrollment with associated batch, course, and trainer
-      const enrollment = await prisma.enrollment.findFirst({
+      const enrollment = await Enrollment.findOne({
         where: {
           studentId: student.id,
           status: 'Active',
@@ -1225,10 +1186,8 @@ class StudentController {
   // GET /api/v1/students/my-courses - Get student's enrolled courses list
   async getStudentCourses(req, res, next) {
     try {
-      const prisma = getPrisma();
-      const student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      
+      const student = await Student.findOne({ where: { userId: req.user.id } });
 
       if (!student) {
         return res.status(404).json({
@@ -1237,16 +1196,9 @@ class StudentController {
         });
       }
 
-      const enrollments = await prisma.enrollment.findMany({
+      const enrollments = await Enrollment.findAll({
         where: { studentId: student.id },
-        include: {
-          course: true,
-          batch: {
-            include: {
-              trainer: true
-            }
-          }
-        },
+        include: [{ model: Course, as: 'course' }, { model: Batch, as: 'batch', include: [{ model: Trainer, as: 'trainer' }] }],
         orderBy: { enrollmentDate: 'desc' }
       });
 
@@ -1274,10 +1226,8 @@ class StudentController {
   // GET /api/v1/students/certificates - Get logged in student's certificates
   async getStudentCertificates(req, res, next) {
     try {
-      const prisma = getPrisma();
-      const student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      
+      const student = await Student.findOne({ where: { userId: req.user.id } });
 
       if (!student) {
         return res.status(404).json({
@@ -1286,7 +1236,7 @@ class StudentController {
         });
       }
 
-      const enrollments = await prisma.enrollment.findMany({
+      const enrollments = await Enrollment.findAll({
         where: { studentId: student.id },
         include: {
           course: true
@@ -1318,17 +1268,15 @@ class StudentController {
   async downloadCertificate(req, res, next) {
     try {
       const { courseId } = req.params;
-      const prisma = getPrisma();
       
-      const student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      
+      const student = await Student.findOne({ where: { userId: req.user.id } });
 
       if (!student) {
         throw new AppError('Student profile not found', 404);
       }
 
-      const enrollment = await prisma.enrollment.findFirst({
+      const enrollment = await Enrollment.findOne({
         where: {
           studentId: student.id,
           courseId: courseId
@@ -1362,10 +1310,8 @@ class StudentController {
   // PUT /api/v1/students/profile
   async updateStudentProfile(req, res, next) {
     try {
-      const prisma = getPrisma();
-      const student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      
+      const student = await Student.findOne({ where: { userId: req.user.id } });
 
       if (!student) {
         return res.status(404).json({
@@ -1374,9 +1320,7 @@ class StudentController {
         });
       }
 
-      const updated = await prisma.student.update({
-        where: { id: student.id },
-        data: {
+      const updated = await student.update({
           phone: req.body.phone !== undefined ? req.body.phone : student.phone,
           dateOfBirth: req.body.dateOfBirth !== undefined ? (req.body.dateOfBirth ? new Date(req.body.dateOfBirth) : null) : student.dateOfBirth,
           gender: req.body.gender !== undefined ? req.body.gender : student.gender,
@@ -1389,8 +1333,7 @@ class StudentController {
           guardianName: req.body.guardianName !== undefined ? req.body.guardianName : student.guardianName,
           bloodGroup: req.body.bloodGroup !== undefined ? req.body.bloodGroup : student.bloodGroup,
           bio: req.body.bio !== undefined ? req.body.bio : student.bio,
-        }
-      });
+        });
 
       res.status(200).json({
         success: true,
@@ -1412,10 +1355,8 @@ class StudentController {
         });
       }
 
-      const prisma = getPrisma();
-      const student = await prisma.student.findUnique({
-        where: { userId: req.user.id }
-      });
+      
+      const student = await Student.findOne({ where: { userId: req.user.id } });
 
       if (!student) {
         return res.status(404).json({
@@ -1424,12 +1365,9 @@ class StudentController {
         });
       }
 
-      const relativePath = `/uploads/profile-images/${req.file.filename}`;
+      const relativePath = `/uploads/profiles/${req.file.filename}`;
 
-      await prisma.student.update({
-        where: { id: student.id },
-        data: { photo: relativePath }
-      });
+      await student.update({ photo: relativePath });
 
       res.status(200).json({
         success: true,

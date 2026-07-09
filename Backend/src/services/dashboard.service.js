@@ -1,9 +1,7 @@
-const { getPrisma } = require('../config/db');
+const { Student, Trainer, Batch, User, Course, ActivityLog, Enrollment, Document, Feedback } = require('../models');
 
 class DashboardService {
   async getAdminDashboard() {
-    const prisma = getPrisma();
-
     const [
       totalStudents,
       totalTrainers,
@@ -11,24 +9,32 @@ class DashboardService {
       pendingApprovals,
       activeCourses,
       recentActivity,
-      stats
+      usersGrouped
     ] = await Promise.all([
-      prisma.student.count(),
-      prisma.trainer.count(),
-      prisma.batch.count(),
-      prisma.user.count({ where: { status: 'PENDING' } }),
-      prisma.course.count({ where: { status: 'Active' } }),
-      prisma.activityLog.findMany({
-        take: 5,
-        orderBy: [{ createdAt: 'desc' }],
-        include: { user: true }
+      Student.count(),
+      Trainer.count(),
+      Batch.count(),
+      User.count({ where: { status: 'PENDING' } }),
+      Course.count({ where: { status: 'Active' } }),
+      ActivityLog.findAll({
+        limit: 5,
+        order: [['createdAt', 'DESC']],
+        include: [{ model: User, as: 'user', required: false }]
       }),
-      // Simple aggregation of statuses for chart or card representation
-      prisma.user.groupBy({
-        by: ['status'],
-        _count: true
+      User.findAll({
+        attributes: [
+          'status',
+          [User.sequelize.fn('COUNT', User.sequelize.col('id')), 'count']
+        ],
+        group: ['status'],
+        raw: true
       })
     ]);
+
+    const stats = usersGrouped.map(item => ({
+      status: item.status,
+      _count: parseInt(item.count || 0, 10)
+    }));
 
     return {
       summary: {
@@ -53,9 +59,6 @@ class DashboardService {
   }
 
   async getHRDashboard() {
-    const prisma = getPrisma();
-
-    // Fetch counts and entities needed for HR Dashboard
     const [
       totalStudents,
       activeStudents,
@@ -71,36 +74,39 @@ class DashboardService {
       recentFeedbacks,
       recentActivity
     ] = await Promise.all([
-      prisma.student.count(),
-      prisma.student.count({ where: { status: 'Active' } }),
-      prisma.trainer.count(),
-      prisma.course.count(),
-      prisma.course.count({ where: { status: 'Active' } }),
-      prisma.batch.count(),
-      prisma.enrollment.count({ where: { status: 'Pending' } }),
-      prisma.document.count({ where: { status: 'PENDING' } }),
-      prisma.student.findMany({
-        take: 3,
-        orderBy: [{ createdAt: 'desc' }]
+      Student.count(),
+      Student.count({ where: { status: 'Active' } }),
+      Trainer.count(),
+      Course.count(),
+      Course.count({ where: { status: 'Active' } }),
+      Batch.count(),
+      Enrollment.count({ where: { status: 'Pending' } }),
+      Document.count({ where: { status: 'PENDING' } }),
+      Student.findAll({
+        limit: 3,
+        order: [['createdAt', 'DESC']]
       }),
-      prisma.trainer.findMany({
-        take: 3,
-        orderBy: [{ createdAt: 'desc' }]
+      Trainer.findAll({
+        limit: 3,
+        order: [['createdAt', 'DESC']]
       }),
-      prisma.enrollment.findMany({
-        take: 5,
-        orderBy: [{ enrollmentDate: 'desc' }],
-        include: { student: true, course: true }
+      Enrollment.findAll({
+        limit: 5,
+        order: [['enrollmentDate', 'DESC']],
+        include: [
+          { model: Student, as: 'student', required: false },
+          { model: Course, as: 'course', required: false }
+        ]
       }),
-      prisma.feedback.findMany({
-        take: 3,
-        orderBy: [{ createdAt: 'desc' }],
-        include: { student: true }
+      Feedback.findAll({
+        limit: 3,
+        order: [['createdAt', 'DESC']],
+        include: [{ model: Student, as: 'student', required: false }]
       }),
-      prisma.activityLog.findMany({
-        take: 5,
-        orderBy: [{ createdAt: 'desc' }],
-        include: { user: true }
+      ActivityLog.findAll({
+        limit: 5,
+        order: [['createdAt', 'DESC']],
+        include: [{ model: User, as: 'user', required: false }]
       })
     ]);
 
@@ -115,8 +121,8 @@ class DashboardService {
         pendingEnrollments: pendingEnrollmentsCount,
         pendingDocuments: pendingDocumentsCount
       },
-      recentStudents,
-      recentTrainers,
+      recentStudents: recentStudents.map(s => s.get({ plain: true })),
+      recentTrainers: recentTrainers.map(t => t.get({ plain: true })),
       recentEnrollments: recentEnrollments.map(e => ({
         id: e.id,
         studentName: e.student?.fullName || 'N/A',
@@ -146,8 +152,7 @@ class DashboardService {
   }
 
   async getTrainerDashboard(trainerId) {
-    const prisma = getPrisma();
-    const batchesCount = await prisma.batch.count({ where: { trainerId } });
+    const batchesCount = await Batch.count({ where: { trainerId } });
     return {
       summary: {
         batchesCount
@@ -156,8 +161,7 @@ class DashboardService {
   }
 
   async getStudentDashboard(studentId) {
-    const prisma = getPrisma();
-    const enrollmentsCount = await prisma.enrollment.count({ where: { studentId } });
+    const enrollmentsCount = await Enrollment.count({ where: { studentId } });
     return {
       summary: {
         enrollmentsCount

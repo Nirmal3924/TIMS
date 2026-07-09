@@ -1,6 +1,5 @@
-const { getPrisma } = require('../config/db');
-
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { sequelize, Attendance, Student, Batch, Course } = require('../models');
 
 class AttendanceRepository {
   // ============================================
@@ -9,40 +8,39 @@ class AttendanceRepository {
 
   // Bulk create/update attendance with transaction
   async bulkMarkAttendance(attendanceRecords) {
-    return prisma.$transaction(async (tx) => {
+    return sequelize.transaction(async (t) => {
       const results = [];
 
       for (const record of attendanceRecords) {
         const { studentId, batchId, date, status, checkInTime, checkOutTime, remarks, markedBy } = record;
 
-        // Upsert: Create if not exists, update if exists
-        const attendance = await tx.attendance.upsert({
-          where: {
-            studentId_date: {
-              studentId,
-              date: new Date(date),
-            },
-          },
-          update: {
-            status,
-            checkInTime: checkInTime ? new Date(checkInTime) : undefined,
-            checkOutTime: checkOutTime ? new Date(checkOutTime) : undefined,
-            remarks,
-            markedBy,
-          },
-          create: {
-            studentId,
-            batchId,
-            date: new Date(date),
-            status,
-            checkInTime: checkInTime ? new Date(checkInTime) : undefined,
-            checkOutTime: checkOutTime ? new Date(checkOutTime) : undefined,
-            remarks,
-            markedBy,
-          },
+        // Upsert logic
+        const recordDate = new Date(date);
+        let attendance = await Attendance.findOne({
+          where: { studentId, date: recordDate },
+          transaction: t,
         });
 
-        results.push(attendance);
+        const updateData = {
+          status,
+          checkInTime: checkInTime ? new Date(checkInTime) : undefined,
+          checkOutTime: checkOutTime ? new Date(checkOutTime) : undefined,
+          remarks,
+          markedBy,
+        };
+
+        if (attendance) {
+          await attendance.update(updateData, { transaction: t });
+        } else {
+          attendance = await Attendance.create({
+            studentId,
+            batchId,
+            date: recordDate,
+            ...updateData,
+          }, { transaction: t });
+        }
+
+        results.push(attendance.get({ plain: true }));
       }
 
       return results;
@@ -51,49 +49,41 @@ class AttendanceRepository {
 
   // Bulk create attendance (fail if exists)
   async bulkCreateAttendance(attendanceRecords) {
-    return prisma.$transaction(
-      attendanceRecords.map((record) =>
-        prisma.attendance.create({
-          data: {
-            studentId: record.studentId,
-            batchId: record.batchId,
-            date: new Date(record.date),
-            status: record.status || 'PRESENT',
-            checkInTime: record.checkInTime ? new Date(record.checkInTime) : undefined,
-            checkOutTime: record.checkOutTime ? new Date(record.checkOutTime) : undefined,
-            remarks: record.remarks,
-            markedBy: record.markedBy,
-          },
-        })
-      ),
-      {
-        isolationLevel: 'Serializable',
-      }
-    );
+    return sequelize.transaction(async (t) => {
+      const data = attendanceRecords.map((record) => ({
+        studentId: record.studentId,
+        batchId: record.batchId,
+        date: new Date(record.date),
+        status: record.status || 'PRESENT',
+        checkInTime: record.checkInTime ? new Date(record.checkInTime) : undefined,
+        checkOutTime: record.checkOutTime ? new Date(record.checkOutTime) : undefined,
+        remarks: record.remarks,
+        markedBy: record.markedBy,
+      }));
+
+      const results = await Attendance.bulkCreate(data, { transaction: t });
+      return results.map(r => r.get({ plain: true }));
+    });
   }
 
   // Bulk update attendance status
   async bulkUpdateAttendanceStatus(ids, status, markedBy) {
-    return prisma.attendance.updateMany({
-      where: {
-        id: { in: ids },
-      },
-      data: {
-        status,
-        markedBy,
-      },
-    });
+    const [count] = await Attendance.update(
+      { status, markedBy },
+      { where: { id: { [Op.in]: ids } } }
+    );
+    return { count };
   }
 
   // Bulk delete attendance
   async bulkDeleteAttendance(ids) {
-    return prisma.$transaction([
-      prisma.attendance.deleteMany({
-        where: {
-          id: { in: ids },
-        },
-      }),
-    ]);
+    return sequelize.transaction(async (t) => {
+      const count = await Attendance.destroy({
+        where: { id: { [Op.in]: ids } },
+        transaction: t,
+      });
+      return { count };
+    });
   }
 
   // ============================================
@@ -104,181 +94,139 @@ class AttendanceRepository {
   async getAttendanceByDateAndBatch(date, batchId) {
     const startDate = new Date(date);
     startDate.setHours(0, 0, 0, 0);
-    
     const endDate = new Date(date);
     endDate.setHours(23, 59, 59, 999);
 
-    return prisma.attendance.findMany({
+    const attendances = await Attendance.findAll({
       where: {
         batchId,
-        date: {
-          gte: startDate,
-          lte: endDate,
-        },
+        date: { [Op.gte]: startDate, [Op.lte]: endDate },
       },
-      include: {
-        student: {
-          select: {
-            id: true,
-            studentId: true,
-            fullName: true,
-            email: true,
-            phone: true,
-            photo: true,
-          },
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['id', 'studentId', 'fullName', 'email', 'phone', 'photo'],
         },
-        batch: {
-          select: {
-            id: true,
-            batchCode: true,
-            course: {
-              select: {
-                name: true,
-                code: true,
-              },
-            },
-          },
+        {
+          model: Batch,
+          as: 'batch',
+          attributes: ['id', 'batchCode'],
+          include: [{ model: Course, as: 'course', attributes: ['name', 'code'] }],
         },
-      },
-      orderBy: {
-        student: {
-          fullName: 'asc',
-        },
-      },
+      ],
+      order: [[{ model: Student, as: 'student' }, 'fullName', 'ASC']],
     });
+
+    return attendances.map(a => a.get({ plain: true }));
   }
 
   // Get attendance by student ID
   async getAttendanceByStudent(studentId, startDate, endDate) {
-    const where = {
-      studentId,
-    };
-
+    const where = { studentId };
     if (startDate || endDate) {
       where.date = {};
-      if (startDate) where.date.gte = new Date(startDate);
-      if (endDate) where.date.lte = new Date(endDate);
+      if (startDate) where.date[Op.gte] = new Date(startDate);
+      if (endDate) where.date[Op.lte] = new Date(endDate);
     }
 
-    return prisma.attendance.findMany({
+    const attendances = await Attendance.findAll({
       where,
-      include: {
-        batch: {
-          select: {
-            id: true,
-            batchCode: true,
-            course: {
-              select: {
-                name: true,
-                code: true,
-              },
-            },
-          },
+      include: [
+        {
+          model: Batch,
+          as: 'batch',
+          attributes: ['id', 'batchCode'],
+          include: [{ model: Course, as: 'course', attributes: ['name', 'code'] }],
         },
-      },
-      orderBy: {
-        date: 'desc',
-      },
+      ],
+      order: [['date', 'DESC']],
     });
+
+    return attendances.map(a => a.get({ plain: true }));
   }
 
   // Get attendance by batch with date range
   async getAttendanceByBatch(batchId, startDate, endDate) {
-    const where = {
-      batchId,
-    };
-
+    const where = { batchId };
     if (startDate || endDate) {
       where.date = {};
-      if (startDate) where.date.gte = new Date(startDate);
-      if (endDate) where.date.lte = new Date(endDate);
+      if (startDate) where.date[Op.gte] = new Date(startDate);
+      if (endDate) where.date[Op.lte] = new Date(endDate);
     }
 
-    return prisma.attendance.findMany({
+    const attendances = await Attendance.findAll({
       where,
-      include: {
-        student: {
-          select: {
-            id: true,
-            studentId: true,
-            fullName: true,
-            photo: true,
-          },
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['id', 'studentId', 'fullName', 'photo'],
         },
-      },
-      orderBy: [
-        { date: 'desc' },
-        { student: { fullName: 'asc' } },
+      ],
+      order: [
+        ['date', 'DESC'],
+        [{ model: Student, as: 'student' }, 'fullName', 'ASC'],
       ],
     });
+
+    return attendances.map(a => a.get({ plain: true }));
   }
 
   // Get attendance by ID
   async getAttendanceById(id) {
-    return prisma.attendance.findUnique({
-      where: { id },
-      include: {
-        student: true,
-        batch: true,
-      },
+    const attendance = await Attendance.findByPk(id, {
+      include: [
+        { model: Student, as: 'student' },
+        { model: Batch, as: 'batch' },
+      ],
     });
+    return attendance ? attendance.get({ plain: true }) : null;
   }
 
   // Get single attendance record
   async getAttendanceByStudentAndDate(studentId, date) {
     const startDate = new Date(date);
     startDate.setHours(0, 0, 0, 0);
-    
     const endDate = new Date(date);
     endDate.setHours(23, 59, 59, 999);
 
-    return prisma.attendance.findFirst({
+    const attendance = await Attendance.findOne({
       where: {
         studentId,
-        date: {
-          gte: startDate,
-          lte: endDate,
-        },
+        date: { [Op.gte]: startDate, [Op.lte]: endDate },
       },
-      include: {
-        student: true,
-        batch: true,
-      },
+      include: [
+        { model: Student, as: 'student' },
+        { model: Batch, as: 'batch' },
+      ],
     });
+    return attendance ? attendance.get({ plain: true }) : null;
   }
 
   // Get today's attendance for batch
   async getTodayAttendance(batchId) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    return prisma.attendance.findMany({
+    const attendances = await Attendance.findAll({
       where: {
         batchId,
-        date: {
-          gte: today,
-          lt: tomorrow,
-        },
+        date: { [Op.gte]: today, [Op.lt]: tomorrow },
       },
-      include: {
-        student: {
-          select: {
-            id: true,
-            studentId: true,
-            fullName: true,
-            photo: true,
-          },
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['id', 'studentId', 'fullName', 'photo'],
         },
-      },
-      orderBy: {
-        student: {
-          fullName: 'asc',
-        },
-      },
+      ],
+      order: [[{ model: Student, as: 'student' }, 'fullName', 'ASC']],
     });
+
+    return attendances.map(a => a.get({ plain: true }));
   }
 
   // ============================================
@@ -287,113 +235,64 @@ class AttendanceRepository {
 
   // Get attendance statistics for student
   async getStudentAttendanceStats(studentId, startDate, endDate) {
-    const where = {
-      studentId,
-    };
-
+    const where = { studentId };
     if (startDate || endDate) {
       where.date = {};
-      if (startDate) where.date.gte = new Date(startDate);
-      if (endDate) where.date.lte = new Date(endDate);
+      if (startDate) where.date[Op.gte] = new Date(startDate);
+      if (endDate) where.date[Op.lte] = new Date(endDate);
     }
 
-    const stats = await prisma.attendance.groupBy({
-      by: ['status'],
-      where,
-      _count: true,
-    });
+    const total = await Attendance.count({ where });
+    const present = await Attendance.count({ where: { ...where, status: 'PRESENT' } });
+    const absent = await Attendance.count({ where: { ...where, status: 'ABSENT' } });
+    const late = await Attendance.count({ where: { ...where, status: 'LATE' } });
+    const excused = await Attendance.count({ where: { ...where, status: 'EXCUSED' } });
 
-    const total = await prisma.attendance.count({ where });
+    const percentage = total > 0 ? Math.round(((present + late) / total) * 100) : 0;
 
-    // Calculate percentages
-    const result = {
-      total,
-      present: 0,
-      absent: 0,
-      late: 0,
-      excused: 0,
-      percentage: 0,
-    };
-
-    stats.forEach((stat) => {
-      result[stat.status.toLowerCase()] = stat._count;
-    });
-
-    // Calculate attendance percentage (present + late / total)
-    if (total > 0) {
-      result.percentage = Math.round(
-        ((result.present + result.late) / total) * 100
-      );
-    }
-
-    return result;
+    return { total, present, absent, late, excused, percentage };
   }
 
   // Get attendance statistics for batch
   async getBatchAttendanceStats(batchId, startDate, endDate) {
-    const where = {
-      batchId,
-    };
-
+    const where = { batchId };
     if (startDate || endDate) {
       where.date = {};
-      if (startDate) where.date.gte = new Date(startDate);
-      if (endDate) where.date.lte = new Date(endDate);
+      if (startDate) where.date[Op.gte] = new Date(startDate);
+      if (endDate) where.date[Op.lte] = new Date(endDate);
     }
 
-    const stats = await prisma.attendance.groupBy({
-      by: ['status'],
+    const total = await Attendance.count({ where });
+    const present = await Attendance.count({ where: { ...where, status: 'PRESENT' } });
+    const absent = await Attendance.count({ where: { ...where, status: 'ABSENT' } });
+    const late = await Attendance.count({ where: { ...where, status: 'LATE' } });
+    const excused = await Attendance.count({ where: { ...where, status: 'EXCUSED' } });
+
+    // Distinct count in Sequelize
+    const uniqueStudents = await Attendance.count({
       where,
-      _count: true,
+      distinct: true,
+      col: 'studentId'
     });
 
-    const total = await prisma.attendance.count({ where });
-    const uniqueStudents = await prisma.attendance.count({
-      where,
-      distinct: ['studentId'],
-    });
+    const averageAttendance = total > 0 ? Math.round(((present + late) / total) * 100) : 0;
 
-    const result = {
-      total,
-      uniqueStudents,
-      present: 0,
-      absent: 0,
-      late: 0,
-      excused: 0,
-      averageAttendance: 0,
-    };
-
-    stats.forEach((stat) => {
-      result[stat.status.toLowerCase()] = stat._count;
-    });
-
-    // Calculate average attendance rate
-    if (total > 0) {
-      result.averageAttendance = Math.round(
-        ((result.present + result.late) / total) * 100
-      );
-    }
-
-    return result;
+    return { total, uniqueStudents, present, absent, late, excused, averageAttendance };
   }
 
   // Get daily attendance summary
   async getDailyAttendanceSummary(batchId, startDate, endDate) {
-    const attendances = await prisma.attendance.findMany({
+    const attendances = await Attendance.findAll({
       where: {
         batchId,
         date: {
-          gte: new Date(startDate),
-          lte: new Date(endDate),
+          [Op.gte]: new Date(startDate),
+          [Op.lte]: new Date(endDate),
         },
       },
-      select: {
-        date: true,
-        status: true,
-      },
+      attributes: ['date', 'status'],
     });
 
-    // Group by date
     const summary = {};
     attendances.forEach((record) => {
       const dateKey = record.date.toISOString().split('T')[0];
@@ -407,14 +306,14 @@ class AttendanceRepository {
           total: 0,
         };
       }
-
-      summary[dateKey][record.status.toLowerCase()]++;
+      const statLower = record.status.toLowerCase();
+      if (summary[dateKey][statLower] !== undefined) {
+        summary[dateKey][statLower]++;
+      }
       summary[dateKey].total++;
     });
 
-    return Object.values(summary).sort((a, b) =>
-      new Date(a.date) - new Date(b.date)
-    );
+    return Object.values(summary).sort((a, b) => new Date(a.date) - new Date(b.date));
   }
 
   // Get attendance trend
@@ -422,160 +321,100 @@ class AttendanceRepository {
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - days);
 
-    const dailySummary = await this.getDailyAttendanceSummary(
-      batchId,
-      startDate,
-      new Date()
-    );
-
+    const dailySummary = await this.getDailyAttendanceSummary(batchId, startDate, new Date());
     return dailySummary.map((day) => ({
       ...day,
-      attendanceRate: day.total > 0
-        ? Math.round(((day.present + day.late) / day.total) * 100)
-        : 0,
+      attendanceRate: day.total > 0 ? Math.round(((day.present + day.late) / day.total) * 100) : 0,
     }));
   }
 
   // Get students with low attendance
   async getStudentsWithLowAttendance(batchId, threshold = 75, startDate, endDate) {
-    const attendances = await prisma.attendance.findMany({
-      where: {
-        batchId,
-        date: {
-          gte: startDate ? new Date(startDate) : undefined,
-          lte: endDate ? new Date(endDate) : undefined,
-        },
-      },
-      select: {
-        studentId: true,
-        status: true,
-      },
+    const whereRange = { batchId };
+    if (startDate || endDate) {
+      whereRange.date = {};
+      if (startDate) whereRange.date[Op.gte] = new Date(startDate);
+      if (endDate) whereRange.date[Op.lte] = new Date(endDate);
+    }
+
+    const attendances = await Attendance.findAll({
+      where: whereRange,
+      attributes: ['studentId', 'status'],
     });
 
-    // Group by student
     const studentStats = {};
     attendances.forEach((record) => {
       if (!studentStats[record.studentId]) {
-        studentStats[record.studentId] = {
-          total: 0,
-          present: 0,
-          absent: 0,
-          late: 0,
-          excused: 0,
-        };
+        studentStats[record.studentId] = { total: 0, present: 0, absent: 0, late: 0, excused: 0 };
       }
-
       studentStats[record.studentId][record.status.toLowerCase()]++;
       studentStats[record.studentId].total++;
     });
 
-    // Calculate percentages and filter
     const lowAttendanceStudents = [];
     for (const [studentId, stats] of Object.entries(studentStats)) {
-      const percentage = stats.total > 0
-        ? Math.round(((stats.present + stats.late) / stats.total) * 100)
-        : 0;
-
+      const percentage = stats.total > 0 ? Math.round(((stats.present + stats.late) / stats.total) * 100) : 0;
       if (percentage < threshold) {
-        lowAttendanceStudents.push({
-          studentId,
-          ...stats,
-          percentage,
-        });
+        lowAttendanceStudents.push({ studentId, ...stats, percentage });
       }
     }
 
-    // Fetch student details
     const studentIds = lowAttendanceStudents.map((s) => s.studentId);
-    const students = await prisma.student.findMany({
-      where: {
-        id: { in: studentIds },
-      },
-      select: {
-        id: true,
-        studentId: true,
-        fullName: true,
-        email: true,
-        phone: true,
-        photo: true,
-      },
+    const students = await Student.findAll({
+      where: { id: { [Op.in]: studentIds } },
+      attributes: ['id', 'studentId', 'fullName', 'email', 'phone', 'photo'],
     });
 
-    // Merge data
     return lowAttendanceStudents.map((stats) => {
       const student = students.find((s) => s.id === stats.studentId);
-      return {
-        ...stats,
-        student,
-      };
+      return { ...stats, student: student ? student.get({ plain: true }) : null };
     });
   }
 
   // Get attendance leaderboard (top students)
   async getAttendanceLeaderboard(batchId, limit = 10, startDate, endDate) {
-    const attendances = await prisma.attendance.findMany({
-      where: {
-        batchId,
-        date: {
-          gte: startDate ? new Date(startDate) : undefined,
-          lte: endDate ? new Date(endDate) : undefined,
-        },
-      },
-      select: {
-        studentId: true,
-        status: true,
-      },
+    const whereRange = { batchId };
+    if (startDate || endDate) {
+      whereRange.date = {};
+      if (startDate) whereRange.date[Op.gte] = new Date(startDate);
+      if (endDate) whereRange.date[Op.lte] = new Date(endDate);
+    }
+
+    const attendances = await Attendance.findAll({
+      where: whereRange,
+      attributes: ['studentId', 'status'],
     });
 
-    // Group by student
     const studentStats = {};
     attendances.forEach((record) => {
       if (!studentStats[record.studentId]) {
-        studentStats[record.studentId] = {
-          total: 0,
-          present: 0,
-          late: 0,
-        };
+        studentStats[record.studentId] = { total: 0, present: 0, late: 0 };
       }
-
-      studentStats[record.studentId][record.status.toLowerCase()]++;
+      const statLower = record.status.toLowerCase();
+      if (statLower === 'present' || statLower === 'late') {
+        studentStats[record.studentId][statLower]++;
+      }
       studentStats[record.studentId].total++;
     });
 
-    // Calculate percentages
     const leaderboard = Object.entries(studentStats).map(([studentId, stats]) => ({
       studentId,
       ...stats,
-      percentage: stats.total > 0
-        ? Math.round(((stats.present + stats.late) / stats.total) * 100)
-        : 0,
+      percentage: stats.total > 0 ? Math.round(((stats.present + stats.late) / stats.total) * 100) : 0,
     }));
 
-    // Sort by percentage and take top N
     leaderboard.sort((a, b) => b.percentage - a.percentage);
     const topStudents = leaderboard.slice(0, limit);
 
-    // Fetch student details
     const studentIds = topStudents.map((s) => s.studentId);
-    const students = await prisma.student.findMany({
-      where: {
-        id: { in: studentIds },
-      },
-      select: {
-        id: true,
-        studentId: true,
-        fullName: true,
-        photo: true,
-      },
+    const students = await Student.findAll({
+      where: { id: { [Op.in]: studentIds } },
+      attributes: ['id', 'studentId', 'fullName', 'photo'],
     });
 
-    // Merge data
     return topStudents.map((stats) => {
       const student = students.find((s) => s.id === stats.studentId);
-      return {
-        ...stats,
-        student,
-      };
+      return { ...stats, student: student ? student.get({ plain: true }) : null };
     });
   }
 
@@ -585,14 +424,13 @@ class AttendanceRepository {
 
   // Create single attendance record
   async createAttendance(data) {
-    return prisma.attendance.create({
-      data: {
-        ...data,
-        date: new Date(data.date),
-        checkInTime: data.checkInTime ? new Date(data.checkInTime) : undefined,
-        checkOutTime: data.checkOutTime ? new Date(data.checkOutTime) : undefined,
-      },
+    const attendance = await Attendance.create({
+      ...data,
+      date: new Date(data.date),
+      checkInTime: data.checkInTime ? new Date(data.checkInTime) : undefined,
+      checkOutTime: data.checkOutTime ? new Date(data.checkOutTime) : undefined,
     });
+    return attendance.get({ plain: true });
   }
 
   // ============================================
@@ -601,26 +439,26 @@ class AttendanceRepository {
 
   // Update attendance
   async updateAttendance(id, data) {
-    return prisma.attendance.update({
-      where: { id },
-      data: {
-        ...data,
-        date: data.date ? new Date(data.date) : undefined,
-        checkInTime: data.checkInTime ? new Date(data.checkInTime) : undefined,
-        checkOutTime: data.checkOutTime ? new Date(data.checkOutTime) : undefined,
-      },
+    const attendance = await Attendance.findByPk(id);
+    if (!attendance) return null;
+    const updated = await attendance.update({
+      ...data,
+      date: data.date ? new Date(data.date) : undefined,
+      checkInTime: data.checkInTime ? new Date(data.checkInTime) : undefined,
+      checkOutTime: data.checkOutTime ? new Date(data.checkOutTime) : undefined,
     });
+    return updated.get({ plain: true });
   }
 
   // Update check-out time
   async updateCheckOutTime(id, checkOutTime, markedBy) {
-    return prisma.attendance.update({
-      where: { id },
-      data: {
-        checkOutTime: new Date(checkOutTime),
-        markedBy,
-      },
+    const attendance = await Attendance.findByPk(id);
+    if (!attendance) return null;
+    const updated = await attendance.update({
+      checkOutTime: new Date(checkOutTime),
+      markedBy,
     });
+    return updated.get({ plain: true });
   }
 
   // ============================================
@@ -629,26 +467,24 @@ class AttendanceRepository {
 
   // Delete attendance
   async deleteAttendance(id) {
-    return prisma.attendance.delete({
-      where: { id },
-    });
+    const attendance = await Attendance.findByPk(id);
+    if (!attendance) return null;
+    const data = attendance.get({ plain: true });
+    await attendance.destroy();
+    return data;
   }
 
   // Delete attendance by date and batch
   async deleteAttendanceByDateAndBatch(date, batchId) {
     const startDate = new Date(date);
     startDate.setHours(0, 0, 0, 0);
-    
     const endDate = new Date(date);
     endDate.setHours(23, 59, 59, 999);
 
-    return prisma.attendance.deleteMany({
+    return await Attendance.destroy({
       where: {
         batchId,
-        date: {
-          gte: startDate,
-          lte: endDate,
-        },
+        date: { [Op.gte]: startDate, [Op.lte]: endDate },
       },
     });
   }
@@ -661,53 +497,41 @@ class AttendanceRepository {
   async attendanceExists(studentId, date) {
     const startDate = new Date(date);
     startDate.setHours(0, 0, 0, 0);
-    
     const endDate = new Date(date);
     endDate.setHours(23, 59, 59, 999);
 
-    const count = await prisma.attendance.count({
+    const count = await Attendance.count({
       where: {
         studentId,
-        date: {
-          gte: startDate,
-          lte: endDate,
-        },
+        date: { [Op.gte]: startDate, [Op.lte]: endDate },
       },
     });
-
     return count > 0;
   }
 
   // Get attendance count
   async getAttendanceCount(batchId, startDate, endDate) {
-    const where = {
-      batchId,
-    };
-
+    const where = { batchId };
     if (startDate || endDate) {
       where.date = {};
-      if (startDate) where.date.gte = new Date(startDate);
-      if (endDate) where.date.lte = new Date(endDate);
+      if (startDate) where.date[Op.gte] = new Date(startDate);
+      if (endDate) where.date[Op.lte] = new Date(endDate);
     }
-
-    return prisma.attendance.count({ where });
+    return await Attendance.count({ where });
   }
 
   // Get unique students count
   async getUniqueStudentsCount(batchId, startDate, endDate) {
-    const where = {
-      batchId,
-    };
-
+    const where = { batchId };
     if (startDate || endDate) {
       where.date = {};
-      if (startDate) where.date.gte = new Date(startDate);
-      if (endDate) where.date.lte = new Date(endDate);
+      if (startDate) where.date[Op.gte] = new Date(startDate);
+      if (endDate) where.date[Op.lte] = new Date(endDate);
     }
-
-    return prisma.attendance.count({
+    return await Attendance.count({
       where,
-      distinct: ['studentId'],
+      distinct: true,
+      col: 'studentId'
     });
   }
 
@@ -717,40 +541,33 @@ class AttendanceRepository {
 
   // Export attendance data
   async exportAttendance(batchId, startDate, endDate) {
-    return prisma.attendance.findMany({
+    const attendances = await Attendance.findAll({
       where: {
         batchId,
         date: {
-          gte: new Date(startDate),
-          lte: new Date(endDate),
+          [Op.gte]: new Date(startDate),
+          [Op.lte]: new Date(endDate),
         },
       },
-      include: {
-        student: {
-          select: {
-            studentId: true,
-            fullName: true,
-            email: true,
-            phone: true,
-          },
+      include: [
+        {
+          model: Student,
+          as: 'student',
+          attributes: ['studentId', 'fullName', 'email', 'phone'],
         },
-        batch: {
-          select: {
-            batchCode: true,
-            course: {
-              select: {
-                name: true,
-                code: true,
-              },
-            },
-          },
+        {
+          model: Batch,
+          as: 'batch',
+          attributes: ['batchCode'],
+          include: [{ model: Course, as: 'course', attributes: ['name', 'code'] }],
         },
-      },
-      orderBy: [
-        { date: 'asc' },
-        { student: { fullName: 'asc' } },
+      ],
+      order: [
+        ['date', 'ASC'],
+        [{ model: Student, as: 'student' }, 'fullName', 'ASC'],
       ],
     });
+    return attendances.map(a => a.get({ plain: true }));
   }
 
   // ============================================
@@ -759,58 +576,40 @@ class AttendanceRepository {
 
   // Override attendance with transactional rollback support
   async overrideRollCallMatrix(batchId, date, attendanceOverrides, markedBy) {
-    return prisma.$transaction(async (tx) => {
-      // Get current attendance records for verification
-      const currentRecords = await tx.attendance.findMany({
-        where: {
-          batchId,
-          date: {
-            gte: new Date(date),
-            lte: new Date(date),
-          },
-        },
-      });
-
+    return sequelize.transaction(async (t) => {
       const results = [];
 
       for (const override of attendanceOverrides) {
         const { studentId, newStatus, remarks, overrideReason } = override;
 
-        // Upsert the attendance record
-        const updatedAttendance = await tx.attendance.upsert({
-          where: {
-            studentId_date: {
-              studentId,
-              date: new Date(date),
-            },
-          },
-          create: {
-            studentId,
-            batchId,
-            date: new Date(date),
-            status: newStatus,
-            remarks: remarks || overrideReason,
-            markedBy,
-            overrideReason,
-            isOverridden: true,
-            overriddenAt: new Date(),
-            overriddenBy: markedBy,
-          },
-          update: {
-            status: newStatus,
-            remarks: remarks || overrideReason,
-            markedBy,
-            overrideReason,
-            isOverridden: true,
-            overriddenAt: new Date(),
-            overriddenBy: markedBy,
-          },
-          include: {
-            student: true,
-          },
+        const recordDate = new Date(date);
+        let attendance = await Attendance.findOne({
+          where: { studentId, date: recordDate },
+          transaction: t,
         });
 
-        results.push(updatedAttendance);
+        const updateData = {
+          status: newStatus,
+          remarks: remarks || overrideReason,
+          markedBy,
+          overrideReason,
+          isOverridden: true,
+          overriddenAt: new Date(),
+          overriddenBy: markedBy,
+        };
+
+        if (attendance) {
+          await attendance.update(updateData, { transaction: t });
+        } else {
+          attendance = await Attendance.create({
+            studentId,
+            batchId,
+            date: recordDate,
+            ...updateData,
+          }, { transaction: t });
+        }
+
+        results.push(attendance.get({ plain: true }));
       }
 
       return {
@@ -824,77 +623,66 @@ class AttendanceRepository {
 
   // Reset override for specific attendance records
   async resetRollCallOverrides(studentIds, date) {
-    return prisma.attendance.updateMany({
-      where: {
-        studentId: { in: studentIds },
-        date: {
-          gte: new Date(date),
-          lte: new Date(date),
-        },
-      },
-      data: {
+    const [count] = await Attendance.update(
+      {
         isOverridden: false,
         overrideReason: null,
         overriddenAt: null,
         overriddenBy: null,
       },
-    });
+      {
+        where: {
+          studentId: { [Op.in]: studentIds },
+          date: {
+            [Op.gte]: new Date(date),
+            [Op.lte]: new Date(date),
+          },
+        },
+      }
+    );
+    return { count };
   }
 
   // Get override history for a batch and date
   async getRollCallOverrideHistory(batchId, date) {
-    return prisma.attendance.findMany({
+    const recordDate = new Date(date);
+    const attendances = await Attendance.findAll({
       where: {
         batchId,
-        date: {
-          gte: new Date(date),
-          lte: new Date(date),
-        },
+        date: recordDate,
         isOverridden: true,
       },
-      include: {
-        student: true,
-      },
+      include: [{ model: Student, as: 'student' }],
     });
+    return attendances.map(a => a.get({ plain: true }));
   }
 
   // Get roll call matrix with override indicators
   async getRollCallMatrix(batchId, date) {
     // First get all active students in the batch
-    const students = await prisma.student.findMany({
-      where: {
-        batchId,
-        status: 'Active',
-      },
+    const students = await Student.findAll({
+      where: { batchId, status: 'Active' },
     });
 
     // Then get attendance records for the date
     const startDate = new Date(date);
     startDate.setHours(0, 0, 0, 0);
-    
     const endDate = new Date(date);
     endDate.setHours(23, 59, 59, 999);
 
-    const attendances = await prisma.attendance.findMany({
+    const attendances = await Attendance.findAll({
       where: {
         batchId,
-        date: {
-          gte: startDate,
-          lte: endDate,
-        },
+        date: { [Op.gte]: startDate, [Op.lte]: endDate },
       },
-      include: {
-        student: true,
-      },
+      include: [{ model: Student, as: 'student' }],
     });
 
-    // Create a map for quick lookup
     const attendanceMap = {};
     attendances.forEach((att) => {
       attendanceMap[att.studentId] = att;
     });
 
-    // Build the full roll call matrix
     const rollCallMatrix = students.map((student) => {
       const attendance = attendanceMap[student.id];
       return {
@@ -916,12 +704,8 @@ class AttendanceRepository {
       };
     });
 
-    // Sort by student name
-    rollCallMatrix.sort((a, b) =>
-      a.student.fullName.localeCompare(b.student.fullName)
-    );
+    rollCallMatrix.sort((a, b) => a.student.fullName.localeCompare(b.student.fullName));
 
-    // Calculate summary
     const summary = rollCallMatrix.reduce((acc, item) => {
       acc.total++;
       if (item.status === 'PRESENT') acc.present++;
@@ -941,21 +725,13 @@ class AttendanceRepository {
       overridden: 0,
     });
 
-    return {
-      batchId,
-      date,
-      summary,
-      rollCallMatrix,
-    };
+    return { batchId, date, summary, rollCallMatrix };
   }
 
   // Mark entire batch as present with one click
   async markEntireBatchPresent(batchId, date, markedBy) {
-    const students = await prisma.student.findMany({
-      where: {
-        batchId,
-        status: 'Active',
-      },
+    const students = await Student.findAll({
+      where: { batchId, status: 'Active' },
     });
 
     const attendanceRecords = students.map((student) => ({

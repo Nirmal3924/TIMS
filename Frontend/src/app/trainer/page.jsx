@@ -1,7 +1,7 @@
 "use client";
 
-import TrainerDashboard from "@/pages/trainer/TrainerDashboard";
+import FeaturePage from "@/features/trainer/dashboard";
 
 export default function Page() {
-  return <TrainerDashboard />;
+  return <FeaturePage />;
 }

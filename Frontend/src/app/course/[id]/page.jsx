@@ -1,7 +1,7 @@
 "use client";
 
-import CourseDetails from "@/pages/student/CourseDetails";
+import FeaturePage from "@/features/courses/details";
 
 export default function Page() {
-  return <CourseDetails />;
+  return <FeaturePage />;
 }

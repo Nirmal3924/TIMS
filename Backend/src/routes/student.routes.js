@@ -3,7 +3,7 @@ const router = express.Router();
 const studentController = require('../controllers/student.controller');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
 const { validateBody, validateQuery } = require('../middleware/validate.middleware');
-const uploadProfile = require('../config/multer.profile.config');
+const uploadProfile = require('../config/multer/profile');
 const {
   createStudentSchema,
   updateStudentSchema,

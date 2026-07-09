@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import PremiumBackground from "@/components/PremiumBackground";
+import PremiumBackground from "@/shared/components/PremiumBackground";
 
 export default function AuthLoading() {
   return (

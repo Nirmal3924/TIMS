@@ -1,18 +1,16 @@
-const { getPrisma } = require('../config/db');
+const { AuditLog } = require('../models');
 
 const getAuditLogs = async (req, res, next) => {
   try {
-    const prisma = getPrisma();
-
-    const logs = await prisma.auditLog.findMany({
-      orderBy: [{ createdAt: 'desc' }],
-      take: 50
+    const logs = await AuditLog.findAll({
+      order: [['createdAt', 'DESC']],
+      limit: 50
     });
 
     return res.status(200).json({
       success: true,
       message: 'Audit logs retrieved successfully',
-      data: logs
+      data: logs.map(l => l.get({ plain: true }))
     });
   } catch (error) {
     next(error);

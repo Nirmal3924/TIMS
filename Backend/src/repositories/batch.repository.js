@@ -1,6 +1,5 @@
-const { getPrisma } = require('../config/db');
-
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { sequelize, Batch, Course, Trainer, Enrollment, Attendance, Assignment, Submission, Student } = require('../models');
 
 class BatchRepository {
   // ============================================
@@ -9,17 +8,19 @@ class BatchRepository {
 
   // Get all batches with pagination and filters
   async getAllBatches(page = 1, limit = 10, search = '', status = '', courseId = '', user = null) {
-    const skip = (page - 1) * limit;
-    
+    const offset = (page - 1) * limit;
     const where = {};
+    const enrollmentWhere = {};
+    let requireEnrollmentJoin = false;
     
     // Search across multiple fields
     if (search) {
-      where.OR = [
-        { batchCode: { contains: search, mode: 'insensitive' } },
-        { timing: { contains: search, mode: 'insensitive' } },
-        { roomNumber: { contains: search, mode: 'insensitive' } },
-        { name: { contains: search, mode: 'insensitive' } },
+      const searchLike = `%${search}%`;
+      where[Op.or] = [
+        { batchCode: { [Op.iLike]: searchLike } },
+        { timing: { [Op.iLike]: searchLike } },
+        { roomNumber: { [Op.iLike]: searchLike } },
+        { name: { [Op.iLike]: searchLike } },
       ];
     }
     
@@ -38,61 +39,71 @@ class BatchRepository {
       if (user.role === 'TRAINER') {
         let trainerId = user.trainerProfileId;
         if (!trainerId) {
-          const trainer = await prisma.trainer.findFirst({ where: { userId: user.id } });
+          const trainer = await Trainer.findOne({ where: { userId: user.id } });
           trainerId = trainer?.id || null;
         }
         if (trainerId) {
-          const assignedCount = await prisma.batch.count({ where: { trainerId } });
+          const assignedCount = await Batch.count({ where: { trainerId } });
           if (assignedCount > 0) {
             where.trainerId = trainerId;
           }
         }
       } else if (user.role === 'STUDENT') {
-        where.enrollments = {
-          some: {
-            studentId: user.studentProfileId,
-          },
-        };
+        enrollmentWhere.studentId = user.studentProfileId;
+        requireEnrollmentJoin = true;
       }
     }
     
-    const [batches, total] = await Promise.all([
-      prisma.batch.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { startDate: 'desc' },
-        include: {
-          course: {
-            select: {
-              id: true,
-              name: true,
-              code: true,
-              duration: true,
-            },
-          },
-          trainer: {
-            select: {
-              id: true,
-              fullName: true,
-              specialization: true,
-              photo: true,
-            },
-          },
-          _count: {
-            select: {
-              attendances: true,
-              enrollments: true,
-              assignments: true,
-            },
-          },
-        },
-      }),
-      prisma.batch.count({ where }),
-    ]);
+    const include = [
+      {
+        model: Course,
+        as: 'course',
+        attributes: ['id', 'name', 'code', 'duration']
+      },
+      {
+        model: Trainer,
+        as: 'trainer',
+        attributes: ['id', 'fullName', 'specialization', 'photo']
+      }
+    ];
+
+    if (requireEnrollmentJoin) {
+      include.push({
+        model: Enrollment,
+        as: 'enrollments',
+        where: enrollmentWhere,
+        required: true,
+        attributes: []
+      });
+    }
+
+    const { rows: batches, count: total } = await Batch.findAndCountAll({
+      where,
+      limit,
+      offset,
+      order: [['startDate', 'DESC']],
+      include,
+      distinct: true
+    });
+    
+    // Process counts manually to avoid Sequelize complex group-by count problems
+    const formattedBatches = await Promise.all(batches.map(async (b) => {
+      const plain = b.get({ plain: true });
+      const [attendancesCount, enrollmentsCount, assignmentsCount] = await Promise.all([
+        Attendance.count({ where: { batchId: b.id } }),
+        Enrollment.count({ where: { batchId: b.id } }),
+        Assignment.count({ where: { batchId: b.id } })
+      ]);
+      plain._count = {
+        attendances: attendancesCount,
+        enrollments: enrollmentsCount,
+        assignments: assignmentsCount
+      };
+      return plain;
+    }));
     
     return {
-      batches,
+      batches: formattedBatches,
       total,
       page,
       limit,
@@ -102,205 +113,223 @@ class BatchRepository {
 
   // Get batch by ID with full details
   async getBatchById(id) {
-    return prisma.batch.findUnique({
-      where: { id },
-      include: {
-        course: true,
-        trainer: true,
-        attendances: {
-          take: 10,
-          orderBy: { date: 'desc' },
-          include: {
-            student: {
-              select: {
-                id: true,
-                fullName: true,
-                studentId: true,
-                photo: true,
-              },
-            },
-          },
+    const batch = await Batch.findByPk(id, {
+      include: [
+        { model: Course, as: 'course' },
+        { model: Trainer, as: 'trainer' },
+        {
+          model: Attendance,
+          as: 'attendances',
+          limit: 10,
+          order: [['date', 'DESC']],
+          include: [
+            {
+              model: Student,
+              as: 'student',
+              attributes: ['id', 'fullName', 'studentId', 'photo']
+            }
+          ]
         },
-        enrollments: {
-          include: {
-            student: {
-              select: {
-                id: true,
-                fullName: true,
-                studentId: true,
-                email: true,
-                phone: true,
-                photo: true,
-              },
-            },
-          },
+        {
+          model: Enrollment,
+          as: 'enrollments',
+          include: [
+            {
+              model: Student,
+              as: 'student',
+              attributes: ['id', 'fullName', 'studentId', 'email', 'phone', 'photo']
+            }
+          ]
         },
-        assignments: {
-          orderBy: { dueDate: 'desc' },
-          include: {
-            trainer: {
-              select: {
-                id: true,
-                fullName: true,
-              },
-            },
-            _count: {
-              select: {
-                submissions: true,
-              },
-            },
-          },
-        },
-      },
+        {
+          model: Assignment,
+          as: 'assignments',
+          order: [['dueDate', 'DESC']],
+          include: [
+            {
+              model: Trainer,
+              as: 'trainer',
+              attributes: ['id', 'fullName']
+            }
+          ]
+        }
+      ]
     });
+
+    if (!batch) return null;
+    const plain = batch.get({ plain: true });
+    
+    // Add submissions count for assignments
+    if (plain.assignments) {
+      for (let i = 0; i < plain.assignments.length; i++) {
+        const count = await Submission.count({ where: { assignmentId: plain.assignments[i].id } });
+        plain.assignments[i]._count = { submissions: count };
+      }
+    }
+    return plain;
   }
 
   // Get batch by batch code
   async getBatchByCode(batchCode) {
-    return prisma.batch.findUnique({
+    const batch = await Batch.findOne({
       where: { batchCode },
-      include: {
-        course: true,
-        trainer: true,
-        _count: {
-          select: {
-            attendances: true,
-            enrollments: true,
-            assignments: true,
-          },
-        },
-      },
+      include: [
+        { model: Course, as: 'course' },
+        { model: Trainer, as: 'trainer' }
+      ]
     });
+
+    if (!batch) return null;
+    const plain = batch.get({ plain: true });
+
+    const [attendancesCount, enrollmentsCount, assignmentsCount] = await Promise.all([
+      Attendance.count({ where: { batchId: batch.id } }),
+      Enrollment.count({ where: { batchId: batch.id } }),
+      Assignment.count({ where: { batchId: batch.id } })
+    ]);
+
+    plain._count = {
+      attendances: attendancesCount,
+      enrollments: enrollmentsCount,
+      assignments: assignmentsCount
+    };
+
+    return plain;
   }
 
   // Get active batches
   async getActiveBatches() {
-    return prisma.batch.findMany({
+    const batches = await Batch.findAll({
       where: { status: 'Active' },
-      orderBy: { startDate: 'asc' },
-      include: {
-        course: {
-          select: {
-            name: true,
-            code: true,
-          },
+      order: [['startDate', 'ASC']],
+      include: [
+        {
+          model: Course,
+          as: 'course',
+          attributes: ['name', 'code']
         },
-        trainer: {
-          select: {
-            fullName: true,
-            specialization: true,
-          },
-        },
-      },
+        {
+          model: Trainer,
+          as: 'trainer',
+          attributes: ['fullName', 'specialization']
+        }
+      ]
     });
+    return batches.map(b => b.get({ plain: true }));
   }
 
   // Get batches by course
   async getBatchesByCourse(courseId) {
-    return prisma.batch.findMany({
+    const batches = await Batch.findAll({
       where: { courseId },
-      orderBy: { startDate: 'desc' },
-      include: {
-        trainer: {
-          select: {
-            fullName: true,
-            specialization: true,
-          },
-        },
-        _count: {
-          select: {
-            enrollments: true,
-          },
-        },
-      },
+      order: [['startDate', 'DESC']],
+      include: [
+        {
+          model: Trainer,
+          as: 'trainer',
+          attributes: ['fullName', 'specialization']
+        }
+      ]
     });
+
+    return await Promise.all(batches.map(async (b) => {
+      const plain = b.get({ plain: true });
+      const count = await Enrollment.count({ where: { batchId: b.id } });
+      plain._count = { enrollments: count };
+      return plain;
+    }));
   }
 
   // Get batches by trainer
   async getBatchesByTrainer(trainerId) {
     let resolvedTrainerId = trainerId;
-    const trainer = await prisma.trainer.findFirst({
+    const trainer = await Trainer.findOne({
       where: {
-        OR: [
+        [Op.or]: [
           { id: trainerId },
-          { userId: trainerId },
-        ],
-      },
+          { userId: trainerId }
+        ]
+      }
     });
     if (trainer) {
       resolvedTrainerId = trainer.id;
     }
 
-    return prisma.batch.findMany({
+    const batches = await Batch.findAll({
       where: { trainerId: resolvedTrainerId },
-      orderBy: { startDate: 'desc' },
-      include: {
-        course: {
-          select: {
-            name: true,
-            code: true,
-          },
-        },
-        _count: {
-          select: {
-            enrollments: true,
-          },
-        },
-      },
+      order: [['startDate', 'DESC']],
+      include: [
+        {
+          model: Course,
+          as: 'course',
+          attributes: ['name', 'code']
+        }
+      ]
     });
+
+    return await Promise.all(batches.map(async (b) => {
+      const plain = b.get({ plain: true });
+      const count = await Enrollment.count({ where: { batchId: b.id } });
+      plain._count = { enrollments: count };
+      return plain;
+    }));
   }
 
   // Get batches by date range
   async getBatchesByDateRange(startDate, endDate) {
-    return prisma.batch.findMany({
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const batches = await Batch.findAll({
       where: {
-        OR: [
+        [Op.or]: [
           {
             startDate: {
-              gte: new Date(startDate),
-              lte: new Date(endDate),
-            },
+              [Op.gte]: start,
+              [Op.lte]: end
+            }
           },
           {
             endDate: {
-              gte: new Date(startDate),
-              lte: new Date(endDate),
-            },
-          },
-        ],
+              [Op.gte]: start,
+              [Op.lte]: end
+            }
+          }
+        ]
       },
-      orderBy: { startDate: 'asc' },
-      include: {
-        course: true,
-        trainer: true,
-      },
+      order: [['startDate', 'ASC']],
+      include: [
+        { model: Course, as: 'course' },
+        { model: Trainer, as: 'trainer' }
+      ]
     });
+    return batches.map(b => b.get({ plain: true }));
   }
 
   // Get batches with available seats
   async getBatchesWithAvailableSeats() {
-    return prisma.batch.findMany({
+    const batches = await Batch.findAll({
       where: {
         status: 'Active',
         currentStudents: {
-          lt: prisma.batch.fields.maxStudents,
-        },
+          [Op.lt]: sequelize.col('max_students')
+        }
       },
-      include: {
-        course: {
-          select: {
-            name: true,
-            code: true,
-          },
+      include: [
+        {
+          model: Course,
+          as: 'course',
+          attributes: ['name', 'code']
         },
-        trainer: {
-          select: {
-            fullName: true,
-          },
-        },
-      },
-      orderBy: { startDate: 'asc' },
+        {
+          model: Trainer,
+          as: 'trainer',
+          attributes: ['fullName']
+        }
+      ],
+      order: [['startDate', 'ASC']]
     });
+    return batches.map(b => b.get({ plain: true }));
   }
 
   // Get upcoming batches
@@ -308,73 +337,70 @@ class BatchRepository {
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + days);
 
-    return prisma.batch.findMany({
+    const batches = await Batch.findAll({
       where: {
         startDate: {
-          gte: new Date(),
-          lte: futureDate,
+          [Op.gte]: new Date(),
+          [Op.lte]: futureDate
         },
-        status: 'Active',
+        status: 'Active'
       },
-      include: {
-        course: true,
-        trainer: true,
-      },
-      orderBy: { startDate: 'asc' },
+      include: [
+        { model: Course, as: 'course' },
+        { model: Trainer, as: 'trainer' }
+      ],
+      order: [['startDate', 'ASC']]
     });
+    return batches.map(b => b.get({ plain: true }));
   }
 
   // Get ongoing batches
   async getOngoingBatches() {
     const today = new Date();
 
-    return prisma.batch.findMany({
+    const batches = await Batch.findAll({
       where: {
         status: 'Active',
-        startDate: {
-          lte: today,
-        },
-        endDate: {
-          gte: today,
-        },
+        startDate: { [Op.lte]: today },
+        endDate: { [Op.gte]: today }
       },
-      include: {
-        course: true,
-        trainer: true,
-        _count: {
-          select: {
-            enrollments: true,
-          },
-        },
-      },
-      orderBy: { startDate: 'asc' },
+      include: [
+        { model: Course, as: 'course' },
+        { model: Trainer, as: 'trainer' }
+      ],
+      order: [['startDate', 'ASC']]
     });
+
+    return await Promise.all(batches.map(async (b) => {
+      const plain = b.get({ plain: true });
+      const count = await Enrollment.count({ where: { batchId: b.id } });
+      plain._count = { enrollments: count };
+      return plain;
+    }));
   }
 
   // Get completed batches
   async getCompletedBatches() {
-    return prisma.batch.findMany({
+    const batches = await Batch.findAll({
       where: {
-        OR: [
+        [Op.or]: [
           { status: 'Completed' },
-          {
-            endDate: {
-              lt: new Date(),
-            },
-          },
-        ],
+          { endDate: { [Op.lt]: new Date() } }
+        ]
       },
-      orderBy: { endDate: 'desc' },
-      include: {
-        course: true,
-        trainer: true,
-        _count: {
-          select: {
-            enrollments: true,
-          },
-        },
-      },
+      order: [['endDate', 'DESC']],
+      include: [
+        { model: Course, as: 'course' },
+        { model: Trainer, as: 'trainer' }
+      ]
     });
+
+    return await Promise.all(batches.map(async (b) => {
+      const plain = b.get({ plain: true });
+      const count = await Enrollment.count({ where: { batchId: b.id } });
+      plain._count = { enrollments: count };
+      return plain;
+    }));
   }
 
   // ============================================
@@ -383,25 +409,22 @@ class BatchRepository {
 
   // Create new batch
   async createBatch(data) {
-    return prisma.batch.create({
-      data: {
-        ...data,
-        status: data.status || 'Active',
-        currentStudents: data.currentStudents || 0,
-      },
+    const batch = await Batch.create({
+      ...data,
+      status: data.status || 'Active',
+      currentStudents: data.currentStudents || 0
     });
+    return batch.get({ plain: true });
   }
 
   // Bulk create batches
   async bulkCreateBatches(batchesData) {
-    return prisma.batch.createMany({
-      data: batchesData.map(batch => ({
-        ...batch,
-        status: batch.status || 'Active',
-        currentStudents: batch.currentStudents || 0,
-      })),
-      skipDuplicates: true,
-    });
+    const data = batchesData.map(batch => ({
+      ...batch,
+      status: batch.status || 'Active',
+      currentStudents: batch.currentStudents || 0
+    }));
+    return await Batch.bulkCreate(data, { ignoreDuplicates: true });
   }
 
   // ============================================
@@ -410,60 +433,53 @@ class BatchRepository {
 
   // Update batch
   async updateBatch(id, data) {
-    return prisma.batch.update({
-      where: { id },
-      data,
-    });
+    const batch = await Batch.findByPk(id);
+    if (!batch) return null;
+    const updated = await batch.update(data);
+    return updated.get({ plain: true });
   }
 
   // Update batch status
   async updateBatchStatus(id, status) {
-    return prisma.batch.update({
-      where: { id },
-      data: { status },
-    });
+    const batch = await Batch.findByPk(id);
+    if (!batch) return null;
+    const updated = await batch.update({ status });
+    return updated.get({ plain: true });
   }
 
   // Update batch trainer
   async updateBatchTrainer(id, trainerId) {
-    return prisma.batch.update({
-      where: { id },
-      data: { trainerId },
-    });
+    const batch = await Batch.findByPk(id);
+    if (!batch) return null;
+    const updated = await batch.update({ trainerId });
+    return updated.get({ plain: true });
   }
 
   // Increment current students count
   async incrementStudentCount(id, count = 1) {
-    return prisma.batch.update({
-      where: { id },
-      data: {
-        currentStudents: {
-          increment: count,
-        },
-      },
-    });
+    const batch = await Batch.findByPk(id);
+    if (!batch) return null;
+    const updated = await batch.increment('currentStudents', { by: count });
+    await batch.reload();
+    return batch.get({ plain: true });
   }
 
   // Decrement current students count
   async decrementStudentCount(id, count = 1) {
-    return prisma.batch.update({
-      where: { id },
-      data: {
-        currentStudents: {
-          decrement: count,
-        },
-      },
-    });
+    const batch = await Batch.findByPk(id);
+    if (!batch) return null;
+    const updated = await batch.decrement('currentStudents', { by: count });
+    await batch.reload();
+    return batch.get({ plain: true });
   }
 
   // Bulk update batch status
   async bulkUpdateStatus(ids, status) {
-    return prisma.batch.updateMany({
-      where: {
-        id: { in: ids },
-      },
-      data: { status },
-    });
+    const [count] = await Batch.update(
+      { status },
+      { where: { id: { [Op.in]: ids } } }
+    );
+    return { count };
   }
 
   // ============================================
@@ -472,26 +488,27 @@ class BatchRepository {
 
   // Delete batch
   async deleteBatch(id) {
-    return prisma.batch.delete({
-      where: { id },
-    });
+    const batch = await Batch.findByPk(id);
+    if (!batch) return null;
+    const data = batch.get({ plain: true });
+    await batch.destroy();
+    return data;
   }
 
   // Bulk delete batches
   async bulkDeleteBatches(ids) {
-    return prisma.batch.deleteMany({
-      where: {
-        id: { in: ids },
-      },
+    const count = await Batch.destroy({
+      where: { id: { [Op.in]: ids } }
     });
+    return { count };
   }
 
   // Soft delete batch (set status to Cancelled)
   async softDeleteBatch(id) {
-    return prisma.batch.update({
-      where: { id },
-      data: { status: 'Cancelled' },
-    });
+    const batch = await Batch.findByPk(id);
+    if (!batch) return null;
+    const updated = await batch.update({ status: 'Cancelled' });
+    return updated.get({ plain: true });
   }
 
   // ============================================
@@ -501,57 +518,49 @@ class BatchRepository {
   // Get batch statistics
   async getBatchStats() {
     const [total, active, completed, cancelled] = await Promise.all([
-      prisma.batch.count(),
-      prisma.batch.count({ where: { status: 'Active' } }),
-      prisma.batch.count({ where: { status: 'Completed' } }),
-      prisma.batch.count({ where: { status: 'Cancelled' } }),
+      Batch.count(),
+      Batch.count({ where: { status: 'Active' } }),
+      Batch.count({ where: { status: 'Completed' } }),
+      Batch.count({ where: { status: 'Cancelled' } }),
     ]);
 
-    const totalStudents = await prisma.batch.aggregate({
-      _sum: {
-        currentStudents: true,
-      },
-    });
+    const totalStudents = await Batch.sum('currentStudents') || 0;
 
     return {
       total,
       active,
       completed,
       cancelled,
-      totalStudents: totalStudents._sum.currentStudents || 0,
+      totalStudents,
     };
   }
 
   // Get batches count by course
   async getBatchesByCourseStats() {
-    const batches = await prisma.batch.groupBy({
-      by: ['courseId'],
-      _count: {
-        id: true,
-      },
-      _sum: {
-        currentStudents: true,
-      },
-      where: {
-        status: 'Active',
-      },
+    const stats = await Batch.findAll({
+      attributes: [
+        'courseId',
+        [sequelize.fn('COUNT', sequelize.col('id')), 'batchCount'],
+        [sequelize.fn('SUM', sequelize.col('current_students')), 'totalStudents'],
+      ],
+      where: { status: 'Active' },
+      group: ['courseId']
     });
 
-    // Fetch course names
-    const courseIds = batches.map(b => b.courseId);
-    const courses = await prisma.course.findMany({
-      where: { id: { in: courseIds } },
-      select: { id: true, name: true, code: true },
+    const courseIds = stats.map(s => s.courseId);
+    const courses = await Course.findAll({
+      where: { id: { [Op.in]: courseIds } },
+      attributes: ['id', 'name', 'code']
     });
 
-    return batches.map(batch => {
-      const course = courses.find(c => c.id === batch.courseId);
+    return stats.map(stat => {
+      const course = courses.find(c => c.id === stat.courseId);
       return {
-        courseId: batch.courseId,
+        courseId: stat.courseId,
         courseName: course?.name || 'Unknown',
         courseCode: course?.code || 'N/A',
-        batchCount: batch._count.id,
-        totalStudents: batch._sum.currentStudents || 0,
+        batchCount: parseInt(stat.getDataValue('batchCount') || 0, 10),
+        totalStudents: parseInt(stat.getDataValue('totalStudents') || 0, 10)
       };
     });
   }
@@ -561,22 +570,14 @@ class BatchRepository {
     const startDate = new Date();
     startDate.setMonth(startDate.getMonth() - months);
 
-    const batches = await prisma.batch.findMany({
+    const batches = await Batch.findAll({
+      attributes: ['startDate', 'currentStudents'],
       where: {
-        startDate: {
-          gte: startDate,
-        },
+        startDate: { [Op.gte]: startDate }
       },
-      select: {
-        startDate: true,
-        currentStudents: true,
-      },
-      orderBy: {
-        startDate: 'asc',
-      },
+      order: [['startDate', 'ASC']]
     });
 
-    // Group by month
     const trend = {};
     batches.forEach(batch => {
       const date = new Date(batch.startDate);
@@ -589,46 +590,35 @@ class BatchRepository {
 
   // Get average students per batch
   async getAverageStudentsPerBatch() {
-    const result = await prisma.batch.aggregate({
-      _avg: {
-        currentStudents: true,
-      },
-      where: {
-        status: 'Active',
-      },
+    const average = await Batch.avg('currentStudents', {
+      where: { status: 'Active' }
     });
-
-    return result._avg.currentStudents || 0;
+    return average || 0;
   }
 
   // Get batch capacity utilization
   async getCapacityUtilization() {
-    const batches = await prisma.batch.findMany({
+    const batches = await Batch.findAll({
       where: { status: 'Active' },
-      select: {
-        maxStudents: true,
-        currentStudents: true,
-      },
+      attributes: ['maxStudents', 'currentStudents']
     });
 
     if (batches.length === 0) return 0;
 
-    const totalCapacity = batches.reduce((sum, batch) => sum + batch.maxStudents, 0);
-    const totalEnrolled = batches.reduce((sum, batch) => sum + batch.currentStudents, 0);
+    const totalCapacity = batches.reduce((sum, b) => sum + b.maxStudents, 0);
+    const totalEnrolled = batches.reduce((sum, b) => sum + b.currentStudents, 0);
 
     return (totalEnrolled / totalCapacity) * 100;
   }
 
   // Get total batches count
   async getTotalCount() {
-    return prisma.batch.count();
+    return await Batch.count();
   }
 
   // Get count by status
   async getCountByStatus(status) {
-    return prisma.batch.count({
-      where: { status },
-    });
+    return await Batch.count({ where: { status } });
   }
 
   // ============================================
@@ -642,10 +632,11 @@ class BatchRepository {
 
     // Text search
     if (search) {
-      where.OR = [
-        { batchCode: { contains: search, mode: 'insensitive' } },
-        { timing: { contains: search, mode: 'insensitive' } },
-        { roomNumber: { contains: search, mode: 'insensitive' } },
+      const searchLike = `%${search}%`;
+      where[Op.or] = [
+        { batchCode: { [Op.iLike]: searchLike } },
+        { timing: { [Op.iLike]: searchLike } },
+        { roomNumber: { [Op.iLike]: searchLike } },
       ];
     }
 
@@ -657,32 +648,31 @@ class BatchRepository {
     // Date range
     if (dateFrom || dateTo) {
       where.startDate = {};
-      if (dateFrom) where.startDate.gte = new Date(dateFrom);
-      if (dateTo) where.startDate.lte = new Date(dateTo);
+      if (dateFrom) where.startDate[Op.gte] = new Date(dateFrom);
+      if (dateTo) where.startDate[Op.lte] = new Date(dateTo);
     }
 
     // Available seats filter
     if (hasAvailableSeats) {
       where.currentStudents = {
-        lt: prisma.batch.fields.maxStudents,
+        [Op.lt]: sequelize.col('max_students')
       };
     }
 
-    return prisma.batch.findMany({
+    const batches = await Batch.findAll({
       where,
-      orderBy: { startDate: 'desc' },
-      include: {
-        course: true,
-        trainer: true,
-      },
+      order: [['startDate', 'desc']],
+      include: [
+        { model: Course, as: 'course' },
+        { model: Trainer, as: 'trainer' }
+      ]
     });
+    return batches.map(b => b.get({ plain: true }));
   }
 
   // Check if batch code exists
   async existsByCode(batchCode) {
-    const count = await prisma.batch.count({
-      where: { batchCode },
-    });
+    const count = await Batch.count({ where: { batchCode } });
     return count > 0;
   }
 
@@ -695,28 +685,18 @@ class BatchRepository {
 
   // Check if batch is full
   async isBatchFull(id) {
-    const batch = await prisma.batch.findUnique({
-      where: { id },
-      select: {
-        maxStudents: true,
-        currentStudents: true,
-      },
+    const batch = await Batch.findByPk(id, {
+      attributes: ['maxStudents', 'currentStudents']
     });
-
     if (!batch) return true;
     return batch.currentStudents >= batch.maxStudents;
   }
 
   // Get available seats in batch
   async getAvailableSeats(id) {
-    const batch = await prisma.batch.findUnique({
-      where: { id },
-      select: {
-        maxStudents: true,
-        currentStudents: true,
-      },
+    const batch = await Batch.findByPk(id, {
+      attributes: ['maxStudents', 'currentStudents']
     });
-
     if (!batch) return 0;
     return batch.maxStudents - batch.currentStudents;
   }

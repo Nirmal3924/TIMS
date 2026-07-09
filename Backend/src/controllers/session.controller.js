@@ -1,8 +1,7 @@
-const { getPrisma } = require('../config/db');
+const { Op } = require('sequelize');
 const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
-
-const prisma = getPrisma();
+const { sequelize, Session, Batch, Trainer, Enrollment, Student, Attendance } = require('../models');
 
 class SessionController {
   // ============================================
@@ -21,9 +20,7 @@ class SessionController {
       }
 
       // Check if batch exists
-      const batch = await prisma.batch.findUnique({
-        where: { id: batchId },
-      });
+      const batch = await Batch.findByPk(batchId);
 
       if (!batch) {
         throw new AppError('Batch not found', 404);
@@ -32,7 +29,7 @@ class SessionController {
       // Verify trainer is assigned to batch (unless admin)
       if (req.user?.role === 'TRAINER' && batch.trainerId !== trainerId) {
         // Find trainer by user ID just in case
-        const trainer = await prisma.trainer.findFirst({
+        const trainer = await Trainer.findOne({
           where: { userId: req.user.id }
         });
         if (!trainer || batch.trainerId !== trainer.id) {
@@ -44,7 +41,7 @@ class SessionController {
       const todayStr = new Date().toISOString().split('T')[0];
 
       // Check if session already exists for this batch and date
-      let session = await prisma.session.findFirst({
+      let session = await Session.findOne({
         where: {
           batchId,
           date: new Date(todayStr),
@@ -55,20 +52,18 @@ class SessionController {
         return res.status(200).json({
           success: true,
           message: 'Session already active for today',
-          data: session,
+          data: session.get({ plain: true }),
         });
       }
 
       // Create new session
       const actualTrainerId = batch.trainerId || trainerId;
-      session = await prisma.session.create({
-        data: {
-          batchId,
-          trainerId: actualTrainerId,
-          date: new Date(todayStr),
-          startTime: new Date(),
-          status: 'ACTIVE',
-        },
+      session = await Session.create({
+        batchId,
+        trainerId: actualTrainerId,
+        date: new Date(todayStr),
+        startTime: new Date(),
+        status: 'ACTIVE',
       });
 
       logger.info(`Session ${session.id} started for Batch ${batchId} by Trainer ${actualTrainerId}`);
@@ -76,7 +71,7 @@ class SessionController {
       res.status(201).json({
         success: true,
         message: 'Session started successfully',
-        data: session,
+        data: session.get({ plain: true }),
       });
     } catch (error) {
       next(error);
@@ -95,9 +90,8 @@ class SessionController {
       const markedBy = req.user?.name || req.user?.id || 'Trainer';
 
       // 1. Fetch Session details
-      const session = await prisma.session.findUnique({
-        where: { id: sessionId },
-        include: { batch: true }
+      const session = await Session.findByPk(sessionId, {
+        include: [{ model: Batch, as: 'batch' }]
       });
 
       if (!session) {
@@ -108,14 +102,12 @@ class SessionController {
       const dateStr = session.date.toISOString().split('T')[0];
 
       // 2. Fetch all enrolled active students for this batch
-      const enrollments = await prisma.enrollment.findMany({
+      const enrollments = await Enrollment.findAll({
         where: {
           batchId,
           status: 'Active',
         },
-        include: {
-          student: true,
-        },
+        include: [{ model: Student, as: 'student' }],
       });
 
       if (enrollments.length === 0) {
@@ -123,13 +115,10 @@ class SessionController {
       }
 
       // 3. Mark trainer check-in time if not already marked
-      await prisma.session.update({
-        where: { id: sessionId },
-        data: { startTime: new Date() }
-      });
+      await session.update({ startTime: new Date() });
 
       // 4. Perform transaction to mark all students present
-      const studentAttendanceRecords = await prisma.$transaction(async (tx) => {
+      const studentAttendanceRecords = await sequelize.transaction(async (t) => {
         const records = [];
 
         for (const enrollment of enrollments) {
@@ -137,32 +126,32 @@ class SessionController {
           if (!student) continue;
 
           // Upsert student attendance (prevent duplicates)
-          const record = await tx.attendance.upsert({
+          const [record, created] = await Attendance.findOrCreate({
             where: {
-              studentId_date: {
-                studentId: student.id,
-                date: new Date(dateStr),
-              },
-            },
-            update: {
-              status: 'PRESENT',
-              sessionId,
-              markedBy,
-              checkInTime: new Date(),
-            },
-            create: {
               studentId: student.id,
+              date: new Date(dateStr)
+            },
+            defaults: {
               batchId,
-              date: new Date(dateStr),
               status: 'PRESENT',
               sessionId,
               markedBy,
-              checkInTime: new Date(),
+              checkInTime: new Date()
             },
+            transaction: t
           });
 
+          if (!created) {
+            await record.update({
+              status: 'PRESENT',
+              sessionId,
+              markedBy,
+              checkInTime: new Date()
+            }, { transaction: t });
+          }
+
           records.push({
-            ...record,
+            ...record.get({ plain: true }),
             student: {
               id: student.id,
               fullName: student.fullName,
@@ -191,7 +180,7 @@ class SessionController {
         success: true,
         message: 'Trainer check-in completed. All students marked Present.',
         data: {
-          session,
+          session: session.get({ plain: true }),
           studentsMarked: studentAttendanceRecords.length,
           records: studentAttendanceRecords,
         },
@@ -211,7 +200,7 @@ class SessionController {
       const { batchId } = req.params;
       const todayStr = new Date().toISOString().split('T')[0];
 
-      const session = await prisma.session.findFirst({
+      const session = await Session.findOne({
         where: {
           batchId,
           date: new Date(todayStr),
@@ -220,7 +209,7 @@ class SessionController {
 
       res.status(200).json({
         success: true,
-        data: session || null,
+        data: session ? session.get({ plain: true }) : null,
       });
     } catch (error) {
       next(error);
@@ -236,41 +225,30 @@ class SessionController {
     try {
       const { sessionId } = req.params;
 
-      const session = await prisma.session.findUnique({
-        where: { id: sessionId },
-      });
+      const session = await Session.findByPk(sessionId);
 
       if (!session) {
         throw new AppError('Session not found', 404);
       }
 
       // Fetch all attendance records linked to this session
-      const records = await prisma.attendance.findMany({
+      const records = await Attendance.findAll({
         where: { sessionId },
-        include: {
-          student: {
-            select: {
-              id: true,
-              studentId: true,
-              fullName: true,
-              email: true,
-              phone: true,
-              photo: true,
-            },
-          },
-        },
-        orderBy: {
-          student: {
-            fullName: 'asc',
-          },
-        },
+        include: [
+          {
+            model: Student,
+            as: 'student',
+            attributes: ['id', 'studentId', 'fullName', 'email', 'phone', 'photo']
+          }
+        ],
+        order: [[{ model: Student, as: 'student' }, 'fullName', 'ASC']]
       });
 
       res.status(200).json({
         success: true,
         data: {
-          session,
-          records,
+          session: session.get({ plain: true }),
+          records: records.map(r => r.get({ plain: true })),
         },
       });
     } catch (error) {
@@ -295,9 +273,8 @@ class SessionController {
       }
 
       // Fetch the record first
-      const record = await prisma.attendance.findUnique({
-        where: { id: attendanceId },
-        include: { student: true }
+      const record = await Attendance.findByPk(attendanceId, {
+        include: [{ model: Student, as: 'student' }]
       });
 
       if (!record || record.sessionId !== sessionId) {
@@ -305,23 +282,20 @@ class SessionController {
       }
 
       // Update attendance status
-      const updatedRecord = await prisma.attendance.update({
-        where: { id: attendanceId },
-        data: {
-          status,
-          remarks: remarks || record.remarks,
-          markedBy,
-        },
-        include: {
-          student: {
-            select: {
-              id: true,
-              studentId: true,
-              fullName: true,
-              email: true,
-            },
-          },
-        },
+      const updatedRecord = await record.update({
+        status,
+        remarks: remarks || record.remarks,
+        markedBy,
+      });
+
+      const refreshed = await Attendance.findByPk(attendanceId, {
+        include: [
+          {
+            model: Student,
+            as: 'student',
+            attributes: ['id', 'studentId', 'fullName', 'email']
+          }
+        ]
       });
 
       // Broadcast update via WebSocket
@@ -332,7 +306,7 @@ class SessionController {
           attendanceId,
           studentId: record.studentId,
           status,
-          record: updatedRecord,
+          record: refreshed.get({ plain: true }),
         });
         logger.info(`Broadcasted status change for student ${record.studentId} in batch_${record.batchId}`);
       }
@@ -340,7 +314,7 @@ class SessionController {
       res.status(200).json({
         success: true,
         message: 'Attendance overridden successfully',
-        data: updatedRecord,
+        data: refreshed.get({ plain: true }),
       });
     } catch (error) {
       next(error);

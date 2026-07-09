@@ -1,7 +1,7 @@
 "use client";
 
-import StudentStudyMaterialPage from "@/pages/student/StudentStudyMaterialPage";
+import FeaturePage from "@/features/student/study-material";
 
 export default function Page() {
-  return <StudentStudyMaterialPage />;
+  return <FeaturePage />;
 }

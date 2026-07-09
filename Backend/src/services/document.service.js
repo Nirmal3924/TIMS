@@ -2,6 +2,8 @@ const documentRepository = require('../repositories/document.repository');
 const AppError = require('../utils/AppError');
 const fs = require('fs');
 const path = require('path');
+const { Student, Trainer } = require('../models');
+
 
 class DocumentService {
   // Helpers to resolve user profiles
@@ -236,18 +238,17 @@ class DocumentService {
     }
 
     // Fetch user details
-    const prisma = require('../config/db').getPrisma();
     let userDetails = null;
     if (document.userType === 'STUDENT') {
-      userDetails = await prisma.student.findUnique({
-        where: { id: document.userId },
-        select: { fullName: true, email: true, studentId: true },
+      const student = await Student.findByPk(document.userId, {
+        attributes: ['fullName', 'email', 'studentId'],
       });
+      userDetails = student ? student.get({ plain: true }) : null;
     } else if (document.userType === 'TRAINER') {
-      userDetails = await prisma.trainer.findUnique({
-        where: { id: document.userId },
-        select: { fullName: true, email: true, trainerId: true },
+      const trainer = await Trainer.findByPk(document.userId, {
+        attributes: ['fullName', 'email', 'trainerId'],
       });
+      userDetails = trainer ? trainer.get({ plain: true }) : null;
     }
 
     return {
@@ -272,21 +273,20 @@ class DocumentService {
     const result = await documentRepository.findDocuments(queryFilters);
 
     // Fetch matching user profiles for each document
-    const prisma = require('../config/db').getPrisma();
     const enrichedDocuments = await Promise.all(
       result.documents.map(async (doc) => {
         let userDetails = null;
         try {
           if (doc.userType === 'STUDENT') {
-            userDetails = await prisma.student.findUnique({
-              where: { id: doc.userId },
-              select: { fullName: true, email: true, studentId: true },
+            const student = await Student.findByPk(doc.userId, {
+              attributes: ['fullName', 'email', 'studentId'],
             });
+            userDetails = student ? student.get({ plain: true }) : null;
           } else if (doc.userType === 'TRAINER') {
-            userDetails = await prisma.trainer.findUnique({
-              where: { id: doc.userId },
-              select: { fullName: true, email: true, trainerId: true },
+            const trainer = await Trainer.findByPk(doc.userId, {
+              attributes: ['fullName', 'email', 'trainerId'],
             });
+            userDetails = trainer ? trainer.get({ plain: true }) : null;
           }
         } catch (err) {
           console.error(`Failed to fetch profile for document ${doc.id}:`, err);

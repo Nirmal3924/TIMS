@@ -1,25 +1,25 @@
-const { getPrisma } = require('../config/db');
-
-const prisma = getPrisma();
+const { Op } = require('sequelize');
+const { Document, VerificationHistory } = require('../models');
 
 class DocumentRepository {
   // Create a new document entry
   async createDocument(data) {
-    return prisma.document.create({
-      data,
-    });
+    const doc = await Document.create(data);
+    return doc.get({ plain: true });
   }
 
   // Get a single document by ID with history
   async findDocumentById(id) {
-    return prisma.document.findUnique({
-      where: { id },
-      include: {
-        history: {
-          orderBy: { performedAt: 'desc' },
-        },
-      },
+    const doc = await Document.findByPk(id, {
+      include: [
+        {
+          model: VerificationHistory,
+          as: 'history',
+        }
+      ],
+      order: [[{ model: VerificationHistory, as: 'history' }, 'performedAt', 'DESC']]
     });
+    return doc ? doc.get({ plain: true }) : null;
   }
 
   // Find documents with filters, pagination, and sorting
@@ -32,10 +32,8 @@ class DocumentRepository {
     userType = '',
     userId = '',
   }) {
-    const skip = (page - 1) * limit;
-    const where = {
-      deletedAt: null,
-    };
+    const offset = (page - 1) * limit;
+    const where = {}; // Paranoid is true by default, so deletedAt is handled automatically.
 
     if (status && status !== 'All') {
       where.status = status;
@@ -51,21 +49,18 @@ class DocumentRepository {
     }
 
     if (search) {
-      where.fileName = { contains: search, mode: 'insensitive' };
+      where.fileName = { [Op.iLike]: `%${search}%` };
     }
 
-    const [documents, total] = await Promise.all([
-      prisma.document.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { uploadedAt: 'desc' },
-      }),
-      prisma.document.count({ where }),
-    ]);
+    const { rows: documents, count: total } = await Document.findAndCountAll({
+      where,
+      limit,
+      offset,
+      order: [['uploadedAt', 'DESC']],
+    });
 
     return {
-      documents,
+      documents: documents.map(d => d.get({ plain: true })),
       total,
       page,
       limit,
@@ -75,46 +70,46 @@ class DocumentRepository {
 
   // Update a document (e.g. verify, reject, request reupload)
   async updateDocument(id, data) {
-    return prisma.document.update({
-      where: { id },
-      data,
-    });
+    const doc = await Document.findByPk(id);
+    if (!doc) return null;
+    const updated = await doc.update(data);
+    return updated.get({ plain: true });
   }
 
   // Create verification history log
   async createHistory(data) {
-    return prisma.verificationHistory.create({
-      data,
-    });
+    const history = await VerificationHistory.create(data);
+    return history.get({ plain: true });
   }
 
   // Find verification history for a specific document
   async findHistoryByDocumentId(documentId) {
-    return prisma.verificationHistory.findMany({
+    const histories = await VerificationHistory.findAll({
       where: { documentId },
-      orderBy: { performedAt: 'desc' },
+      order: [['performedAt', 'DESC']],
     });
+    return histories.map(h => h.get({ plain: true }));
   }
 
   // Get document stats summary
   async getStats(userId = '') {
-    const where = { deletedAt: null };
+    const where = {};
     if (userId) {
       where.userId = userId;
     }
 
     const [total, pending, underReview, verified, rejected, resubmitted] = await Promise.all([
-      prisma.document.count({ where }),
-      prisma.document.count({ where: { ...where, status: 'PENDING' } }),
-      prisma.document.count({ where: { ...where, status: 'UNDER_REVIEW' } }),
-      prisma.document.count({ where: { ...where, status: 'VERIFIED' } }),
-      prisma.document.count({ where: { ...where, status: 'REJECTED' } }),
-      prisma.document.count({ where: { ...where, status: 'RESUBMITTED' } }),
+      Document.count({ where }),
+      Document.count({ where: { ...where, status: 'PENDING' } }),
+      Document.count({ where: { ...where, status: 'UNDER_REVIEW' } }),
+      Document.count({ where: { ...where, status: 'VERIFIED' } }),
+      Document.count({ where: { ...where, status: 'REJECTED' } }),
+      Document.count({ where: { ...where, status: 'RESUBMITTED' } }),
     ]);
 
     return {
       total,
-      pending: pending + underReview, // Treat Under Review as Pending verification count
+      pending: pending + underReview,
       verified,
       rejected,
       resubmitted,
