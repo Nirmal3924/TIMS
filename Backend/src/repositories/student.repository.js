@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, Student, User, Attendance, Fee, Project, Certificate, Batch, Course } = require('../models');
+const { sequelize, Student, User, Attendance, Fee, Project, Certificate, Batch, Course, Enrollment, Submission, Assignment } = require('../models');
 
 class StudentRepository {
   // ============================================
@@ -75,22 +75,42 @@ class StudentRepository {
         {
           model: Attendance,
           as: 'attendances',
-          limit: 10,
+          limit: 100,
           order: [['date', 'DESC']],
         },
         {
           model: Fee,
           as: 'fees',
-          limit: 5,
+          limit: 10,
           order: [['createdAt', 'DESC']],
         },
         {
           model: Project,
           as: 'projects',
-          limit: 5,
+          limit: 100,
           order: [['createdAt', 'DESC']],
         },
         { model: Certificate, as: 'certificates' },
+        {
+          model: Submission,
+          as: 'submissions',
+          include: [
+            {
+              model: Assignment,
+              as: 'assignment'
+            }
+          ]
+        },
+        {
+          model: Enrollment,
+          as: 'enrollments',
+          include: [
+            {
+              model: Batch,
+              as: 'batch'
+            }
+          ]
+        }
       ],
     });
     return student ? student.get({ plain: true }) : null;
@@ -102,10 +122,30 @@ class StudentRepository {
       where: { studentId },
       include: [
         { model: User, as: 'user' },
-        { model: Attendance, as: 'attendances' },
-        { model: Fee, as: 'fees' },
-        { model: Project, as: 'projects' },
+        { model: Attendance, as: 'attendances', limit: 100 },
+        { model: Fee, as: 'fees', limit: 10 },
+        { model: Project, as: 'projects', limit: 100 },
         { model: Certificate, as: 'certificates' },
+        {
+          model: Submission,
+          as: 'submissions',
+          include: [
+            {
+              model: Assignment,
+              as: 'assignment'
+            }
+          ]
+        },
+        {
+          model: Enrollment,
+          as: 'enrollments',
+          include: [
+            {
+              model: Batch,
+              as: 'batch'
+            }
+          ]
+        }
       ],
     });
     return student ? student.get({ plain: true }) : null;

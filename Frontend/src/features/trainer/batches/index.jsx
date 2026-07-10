@@ -12,7 +12,9 @@ import {
   Award,
   CheckCircle2,
   XCircle,
+  BookOpen,
 } from "lucide-react";
+import Link from "next/link";
 import useAuthStore from "@/store/authStore";
 import useBatchStore from "@/store/batchStore";
 
@@ -32,7 +34,6 @@ export default function TrainerBatchesPage() {
     }
   }, [user, fetchBatchesByTrainer, fetchBatches]);
 
-  // Map backend batch format to UI format
   const mappedBatches = (storeBatches || []).map((b, idx) => ({
     id: b.id || b.batchCode || `BATCH_${idx}`,
     batchCode: b.batchCode || `Batch ${idx + 1}`,
@@ -46,6 +47,7 @@ export default function TrainerBatchesPage() {
     status: b.status || "Active",
     instructor: b.trainer?.user?.name || b.trainer?.fullName || user?.name || "Trainer",
     schedule: b.schedule || b.timing || "Mon, Wed, Fri - 10:00 AM to 12:00 PM",
+    progress: b.syllabusProgress || b.progress || 50,
   }));
 
   const filteredBatches = mappedBatches.filter((batch) => {
@@ -60,10 +62,7 @@ export default function TrainerBatchesPage() {
     return matchesSearch && matchesStatus;
   });
 
-  const getAttendancePercentage = (batch) => {
-    if (batch.totalStudents === 0) return 0;
-    return Math.round((batch.presentToday / batch.totalStudents) * 100);
-  };
+
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -94,10 +93,6 @@ export default function TrainerBatchesPage() {
           <h1 className="text-3xl font-bold text-gray-900">Batches</h1>
           <p className="text-gray-600 mt-1">Manage and monitor your batches</p>
         </div>
-        <button className="btn-primary flex items-center gap-2">
-          <Plus size={20} />
-          Create Batch
-        </button>
       </div>
 
       {/* Search & Filter */}
@@ -189,47 +184,46 @@ export default function TrainerBatchesPage() {
               <span>{batch.schedule}</span>
             </div>
 
-            {/* Attendance Summary */}
-            <div className="mb-4">
+            {/* Course Progress */}
+            <div className="mb-6">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <Users size={16} className="text-gray-500" />
+                  <BookOpen size={16} className="text-indigo-500" />
                   <span className="text-sm font-medium text-gray-700">
-                    {batch.presentToday} / {batch.totalStudents} Present Today
+                    Course Progress
                   </span>
                 </div>
-                <span className="text-sm font-semibold text-emerald-600">
-                  {getAttendancePercentage(batch)}%
+                <span className="text-sm font-semibold text-indigo-600">
+                  {batch.progress}%
                 </span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="w-full bg-gray-200 rounded-full h-2.5">
                 <div
-                  className="bg-gradient-to-r from-emerald-400 to-emerald-600 h-2 rounded-full"
-                  style={{ width: `${getAttendancePercentage(batch)}%` }}
+                  className="bg-indigo-600 h-2.5 rounded-full transition-all duration-300"
+                  style={{ width: `${batch.progress}%` }}
                 />
               </div>
-              <div className="flex items-center gap-4 mt-2 text-xs text-gray-600">
-                <div className="flex items-center gap-1">
-                  <CheckCircle2 size={14} className="text-emerald-600" />
-                  <span>{batch.presentToday} Present</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Clock size={14} className="text-amber-600" />
-                  <span>{batch.lateToday} Late</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <XCircle size={14} className="text-red-600" />
-                  <span>{batch.absentToday} Absent</span>
-                </div>
+              <div className="flex items-center justify-between mt-2 text-xs text-gray-500 font-medium">
+                <span className="flex items-center gap-1">
+                  <Users size={14} className="text-gray-400" />
+                  {batch.totalStudents} Students Enrolled
+                </span>
+                <span>Active Syllabus</span>
               </div>
             </div>
 
-            {/* Duration */}
+            {/* Duration & Details */}
             <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-              <div className="text-sm text-gray-600">
+              <div className="text-xs text-gray-550 font-semibold">
                 {new Date(batch.startDate).toLocaleDateString("en-IN")} -{" "}
                 {new Date(batch.endDate).toLocaleDateString("en-IN")}
               </div>
+              <Link
+                href={`/trainer/batches/${batch.id}`}
+                className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
+              >
+                View Details &rarr;
+              </Link>
             </div>
           </div>
         ))}
@@ -247,14 +241,8 @@ export default function TrainerBatchesPage() {
           <p className="text-gray-600 mb-6">
             {searchQuery || filterStatus !== "All"
               ? "Try adjusting your search or filters"
-              : "Get started by creating your first batch"}
+              : "No batches are currently assigned to you"}
           </p>
-          {!searchQuery && filterStatus === "All" && (
-            <button className="btn-primary inline-flex items-center gap-2">
-              <Plus size={20} />
-              Create Batch
-            </button>
-          )}
         </div>
       )}
     </div>
