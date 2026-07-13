@@ -590,10 +590,13 @@ class BatchRepository {
 
   // Get average students per batch
   async getAverageStudentsPerBatch() {
-    const average = await Batch.avg('currentStudents', {
-      where: { status: 'Active' }
+    const averageResult = await Batch.findOne({
+      attributes: [[sequelize.fn('AVG', sequelize.col('currentStudents')), 'avgStudents']],
+      where: { status: 'Active' },
+      raw: true
     });
-    return average || 0;
+    const average = averageResult ? parseFloat(averageResult.avgStudents) || 0 : 0;
+    return average;
   }
 
   // Get batch capacity utilization

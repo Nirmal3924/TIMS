@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Trainer, Enrollment, Feedback, Student, Course, Batch, AuditLog } = require('../models');
+const { Trainer, Enrollment, Feedback, Student, Course, Batch, AuditLog, sequelize } = require('../models');
 
 class HRRepository {
   // 1. Get Aggregated Metrics for HR Dashboard
@@ -12,7 +12,11 @@ class HRRepository {
     const completedEnrollments = await Enrollment.count({ where: { status: 'Completed' } });
 
     const totalFeedbacks = await Feedback.count();
-    const avgRating = await Feedback.avg('rating') || 0;
+    const feedbackResult = await Feedback.findOne({
+      attributes: [[sequelize.fn('AVG', sequelize.col('rating')), 'avgRating']],
+      raw: true
+    });
+    const avgRating = feedbackResult ? parseFloat(feedbackResult.avgRating) || 0 : 0;
 
     return {
       trainers: { total: totalTrainers, active: activeTrainers },

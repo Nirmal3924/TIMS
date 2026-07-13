@@ -19,11 +19,12 @@ import GlobalSearch from "@/shared/components/dashboard/GlobalSearch";
 import NotificationCenter from "@/shared/components/dashboard/NotificationCenter";
 import Button from "@/shared/components/common/Button";
 import useAuthStore from "@/store/authStore";
+import { getBackendUrl } from "@/services/api";
 
 const getAvatarUrl = (avatar) => {
   if (!avatar) return null;
   if (avatar.startsWith("http://") || avatar.startsWith("https://")) return avatar;
-  return `http://localhost:5000${avatar}`;
+  return getBackendUrl(avatar);
 };
 
 const getInitials = (name) => {
@@ -88,6 +89,13 @@ const Navbar = ({ hideToggle = false }) => {
         
         {/* Left section: Search Bar */}
         <div className="flex items-center gap-4 flex-1">
+          <button
+            onClick={() => window.dispatchEvent(new CustomEvent("toggle-sidebar"))}
+            className="md:hidden p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition duration-200"
+            aria-label="Toggle Sidebar"
+          >
+            <Menu size={20} className="text-gray-800" />
+          </button>
           {/* Reusable Global Search Bar */}
           <GlobalSearch />
         </div>
@@ -233,4 +241,4 @@ const Navbar = ({ hideToggle = false }) => {
   );
 };
 
-export default Navbar;
+export default React.memo(Navbar);

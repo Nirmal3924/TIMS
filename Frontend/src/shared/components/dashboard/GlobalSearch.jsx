@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Search, X, Users, Briefcase, GraduationCap, Link2 } from "lucide-react";
-import axios from "axios";
-import { getAuthToken } from "@/services/api";
+import api, { getAuthToken } from "@/services/api";
 
 const GlobalSearch = () => {
   const [query, setQuery] = useState("");
@@ -19,10 +18,7 @@ const GlobalSearch = () => {
     const delayDebounce = setTimeout(async () => {
       setLoading(true);
       try {
-        const token = getAuthToken();
-        const res = await axios.get(`http://localhost:5000/api/v1/search?q=${encodeURIComponent(query)}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const res = await api.get(`/search?q=${encodeURIComponent(query)}`);
         if (res.data?.success) {
           setResults(res.data.data);
         }

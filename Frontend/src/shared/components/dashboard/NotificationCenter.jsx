@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Bell, Check, MailOpen } from "lucide-react";
-import axios from "axios";
-import { getAuthToken } from "@/services/api";
+import api, { getAuthToken } from "@/services/api";
 
 const NotificationCenter = () => {
   const [notifications, setNotifications] = useState([]);
@@ -11,11 +10,7 @@ const NotificationCenter = () => {
   const fetchNotifications = async () => {
     setLoading(true);
     try {
-      const token = getAuthToken();
-      if (!token) return;
-      const res = await axios.get("http://localhost:5000/api/v1/notifications", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await api.get("/notifications");
       if (res.data?.success) {
         setNotifications(res.data.data || []);
       }
@@ -37,11 +32,7 @@ const NotificationCenter = () => {
   const markRead = async (id, e) => {
     if (e) e.stopPropagation();
     try {
-      const token = getAuthToken();
-      if (!token) return;
-      const res = await axios.patch(`http://localhost:5000/api/v1/notifications/${id}/read`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await api.patch(`/notifications/${id}/read`, {});
       if (res.data?.success) {
         setNotifications(prev =>
           prev.map(n => (n.id === id ? { ...n, isRead: true } : n))

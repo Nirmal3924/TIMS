@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -298,10 +298,12 @@ const navigationConfig = {
   ],
 };
 
+import { getBackendUrl } from "@/services/api";
+
 const getAvatarUrl = (avatar) => {
   if (!avatar) return null;
   if (avatar.startsWith("http://") || avatar.startsWith("https://")) return avatar;
-  return `http://localhost:5000${avatar}`;
+  return getBackendUrl(avatar);
 };
 
 const getInitials = (name) => {
@@ -509,8 +511,8 @@ const Sidebar = () => {
       {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full bg-white text-gray-800 z-40 transition-all duration-300 ease-in-out border-r border-gray-100 shadow-sm
-          \${isOpen ? "w-64" : "w-0 md:w-20"} 
-          \${isMobile && !isOpen ? "-translate-x-full" : "translate-x-0"}
+          ${isMobile ? "w-64" : (isOpen ? "w-64" : "w-20")} 
+          ${isMobile && !isOpen ? "-translate-x-full" : "translate-x-0"}
           md:translate-x-0
         `}
       >
@@ -815,4 +817,4 @@ const Sidebar = () => {
   );
 };
 
-export default Sidebar;
+export default memo(Sidebar);

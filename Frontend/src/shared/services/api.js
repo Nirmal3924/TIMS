@@ -4,9 +4,18 @@ import axios from "axios";
 // AXIOS INSTANCE CONFIGURATION
 // ============================================
 
+// Get dynamic backend URL (host matches the client hostname)
+export const getBackendUrl = (path = "") => {
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    return `http://${host}:5000${path}`;
+  }
+  return `http://127.0.0.1:5000${path}`;
+};
+
 // Base API URL from environment or default
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000/api/v1";
 
 // Create axios instance with base configuration
 const api = axios.create({
@@ -20,11 +29,106 @@ const api = axios.create({
 });
 
 // ============================================
+// REQUEST DEDUPLICATION & SHORT-TERM CACHING ADAPTER
+// ============================================
+const pendingRequests = new Map();
+const getCache = new Map();
+
+// Resolve default adapter safely for Axios 1.x
+let defaultAdapter;
+if (typeof axios.getAdapter === "function") {
+  defaultAdapter = axios.getAdapter(axios.defaults.adapter);
+} else if (typeof api.defaults.adapter === "function") {
+  defaultAdapter = api.defaults.adapter;
+} else if (typeof axios.defaults.adapter === "function") {
+  defaultAdapter = axios.defaults.adapter;
+}
+
+api.defaults.adapter = async function (config) {
+  const isGet = config.method?.toLowerCase() === "get";
+
+  if (!isGet) {
+    if (typeof defaultAdapter === "function") {
+      return defaultAdapter(config);
+    }
+    // Fallback to config's own adapter if resolved
+    if (config.adapter) {
+      const resolvedAdapter = typeof config.adapter === "function" 
+        ? config.adapter 
+        : axios.getAdapter(config.adapter);
+      if (typeof resolvedAdapter === "function") {
+        return resolvedAdapter(config);
+      }
+    }
+    throw new Error("Axios adapter not found or is not a function");
+  }
+
+  // Build a unique cache/deduplication key
+  const requestKey = `${config.method}_${config.url}_${JSON.stringify(config.params || {})}_${JSON.stringify(config.data || {})}`;
+
+  // 1. Check cache (expires after 3 seconds)
+  const cached = getCache.get(requestKey);
+  if (cached && Date.now() - cached.timestamp < 3000) {
+    if (process.env.NODE_ENV === "development") {
+      console.log(`⚡ [API Cache Hit] Serving cached response for: ${config.url}`);
+    }
+    return Promise.resolve({
+      ...cached.response,
+      config, // Ensure current config is attached
+    });
+  }
+
+  // 2. Check pending requests for deduplication
+  if (pendingRequests.has(requestKey)) {
+    if (process.env.NODE_ENV === "development") {
+      console.log(`🔗 [API Deduplication] Sharing request promise for: ${config.url}`);
+    }
+    return pendingRequests.get(requestKey);
+  }
+
+  // 3. Perform network request and cache/deduplicate
+  const promise = (async () => {
+    try {
+      const response = await defaultAdapter(config);
+      const skipCache = config.headers?.["x-skip-cache"] === "true";
+      
+      if (!skipCache) {
+        getCache.set(requestKey, {
+          response: {
+            data: response.data,
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+          },
+          timestamp: Date.now(),
+        });
+      }
+      return response;
+    } finally {
+      pendingRequests.delete(requestKey);
+    }
+  })();
+
+  pendingRequests.set(requestKey, promise);
+  return promise;
+};
+
+// ============================================
 // REQUEST INTERCEPTOR
 // ============================================
 
 api.interceptors.request.use(
   (config) => {
+    // Dynamically adjust API base URL to match the frontend hostname
+    if (typeof window !== "undefined") {
+      const hostname = window.location.hostname;
+      if (config.baseURL) {
+        config.baseURL = config.baseURL
+          .replace("localhost:5000", `${hostname}:5000`)
+          .replace("127.0.0.1:5000", `${hostname}:5000`);
+      }
+    }
+
     // Add authentication token
     const token =
       typeof window !== "undefined" ? localStorage.getItem("token") : null;

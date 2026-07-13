@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Project, Student, Course, Evaluation, Trainer } = require('../models');
+const { Project, Student, Course, Evaluation, Trainer, sequelize } = require('../models');
 
 class ProjectRepository {
   // ============================================
@@ -339,9 +339,12 @@ class ProjectRepository {
       Project.count({ where: { status: 'EVALUATED' } }),
     ]);
 
-    const averageMarks = await Project.avg('marks', {
-      where: { status: 'EVALUATED', marks: { [Op.ne]: null } }
+    const averageResult = await Project.findOne({
+      attributes: [[sequelize.fn('AVG', sequelize.col('marks')), 'avgMarks']],
+      where: { status: 'EVALUATED', marks: { [Op.ne]: null } },
+      raw: true
     });
+    const averageMarks = averageResult ? parseFloat(averageResult.avgMarks) || 0 : 0;
 
     return {
       total,
@@ -520,9 +523,12 @@ class ProjectRepository {
       Project.count({ where: { studentId, status: { [Op.in]: ['PENDING', 'IN_PROGRESS'] } } }),
     ]);
 
-    const averageMarks = await Project.avg('marks', {
-      where: { studentId, status: 'EVALUATED' }
+    const averageResult = await Project.findOne({
+      attributes: [[sequelize.fn('AVG', sequelize.col('marks')), 'avgMarks']],
+      where: { studentId, status: 'EVALUATED' },
+      raw: true
     });
+    const averageMarks = averageResult ? parseFloat(averageResult.avgMarks) || 0 : 0;
 
     return {
       total,

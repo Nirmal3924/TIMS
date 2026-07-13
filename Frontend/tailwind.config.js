@@ -24,6 +24,12 @@ module.exports = {
           900: '#1e3a8a',
         },
       },
+      fontSize: {
+        '2xl': ['1.375rem', { lineHeight: '1.75rem' }], // Default is 1.5rem
+        '3xl': ['1.625rem', { lineHeight: '2.25rem' }], // Default is 1.875rem
+        '4xl': ['2rem', { lineHeight: '2.5rem' }],      // Default is 2.25rem
+        '5xl': ['2.5rem', { lineHeight: '3rem' }],      // Default is 3rem
+      },
     },
   },
   plugins: [],
